@@ -3,6 +3,8 @@
 [ext_resource type="PackedScene" uid="uid://dvpt8pw15qh7e" path="res://leaf/leaf.glb" id="1_leaf"]
 [ext_resource type="Script" uid="uid://kqeaalyip4d2" path="res://leaf/LeafPalette.cs" id="2_palette"]
 [ext_resource type="Script" uid="uid://jgic0hyisoam" path="res://leaf/LeafMotion.cs" id="3_motion"]
+[ext_resource type="Script" uid="uid://bjo1l1m6ljopu" path="res://leaf/LeafFace.cs" id="4_face"]
+[ext_resource type="Script" uid="uid://coolpym43nfyf" path="res://leaf/LeafGaze.cs" id="5_gaze"]
 
 [sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_jojdx"]
 
@@ -70,3 +72,9 @@ tree_root = SubResource("LeafCycles")
 anim_player = NodePath("../Model/AnimationPlayer")
 active = true
 script = ExtResource("3_motion")
+
+[node name="Face" type="Node" parent="."]
+script = ExtResource("4_face")
+
+[node name="Gaze" type="Node" parent="."]
+script = ExtResource("5_gaze")
