@@ -1,0 +1,32 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pets", "Pets.csproj", "{26081EBF-C679-44BF-89DA-25AEF7F3E555}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pets.Rules", "..\src\Pets.Rules\Pets.Rules.csproj", "{6F92C299-66C0-4B2E-8017-2FA8816DFAAB}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		ExportDebug|Any CPU = ExportDebug|Any CPU
+		ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{26081EBF-C679-44BF-89DA-25AEF7F3E555}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{26081EBF-C679-44BF-89DA-25AEF7F3E555}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{26081EBF-C679-44BF-89DA-25AEF7F3E555}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{26081EBF-C679-44BF-89DA-25AEF7F3E555}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{26081EBF-C679-44BF-89DA-25AEF7F3E555}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{26081EBF-C679-44BF-89DA-25AEF7F3E555}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+		{6F92C299-66C0-4B2E-8017-2FA8816DFAAB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F92C299-66C0-4B2E-8017-2FA8816DFAAB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6F92C299-66C0-4B2E-8017-2FA8816DFAAB}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F92C299-66C0-4B2E-8017-2FA8816DFAAB}.ExportRelease|Any CPU.ActiveCfg = Release|Any CPU
+		{6F92C299-66C0-4B2E-8017-2FA8816DFAAB}.ExportDebug|Any CPU.Build.0 = Debug|Any CPU
+		{6F92C299-66C0-4B2E-8017-2FA8816DFAAB}.ExportRelease|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

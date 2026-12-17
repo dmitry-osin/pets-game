@@ -82,3 +82,12 @@ fabric.properties
 # Machine-specific MCP configurations
 /.codex/config.toml
 /opencode.json
+
+# Godot import cache and local .NET build outputs
+/game/.godot/
+/game/bin/
+/game/obj/
+/src/Pets.Rules/bin/
+/src/Pets.Rules/obj/
+/tests/Pets.Checks/bin/
+/tests/Pets.Checks/obj/
