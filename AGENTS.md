@@ -106,6 +106,77 @@ installing anything. Never claim a skipped procedure was completed.
   after. Report frame times and spikes where relevant. Keep device results
   separate from desktop estimates.
 
+## Blender and Godot asset workflow
+
+Use this workflow for new or changed 3D assets. For a small edit, check the
+affected properties and their dependents. Do not rebuild an unrelated model.
+
+### Before editing
+
+- Describe the asset's role, intended size, viewing distance, moving parts,
+  attachment points, collision needs, and relevant target devices. Reuse
+  project conventions. Derive budgets from the scene and measurements.
+- Confirm the active Blender file, selection, and target Godot project before
+  writing. Never clear a live scene, save over unsaved work, or overwrite
+  someone else's source. Use a separate working copy when ownership is unclear.
+- Keep an editable `.blend` with its dependencies. By default, keep sources
+  outside Godot's import tree and export one runtime `.glb` per reusable asset.
+  Respect an existing direct `.blend` workflow. Avoid duplicate imports.
+
+### Model for the intended interaction
+
+- Use metric dimensions by default. Check a known length after import, with
+  one Godot 3D unit representing one metre. Verify up and forward using a
+  visible asymmetric feature. Avoid compensating twice for axis conversion.
+- Give nodes, meshes, materials, bones, and clips stable descriptive names.
+  Keep independently moving or detachable parts separate. Place origins at
+  the actual pivots and use named attachment points when needed. For example,
+  check that a wheel spins around its axle without orbiting the vehicle.
+- Check silhouettes at gameplay distance, normals, unintended internal faces,
+  duplicate geometry, shading, and UV seams. Use clean edge flow around
+  deforming joints. Fix unintended non-manifold areas where closure matters.
+- Resolve unintended negative or nonuniform scale on an export copy. Preserve
+  rig rest poses, animation, and intentional transforms. Keep source modifiers
+  editable. Bake unsupported procedural shading where necessary.
+- Use glTF-compatible PBR materials. Check UV coverage, texture size, normal
+  maps, colour spaces, alpha mode, and backface visibility in Godot. Reuse
+  suitable materials and reduce unnecessary surfaces before adding detail.
+- Prefer simple collision shapes for moving bodies. Reserve concave triangle
+  collision for appropriate static geometry. Inspect automatic LODs at
+  gameplay distances before creating manual variants. Measure triangle count,
+  material slots, draw calls, texture memory, or frame time as relevant.
+
+### Export, import, and verify
+
+1. Inspect the asset from multiple angles in Blender. Use wireframe for
+   topology and a motion preview for animated parts. Exclude unrelated
+   cameras, lights, helpers, hidden drafts, and test meshes from export.
+2. Export glTF 2.0 binary with required meshes, materials, textures, rig, and
+   clips. Keep the export path and node names stable on subsequent passes.
+3. Import into the intended Godot version. Check import errors, dimensions,
+   hierarchy, pivots, materials, collision, and animation as applicable.
+   Keep game scripts and overrides in a wrapper or inherited scene so
+   reimport preserves them. Never patch the generated import cache.
+4. Instantiate in a representative scene. Test the intended interaction,
+   inspect the result from the gameplay camera, then reimport a changed asset
+   to check references when relevant. Report source and export paths, actual
+   checks, measured results, and any visual or device checks still pending.
+
+### MCP operating rules
+
+- Use the configured Blender MCP for authoring and inspection, and Godot MCP
+  for supported engine operations. Check available tools before relying on
+  them. A registered server, a connected editor, and a passing game test
+  are separate results. Confirm the target with a read-only query first.
+- Keep the Blender connection on loopback. For `mcp-for-blender`, set
+  `BLENDER_MCP_SAFE_MODE=1` and `DISABLE_TELEMETRY=true` on its process only.
+  Treat Python as executable code. Inspect it before use, limit it to the
+  requested objects and files, and never disable checks to force an operation.
+- Keep one writer per scene. After a timeout, inspect current state before
+  retrying a change. Do not download assets or use cloud generation services
+  without approval. Use permitted local tools if MCP is unavailable. Report
+  which route was used and any unverified result.
+
 ## Verification and review
 
 1. Define a repeatable check before changing behavior. For testable logic,
