@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://c804wjoiry40w" path="res://meadow/Meadow.cs" id="1_meadow"]
 [ext_resource type="Script" uid="uid://cr01nc15lgjqc" path="res://meadow/PlayArea.cs" id="2_area"]
 [ext_resource type="Script" uid="uid://cxihwgsvppu1p" path="res://meadow/MeadowCamera.cs" id="3_camera"]
+[ext_resource type="Script" uid="uid://bxi7remnibaec" path="res://input/PointerRouter.cs" id="4_input"]
 
 [sub_resource type="Environment" id="Morning"]
 background_mode = 1
@@ -195,6 +196,9 @@ position = Vector3(2.2, 0.43, 1.2)
 
 [node name="House" type="Marker3D" parent="."]
 position = Vector3(0.36, 0, -6.4)
+
+[node name="PointerRouter" type="Node" parent="."]
+script = ExtResource("4_input")
 
 [node name="Background" type="Node3D" parent="."]
 position = Vector3(0, 0, 0)

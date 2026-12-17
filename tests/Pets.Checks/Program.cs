@@ -8,6 +8,13 @@ var checks = new (string Group, Action Run)[]
     ("03", PauseTests.ManualSurvivesFocus),
     ("03", PauseTests.DuplicateFocus),
     ("03", PauseTests.SleepWithoutFocusChange),
+    ("04", GestureTests.Hold),
+    ("04", GestureTests.MovedFirst),
+    ("04", GestureTests.Jitter),
+    ("04", GestureTests.CancelledRelease),
+    ("04", GestureTests.FirstPress),
+    ("04", GestureTests.FlickAfterRest),
+    ("04", GestureTests.Overlap),
 };
 
 if (args.Length != 1)

@@ -1,0 +1,74 @@
+using System.Collections.Generic;
+using Godot;
+using Pets.Rules;
+
+namespace Pets;
+
+// Test the visible scene at press time, without waiting for a physics tick.
+internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
+{
+    private const float Margin = 0.05f;
+    private readonly record struct Region(Node3D Node, TargetKind Kind, Node[] Parts);
+
+    private readonly List<Region> _regions = [];
+
+    public void Add(Node3D node, TargetKind kind)
+    {
+        var parts = node.FindChildren("*", "MeshInstance3D", true, false);
+        _regions.Add(new(node, kind, [.. parts]));
+    }
+
+    private static bool Hit(MeshInstance3D mesh, Vector3 start, Vector3 end)
+    {
+        if (!mesh.IsVisibleInTree())
+            return false;
+
+        var bounds = mesh.GetAabb();
+        var padding = Vector3.One * Margin / mesh.GlobalBasis.Scale.Abs();
+        var localStart = mesh.ToLocal(start);
+        var localEnd = mesh.ToLocal(end);
+        if (mesh.Mesh is not SphereMesh)
+            return new Aabb(bounds.Position - padding, bounds.Size + 2 * padding)
+                .IntersectsSegment(localStart, localEnd);
+
+        // A scaled sphere is an ellipsoid. Test its silhouette, including the pick margin.
+        var radii = bounds.Size / 2 + padding;
+        var center = bounds.GetCenter();
+        var closest = Geometry3D.GetClosestPointToSegment(Vector3.Zero,
+            (localStart - center) / radii, (localEnd - center) / radii);
+        return closest.LengthSquared() <= 1;
+    }
+
+    public Target Pick(Vector2 screen, Target selected, out Vector3 ground)
+    {
+        var origin = camera.ProjectRayOrigin(screen);
+        var direction = camera.ProjectRayNormal(screen);
+        var end = origin + direction * camera.Far;
+        var hits = new List<Target>();
+        foreach (var region in _regions)
+        {
+            foreach (MeshInstance3D mesh in region.Parts)
+            {
+                if (!Hit(mesh, origin, end))
+                    continue;
+
+                hits.Add(new Target(region.Kind, region.Node.GetInstanceId()));
+                break;
+            }
+        }
+
+        var floor = new Plane(area.GlobalBasis.Y, area.GlobalPosition);
+        var point = floor.IntersectsRay(origin, direction);
+        ground = point ?? Vector3.Zero;
+        if (point.HasValue && OnSurface(ground))
+            hits.Add(new Target(TargetKind.Ground, area.GetInstanceId()));
+
+        return TargetOrder.Pick(hits.ToArray(), selected);
+    }
+
+    private bool OnSurface(Vector3 point)
+    {
+        var local = area.ToLocal(point).Abs();
+        return local.X <= area.HalfSize.X && local.Z <= area.HalfSize.Y;
+    }
+}
