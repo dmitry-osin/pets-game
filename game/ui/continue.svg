@@ -1,0 +1,29 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="480" height="400" viewBox="0 0 240 200">
+  <defs>
+    <linearGradient id="green" x2="0" y2="1">
+      <stop stop-color="#c5ef62"/><stop offset=".5" stop-color="#80d53e"/><stop offset="1" stop-color="#38ae52"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#fffcec"/><stop offset="1" stop-color="#ffdc8c"/>
+    </linearGradient>
+    <path id="arrow" d="M86 80H118V64Q119 54 128 61L161 90Q168 97 161 104L128 133Q119 140 118 130V114H86Q79 114 79 107V87Q79 80 86 80Z"/>
+  </defs>
+  <ellipse cx="120" cy="113" rx="82" ry="81" fill="#153d38" opacity=".4"/>
+  <circle cx="120" cy="105" r="81" fill="#ae632f"/>
+  <circle cx="120" cy="99" r="81" fill="url(#rim)" stroke="#e89c46" stroke-width="3"/>
+  <circle cx="120" cy="99" r="69" fill="#247844"/>
+  <circle cx="120" cy="95" r="67" fill="url(#green)" stroke="#579835" stroke-width="2"/>
+  <path d="M65 76Q82 32 127 36" stroke="#f8ffc8" stroke-width="7" stroke-linecap="round" opacity=".8" fill="none"/>
+  <use xlink:href="#arrow" fill="#27773d" transform="translate(0 5)"/>
+  <use xlink:href="#arrow" fill="#fffdf1" stroke="#fffffb" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="#ffe490">
+    <path d="M28 52Q26 68 15 69Q26 71 28 86Q30 71 41 69Q30 68 28 52"/>
+    <path d="M211 106Q209 124 196 126Q209 128 211 146Q213 128 226 126Q213 124 211 106"/>
+    <circle cx="31" cy="124" r="4"/><circle cx="215" cy="94" r="3"/>
+  </g>
+  <g stroke="#386b35" stroke-width="3" stroke-linejoin="round">
+    <path d="M171 40Q166 14 184 7Q197 29 171 40Z" fill="#9ad34a"/>
+    <path d="M171 40Q196 16 215 36Q196 57 171 40Z" fill="#6bbe44"/>
+    <path d="M171 40L198 36M171 40L181 21" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>

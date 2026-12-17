@@ -17,6 +17,25 @@ window/size/mode=3
 
 project/assembly_name="Pets"
 
+[input]
+
+primary={
+"deadzone": 0.5,
+"events": [Object(InputEventMouseButton,"button_index":1)]
+}
+cancel={
+"deadzone": 0.5,
+"events": [Object(InputEventMouseButton,"button_index":2)]
+}
+pause={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":32)]
+}
+back={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":4194305)]
+}
+
 [navigation]
 
 3d/default_cell_size=0.05

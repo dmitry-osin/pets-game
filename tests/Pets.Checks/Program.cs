@@ -3,6 +3,11 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("03", PauseTests.FocusBoundary),
+    ("03", PauseTests.Locked),
+    ("03", PauseTests.ManualSurvivesFocus),
+    ("03", PauseTests.DuplicateFocus),
+    ("03", PauseTests.SleepWithoutFocusChange),
 };
 
 if (args.Length != 1)
