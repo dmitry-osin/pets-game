@@ -2,8 +2,71 @@
 
 [ext_resource type="PackedScene" uid="uid://dvpt8pw15qh7e" path="res://leaf/leaf.glb" id="1_leaf"]
 [ext_resource type="Script" uid="uid://kqeaalyip4d2" path="res://leaf/LeafPalette.cs" id="2_palette"]
+[ext_resource type="Script" uid="uid://jgic0hyisoam" path="res://leaf/LeafMotion.cs" id="3_motion"]
+
+[sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_jojdx"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_qe7pb"]
+animation = &"Idle"
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_y88jw"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_1a8to"]
+animation = &"Explore"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_igjjb"]
+animation = &"Crawl"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_inp5u"]
+animation = &"Chase"
+
+[sub_resource type="AnimationNodeBlendSpace1D" id="AnimationNodeBlendSpace1D_7jn41"]
+min_space = 0.0
+max_space = 2.0
+sync_mode = 3
+cyclic_length = 1.0
+blend_point_0/node = SubResource("AnimationNodeAnimation_1a8to")
+blend_point_0/pos = 0.0
+blend_point_0/name = &"Explore"
+blend_point_1/node = SubResource("AnimationNodeAnimation_igjjb")
+blend_point_1/pos = 1.0
+blend_point_1/name = &"Crawl"
+blend_point_2/node = SubResource("AnimationNodeAnimation_inp5u")
+blend_point_2/pos = 2.0
+blend_point_2/name = &"Chase"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_6c840"]
+animation = &"Settle"
+
+[sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_0jrcn"]
+fadein_time = 0.15
+fadeout_time = 0.2
+
+[sub_resource type="AnimationNodeBlendTree" id="LeafCycles"]
+nodes/output/position = Vector2(360, 0)
+nodes/Idle/node = SubResource("AnimationNodeAnimation_qe7pb")
+nodes/Idle/position = Vector2(-440, -120)
+nodes/Settle/node = SubResource("AnimationNodeAnimation_6c840")
+nodes/Settle/position = Vector2(-180, 200)
+nodes/Pace/node = SubResource("AnimationNodeBlendSpace1D_7jn41")
+nodes/Pace/position = Vector2(-700, 130)
+nodes/Cadence/node = SubResource("AnimationNodeTimeScale_jojdx")
+nodes/Cadence/position = Vector2(-440, 100)
+nodes/Move/node = SubResource("AnimationNodeBlend2_y88jw")
+nodes/Move/position = Vector2(-180, -100)
+nodes/Stop/node = SubResource("AnimationNodeOneShot_0jrcn")
+nodes/Stop/position = Vector2(70, -40)
+node_connections = [&"output", 0, &"Stop", &"Cadence", 0, &"Pace", &"Move", 0, &"Idle", &"Move", 1, &"Cadence", &"Stop", 0, &"Move", &"Stop", 1, &"Settle"]
 
 [node name="Leaf" type="Node3D"]
 script = ExtResource("2_palette")
 
 [node name="Model" parent="." instance=ExtResource("1_leaf")]
+
+[node name="Motion" type="AnimationTree" parent="."]
+root_node = NodePath("../Model")
+callback_mode_process = 0
+tree_root = SubResource("LeafCycles")
+anim_player = NodePath("../Model/AnimationPlayer")
+active = true
+script = ExtResource("3_motion")
