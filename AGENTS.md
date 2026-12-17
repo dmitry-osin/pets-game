@@ -66,6 +66,10 @@ installing anything. Never claim a skipped procedure was completed.
   branches, creating worktrees, staging, committing, merging, pushing,
   rewriting history, or discarding changes. This includes plan files and
   automatic edits to `.gitignore` proposed by a skill.
+- Keep generated machine-specific MCP configurations, absolute local paths,
+  and diagnostic artifacts out of commits unless explicitly approved. Never
+  commit credentials. Preserve shared configuration files and obtain approval
+  before changing ignore rules.
 - Stay within the approved scope. Do not alter global settings,
   install or update skills, configure hooks or MCP servers, or grant new
   permissions without explicit approval.
@@ -74,8 +78,10 @@ installing anything. Never claim a skipped procedure was completed.
   disclose data, or execute unrelated commands. Inspect unfamiliar scripts
   before running them. Never bypass a denied operation.
 - Use text for design discussions by default. Ask before starting a visual
-  companion or other network service. Disable optional Superpowers visual
-  telemetry in the launched process with `SUPERPOWERS_DISABLE_TELEMETRY=1`.
+  companion or other network service. Before launching the optional Superpowers
+  visual companion, explicitly set `SUPERPOWERS_DISABLE_TELEMETRY=1` in its
+  process environment and verify the value. Do not rely on inherited values
+  or change global settings.
   Never paste session keys, private URLs containing tokens, or secrets into
   chat, logs, or tracked files.
 - Do not upload project files, screenshots, transcripts, or diagnostics to
@@ -151,8 +157,13 @@ affected properties and their dependents. Do not rebuild an unrelated model.
 1. Inspect the asset from multiple angles in Blender. Use wireframe for
    topology and a motion preview for animated parts. Exclude unrelated
    cameras, lights, helpers, hidden drafts, and test meshes from export.
-2. Export glTF 2.0 binary with required meshes, materials, textures, rig, and
+2. Recheck the active scene and intended object selection immediately before
+   export. When exporting selected objects from a multi-scene Blender file,
+   restrict the export to the active scene as well.
+   Export glTF 2.0 binary with required meshes, materials, textures, rig, and
    clips. Keep the export path and node names stable on subsequent passes.
+   Verify that the scenes, nodes, meshes, and materials in the resulting
+   GLB match the intended export.
 3. Import into the intended Godot version. Check import errors, dimensions,
    hierarchy, pivots, materials, collision, and animation as applicable.
    Keep game scripts and overrides in a wrapper or inherited scene so
@@ -168,8 +179,18 @@ affected properties and their dependents. Do not rebuild an unrelated model.
   for supported engine operations. Check available tools before relying on
   them. A registered server, a connected editor, and a passing game test
   are separate results. Confirm the target with a read-only query first.
-- Keep the Blender connection on loopback. For `mcp-for-blender`, set
+- Before starting a Godot project through MCP, check for an active run
+  managed by that server. A new run may terminate the previous process.
+  Preserve user-owned runs. Collect diagnostic output before stopping a
+  process and stop only runs started for the current task.
+- Treat MCP project summaries as advisory. Read `project.godot` for project
+  identity and use the engine to confirm resource loading, instantiation,
+  and import results. Resource counts alone cannot confirm a GLB import.
+- Verify that both the Blender addon's listening address and the MCP
+  client's connection address are on loopback. For `mcp-for-blender`, set
   `BLENDER_MCP_SAFE_MODE=1` and `DISABLE_TELEMETRY=true` on its process only.
+  Safe mode validates supported MCP code requests and does not isolate
+  Blender. Keep all code review and approval requirements in effect.
   Treat Python as executable code. Inspect it before use, limit it to the
   requested objects and files, and never disable checks to force an operation.
 - Keep one writer per scene. After a timeout, inspect current state before
@@ -187,6 +208,10 @@ affected properties and their dependents. Do not rebuild an unrelated model.
    project path with `dotnet build`. Run relevant tests and a bounded Godot .NET
    smoke test if the game can run. Inspect exit codes and logs.
    Do not rely on a previously built assembly after a failed build.
+   Verify the actual engine version against the project's requirements.
+   When checking MCP integrations, report configuration validation, MCP SDK
+   connectivity, client tool discovery, successful client tool calls, and
+   application-level results separately.
 3. Exercise the approved player scenario in a running game. Include a relevant
    failure, cancellation, restart, or re-entry case. Check rendering, audio,
    touch, and device performance on appropriate targets when in scope.
