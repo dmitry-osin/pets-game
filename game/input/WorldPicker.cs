@@ -18,7 +18,7 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         _regions.Add(new(node, kind, [.. parts]));
     }
 
-    private static bool Hit(MeshInstance3D mesh, Vector3 start, Vector3 end)
+    private static bool Hit(MeshInstance3D mesh, TargetKind kind, Vector3 start, Vector3 end)
     {
         if (!mesh.IsVisibleInTree())
             return false;
@@ -27,7 +27,12 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         var padding = Vector3.One * Margin / mesh.GlobalBasis.Scale.Abs();
         var localStart = mesh.ToLocal(start);
         var localEnd = mesh.ToLocal(end);
-        if (mesh.Mesh is not SphereMesh)
+        // The GLB stores the rounded body and paws as triangle meshes.
+        // Keep boxes for thin details such as curved antennae.
+        var size = bounds.Size;
+        bool rounded = kind == TargetKind.Leaf &&
+            size[(int)size.MinAxisIndex()] >= size[(int)size.MaxAxisIndex()] * 0.5f;
+        if (!rounded && mesh.Mesh is not SphereMesh)
             return new Aabb(bounds.Position - padding, bounds.Size + 2 * padding)
                 .IntersectsSegment(localStart, localEnd);
 
@@ -49,7 +54,7 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         {
             foreach (MeshInstance3D mesh in region.Parts)
             {
-                if (!Hit(mesh, origin, end))
+                if (!Hit(mesh, region.Kind, origin, end))
                     continue;
 
                 hits.Add(new Target(region.Kind, region.Node.GetInstanceId()));

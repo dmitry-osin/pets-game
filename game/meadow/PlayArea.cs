@@ -25,31 +25,41 @@ public partial class PlayArea : NavigationRegion3D
     }
 
     // Work on the floor plane in local metres. The caller supplies and receives world positions.
-    public Vector3 NearestFree(Vector3 point, float radius)
+    public Vector3 NearestFree(Vector3 point, float radius) =>
+        FindFree(point, radius, radius, _obstacles);
+
+    // The static pose can overhang the lawn, but must clear the props and the resting ball.
+    internal Vector3 PlacePreview(Vector3 point, Vector3 ball)
     {
-        var limits = HalfSize - Vector2.One * radius;
+        var local = ToLocal(ball);
+        return FindFree(point, 1.30f, 0.30f, [.. _obstacles, new(new(local.X, local.Z), 0.43f)]);
+    }
+
+    private Vector3 FindFree(Vector3 point, float radius, float margin, Obstacle[] obstacles)
+    {
+        var limits = HalfSize - Vector2.One * margin;
         if (!float.IsFinite(radius) || radius < 0 || limits.X < 0 || limits.Y < 0)
             throw new ArgumentOutOfRangeException(nameof(radius));
 
         var local = ToLocal(point);
         var desired = new Vector2(local.X, local.Z);
         var best = desired.Clamp(-limits, limits);
-        if (!IsClear(best, radius))
-            best = NearestBoundary(desired, limits, radius);
+        if (!IsClear(best, radius, obstacles))
+            best = NearestBoundary(desired, limits, radius, obstacles);
 
         return ToGlobal(new Vector3(best.X, 0, best.Y));
     }
 
-    private bool IsClear(Vector2 point, float radius)
+    private static bool IsClear(Vector2 point, float radius, Obstacle[] obstacles)
     {
-        foreach (var obstacle in _obstacles)
+        foreach (var obstacle in obstacles)
             if (point.DistanceTo(obstacle.Center) < obstacle.Radius + radius - Mathf.Epsilon)
                 return false;
         return true;
     }
 
     // A clipped arc is closest at its radial projection or at an intersection.
-    private Vector2 NearestBoundary(Vector2 desired, Vector2 limits, float radius)
+    private static Vector2 NearestBoundary(Vector2 desired, Vector2 limits, float radius, Obstacle[] obstacles)
     {
         var best = Vector2.Zero;
         float distance = float.PositiveInfinity;
@@ -58,19 +68,19 @@ public partial class PlayArea : NavigationRegion3D
             var d = candidate.DistanceSquaredTo(desired);
             if (d >= distance || candidate.Abs().X > limits.X || candidate.Abs().Y > limits.Y)
                 return;
-            if (IsClear(candidate, radius))
+            if (IsClear(candidate, radius, obstacles))
                 (best, distance) = (candidate, d);
         }
 
-        for (int i = 0; i < _obstacles.Length; i++)
+        for (int i = 0; i < obstacles.Length; i++)
         {
-            var (center, size) = _obstacles[i];
+            var (center, size) = obstacles[i];
             float r = size + radius;
             var direction = center.DirectionTo(desired);
             Consider(center + (direction == Vector2.Zero ? Vector2.Right : direction) * r);
             AddWallIntersections(center, r, limits, Consider);
             for (int j = 0; j < i; j++)
-                AddIntersections(center, r, _obstacles[j], radius, Consider);
+                AddIntersections(center, r, obstacles[j], radius, Consider);
         }
 
         if (!float.IsFinite(distance))

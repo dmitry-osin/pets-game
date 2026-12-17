@@ -5,11 +5,11 @@ namespace Pets;
 
 public partial class PointerRouter : Node
 {
-    private const float MarkerRadius = 0.3f;
     private readonly Gesture _gesture = new();
     private MeadowCamera _camera = null!;
     private PlayArea _area = null!;
-    private Node3D _marker = null!;
+    private Node3D _leaf = null!;
+    private Node3D _ball = null!;
     private WorldPicker _picker = null!;
     private Vector3 _ground;
     private Vector2 _press;
@@ -27,10 +27,11 @@ public partial class PointerRouter : Node
         var meadow = GetParent<Meadow>();
         _camera = meadow.GetNode<MeadowCamera>("Camera");
         _area = meadow.GetNode<PlayArea>("PlayArea");
-        _marker = meadow.GetNode<Node3D>("Target");
+        _leaf = meadow.GetNode<Node3D>("Target");
+        _ball = meadow.GetNode<Node3D>("Ball");
         _picker = new WorldPicker(_camera, _area);
-        _picker.Add(_marker, TargetKind.Leaf);
-        _picker.Add(meadow.GetNode<Node3D>("Ball"), TargetKind.Object);
+        _picker.Add(_leaf, TargetKind.Leaf);
+        _picker.Add(_ball, TargetKind.Object);
         _picker.Add(_area.GetNode<Node3D>("Obstacles/Basket"), TargetKind.Object);
         _picker.Add(_area.GetNode<Node3D>("Obstacles/Cup"), TargetKind.Object);
         _picker.Add(_area.GetNode<Node3D>("Obstacles/Bush"), TargetKind.Decoration);
@@ -96,7 +97,7 @@ public partial class PointerRouter : Node
             return;
 
         if (owner.Kind == TargetKind.Ground && CurrentIntent == Intent.Click)
-            _marker.GlobalPosition = _area.NearestFree(_ground, MarkerRadius);
+            _leaf.GlobalPosition = _area.PlacePreview(_ground, _ball.GlobalPosition);
 
         EndCapture();
     }

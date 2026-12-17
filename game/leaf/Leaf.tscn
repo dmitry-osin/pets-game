@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://dvpt8pw15qh7e" path="res://leaf/leaf.glb" id="1_leaf"]
+[ext_resource type="Script" uid="uid://kqeaalyip4d2" path="res://leaf/LeafPalette.cs" id="2_palette"]
+
+[node name="Leaf" type="Node3D"]
+script = ExtResource("2_palette")
+
+[node name="Model" parent="." instance=ExtResource("1_leaf")]

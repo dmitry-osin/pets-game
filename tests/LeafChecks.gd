@@ -1,0 +1,115 @@
+# Run with Godot .NET after building and importing game/.
+extends SceneTree
+
+const AREAS := ["Body", "Belly", "Feet", "Stem", "Leaves", "Petals", "Pollen", "Iris", "Blush"]
+var failures := 0
+
+func _initialize() -> void:
+    run.call_deferred()
+
+func check(ok: bool, label: String) -> void:
+    if not ok:
+        printerr("FAIL 05/", label)
+        failures += 1
+
+func read_colors(model: Node, original := false) -> Dictionary:
+    var colors := {}
+    for part in model.find_children("*", "MeshInstance3D", true, false):
+        for slot in part.mesh.get_surface_count():
+            var base: StandardMaterial3D = part.mesh.surface_get_material(slot)
+            var key := base.resource_name
+            var material: StandardMaterial3D = base if original else part.get_active_material(slot)
+            if colors.has(key):
+                check(colors[key] == material.albedo_color, "consistent " + key)
+            colors[key] = material.albedo_color
+    return colors
+
+func check_details(pet: Node3D) -> void:
+    var cheek := pet.find_child("CheekL", true, false) as MeshInstance3D
+    var plush := pet.find_child("Plush01", true, false) as MeshInstance3D
+    var colors: PackedColorArray = cheek.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+    var faint := false
+    var bright := false
+    for color in colors:
+        faint = faint or color.a < 0.05
+        bright = bright or color.a > 0.65
+    check(faint and bright, "blush alpha gradient")
+    var surface := plush.get_active_material(0) as StandardMaterial3D
+    check(surface.normal_enabled and surface.normal_texture != null, "packed velour texture")
+
+func check_placement(pet: Node3D, camera: Camera3D, vertices: PackedVector3Array) -> void:
+    var radius := 0.0
+    for v in vertices:
+        radius = maxf(radius, Vector2(v.x, v.z).length())
+    var cup := Vector3(-1.85, 0, 1.55)
+    var ball := Vector3(2.2, 0, 1.2)
+    for goal in [Vector3(-1.24, 0, 1.55), Vector3(2.98, 0, 1.2)]:
+        pet.position = Vector3.ZERO
+        for down in [true, false]:
+            var event := InputEventMouseButton.new()
+            event.button_index = MOUSE_BUTTON_LEFT
+            event.pressed = down
+            event.position = camera.unproject_position(goal)
+            root.push_input(event, true)
+        check(not pet.position.is_zero_approx(), "accepted clear grass " + str(goal))
+        check(pet.position.distance_to(cup) >= radius + 0.30, "clear of cup")
+        check(pet.position.distance_to(ball) >= radius + 0.43, "clear of ball")
+    pet.position = Vector3.ZERO
+
+func check_view() -> void:
+    var main := load("res://app/Main.tscn").instantiate() as Node
+    root.add_child(main)
+    var pet := main.get_node("Meadow/Target") as Node3D
+    check_details(pet)
+    var camera := main.get_node("Meadow/Camera") as Camera3D
+    camera.set_process(false)
+    var home := camera.position
+    var vertices := PackedVector3Array()
+    for part in pet.find_children("*", "MeshInstance3D", true, false):
+        for slot in part.mesh.get_surface_count():
+            var local: PackedVector3Array = part.mesh.surface_get_arrays(slot)[Mesh.ARRAY_VERTEX]
+            vertices.append_array(part.global_transform * local)
+    check(not vertices.is_empty(), "visible model in meadow")
+    for size in [Vector2i(1280, 800), Vector2i(1280, 720), Vector2i(1024, 768)]:
+        root.size = size
+        await process_frame
+        camera.position = home
+        check_placement(pet, camera, vertices)
+        var frame := Rect2(Vector2.ZERO, size).grow(-4)
+        for x in [-1, 1]:
+            for z in [-1, 1]:
+                # First frame after choosing a corner while the camera is still at the opposite edge.
+                camera.position = home - Vector3(x * 0.22, 0, z * 0.16)
+                var corner := Vector3(x * 4.2, 0, z * 2.3)
+                for vertex in vertices:
+                    if not frame.has_point(camera.unproject_position(vertex + corner)):
+                        check(false, "cropped at %s on %s" % [corner, size])
+                        break
+
+func run() -> void:
+    var scene := load("res://leaf/Leaf.tscn") as PackedScene
+    var first := scene.instantiate()
+    var second := scene.instantiate()
+    root.add_child(first)
+    root.add_child(second)
+    var source := read_colors(first, true)
+    var spring := read_colors(first)
+    var test_color := Color(0.13, 0.26, 0.54)
+    for area in AREAS:
+        check(spring.has(area), "material " + area)
+        var original: Color = first.get(area)
+        first.set(area, test_color)
+        first.Apply()
+        var expected := spring.duplicate()
+        expected[area] = test_color
+        check(read_colors(first) == expected, "only " + area + " changes")
+        check(read_colors(second) == spring, "second instance after " + area)
+        check(read_colors(first, true) == source, "GLB after " + area)
+        first.set(area, original)
+        first.Apply()
+        check(read_colors(first) == spring, "restore " + area)
+    first.queue_free()
+    second.queue_free()
+    await check_view()
+    print("05/Palette areas=", AREAS.size(), " failures=", failures)
+    quit(1 if failures else 0)

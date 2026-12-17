@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://cr01nc15lgjqc" path="res://meadow/PlayArea.cs" id="2_area"]
 [ext_resource type="Script" uid="uid://cxihwgsvppu1p" path="res://meadow/MeadowCamera.cs" id="3_camera"]
 [ext_resource type="Script" uid="uid://bxi7remnibaec" path="res://input/PointerRouter.cs" id="4_input"]
+[ext_resource type="PackedScene" path="res://leaf/Leaf.tscn" id="5_leaf"]
 
 [sub_resource type="Environment" id="Morning"]
 background_mode = 1
@@ -143,7 +144,7 @@ directional_shadow_max_distance = 30.0
 position = Vector3(0, 5.9, 11.4)
 rotation_degrees = Vector3(-24.5, 0, 0)
 current = true
-fov = 36.0
+fov = 40.1
 attributes = SubResource("Focus")
 script = ExtResource("3_camera")
 
@@ -189,7 +190,7 @@ shape = SubResource("End")
 position = Vector3(0, 2, 2.7)
 shape = SubResource("End")
 
-[node name="Target" type="Marker3D" parent="."]
+[node name="Target" parent="." instance=ExtResource("5_leaf")]
 
 [node name="Ball" type="Marker3D" parent="."]
 position = Vector3(2.2, 0.43, 1.2)
@@ -551,70 +552,3 @@ position = Vector3(0, 0, 0)
 scale = Vector3(0.86, 0.86, 0.86)
 mesh = SubResource("Round")
 material_override = SubResource("Poppy")
-
-[node name="Marker" type="Node3D" parent="Target"]
-scale = Vector3(0.75, 0.75, 0.75)
-
-[node name="Stem" type="MeshInstance3D" parent="Target/Marker"]
-position = Vector3(0, 0.53, 0)
-scale = Vector3(0.15, 1.26, 0.15)
-mesh = SubResource("Round")
-material_override = SubResource("Fern")
-
-[node name="LeftLeaf" type="MeshInstance3D" parent="Target/Marker"]
-position = Vector3(-0.3, 0.38, 0)
-rotation_degrees = Vector3(0, 0, 63)
-scale = Vector3(0.37, 0.82, 0.22)
-mesh = SubResource("Round")
-material_override = SubResource("Lime")
-
-[node name="RightLeaf" type="MeshInstance3D" parent="Target/Marker"]
-position = Vector3(0.28, 0.29, 0)
-rotation_degrees = Vector3(0, 0, -57)
-scale = Vector3(0.31, 0.76, 0.22)
-mesh = SubResource("Round")
-material_override = SubResource("Mint")
-
-[node name="Bloom" type="Node3D" parent="Target/Marker"]
-position = Vector3(0, 1.23, 0)
-rotation_degrees = Vector3(-14, -10, -9)
-
-[node name="Petal1" type="MeshInstance3D" parent="Target/Marker/Bloom"]
-position = Vector3(0, 0.416, 0)
-scale = Vector3(0.61, 0.78, 0.38)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
-[node name="Petal2" type="MeshInstance3D" parent="Target/Marker/Bloom"]
-position = Vector3(-0.396, 0.129, 0)
-rotation_degrees = Vector3(0, 0, 72)
-scale = Vector3(0.61, 0.78, 0.38)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
-[node name="Petal3" type="MeshInstance3D" parent="Target/Marker/Bloom"]
-position = Vector3(-0.245, -0.337, 0)
-rotation_degrees = Vector3(0, 0, 144)
-scale = Vector3(0.61, 0.78, 0.38)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
-[node name="Petal4" type="MeshInstance3D" parent="Target/Marker/Bloom"]
-position = Vector3(0.245, -0.337, 0)
-rotation_degrees = Vector3(0, 0, 216)
-scale = Vector3(0.61, 0.78, 0.38)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
-[node name="Petal5" type="MeshInstance3D" parent="Target/Marker/Bloom"]
-position = Vector3(0.396, 0.129, 0)
-rotation_degrees = Vector3(0, 0, 288)
-scale = Vector3(0.61, 0.78, 0.38)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
-[node name="Centre" type="MeshInstance3D" parent="Target/Marker/Bloom"]
-position = Vector3(0, 0, 0.165)
-scale = Vector3(0.615, 0.615, 0.39)
-mesh = SubResource("Round")
-material_override = SubResource("Honey")
