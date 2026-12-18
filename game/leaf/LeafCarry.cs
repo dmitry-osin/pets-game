@@ -18,7 +18,7 @@ public partial class LeafCarry : Node
     private PlayArea _area = null!;
     private PlayArea.Landing _footprint;
     private Phase _phase;
-    private Vector3 _target, _landing;
+    private Vector3 _target, _landing, _ballAtLift;
     private float _lift;
     private Vector2 _tilt, _angularSpeed;
 
@@ -47,6 +47,7 @@ public partial class LeafCarry : Node
     internal void Lift()
     {
         _footprint = _travel.Lift();
+        _ballAtLift = _travel.BallPosition;
         _phase = Phase.Held;
         _face.React("Surprise");
         _gaze.Observe(null);
@@ -72,10 +73,23 @@ public partial class LeafCarry : Node
         _shadow.GlobalPosition = _landing + Vector3.Up * 0.015f;
     }
 
+    private void RefreshLanding()
+    {
+        if (_ballAtLift.IsEqualApprox(_travel.BallPosition))
+            return;
+        _ballAtLift = _travel.BallPosition;
+        _footprint = _travel.Footprint();
+        _landing = _area.NearestFree(_target, _footprint);
+        _shadow.GlobalPosition = _landing + Vector3.Up * 0.015f;
+        if (_phase == Phase.Landing)
+            _target = _landing;
+    }
+
     internal void Land()
     {
         if (_phase != Phase.Held)
             return;
+        RefreshLanding();
         _phase = Phase.Landing;
         _target = _landing;
     }
@@ -92,6 +106,8 @@ public partial class LeafCarry : Node
             return;
 
         float dt = (float)delta;
+        if (_travel.BallSettled)
+            RefreshLanding();
         var ground = _pet.GlobalPosition with { Y = _target.Y };
         bool aligned = ground.DistanceTo(_target) < 0.005f;
         bool descending = _phase == Phase.Landing && aligned;
@@ -129,6 +145,7 @@ public partial class LeafCarry : Node
 
     private void Finish(bool animate)
     {
+        RefreshLanding();
         _phase = Phase.Grounded;
         SetPhysicsProcess(false);
         _pet.GlobalPosition = _landing;

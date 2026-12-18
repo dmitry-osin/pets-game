@@ -215,6 +215,10 @@ mesh = SubResource("ShadowPlane")
 
 [node name="Destination" parent="." instance=ExtResource("6_destination")]
 
+[node name="BallShadow" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("ShadowPlane")
+
 [node name="Ball" parent="." instance=ExtResource("11_ball")]
 position = Vector3(2.2, 0.43, 1.2)
 

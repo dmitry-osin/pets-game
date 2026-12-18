@@ -14,7 +14,8 @@ public partial class LeafTravel : Node
     private LeafMotion _motion = null!;
     private LeafGaze _gaze = null!;
     private PlayArea _area = null!;
-    private Node3D _ball = null!;
+    private Vector3 _routeBall;
+    private BallBody _ball = null!;
     private Destination _marker = null!;
     private Vector3[] _path = [];
     private int _next;
@@ -45,18 +46,22 @@ public partial class LeafTravel : Node
         SetPhysicsProcess(false);
     }
 
-    internal void Bind(PlayArea area, Node3D ball, Destination marker)
+    internal void Bind(PlayArea area, BallBody ball, Destination marker)
     {
         _area = area;
         _ball = ball;
         _marker = marker;
     }
 
+    internal Vector3 BallPosition => _ball.GlobalPosition;
+    internal bool BallSettled => _ball.Settled;
+    internal PlayArea.Landing Footprint() => _trail.LandingFor(_area, BallPosition);
+
     internal PlayArea.Landing Lift()
     {
         Stop();
         _trail.Suspended = true;
-        return _trail.LandingFor(_area, _ball.GlobalPosition);
+        return Footprint();
     }
 
     internal void Land(bool lookAround)
@@ -75,6 +80,7 @@ public partial class LeafTravel : Node
         if (path.Length == 0)
             return;
 
+        _routeBall = _ball.GlobalPosition;
         _routeCup = _area.DroppedCup;
         _path = path;
         _next = 0;
@@ -114,7 +120,7 @@ public partial class LeafTravel : Node
         if (!_touch.ReadyToWalk())
             return;
 
-        if (_routeCup != _area.DroppedCup)
+        if (_routeCup != _area.DroppedCup || (_ball.Settled && !_routeBall.IsEqualApprox(_ball.GlobalPosition)))
             GoTo(_path[^1]);
         var front = _trail.Front;
         var point = _path[_next];

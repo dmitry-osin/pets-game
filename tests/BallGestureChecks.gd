@@ -49,7 +49,8 @@ const PLACE := 3
 const THROW := 4
 
 var ball: Node3D
-var red: MeshInstance3D
+var red: Node3D
+var mesh: MeshInstance3D
 var clock: Control
 var start: Vector2
 var rest: Transform3D
@@ -65,7 +66,7 @@ func resolved(action: int, point: Vector2, speed: Vector2) -> void:
 func expect(action: int, label: String) -> void:
     print("15/", label, " ", actions, " velocity=", velocity)
     check(actions.size() == 1 and actions[0] == action, label)
-    check(router.CapturedId == 0 and red.material_overlay == null, "end " + label)
+    check(router.CapturedId == 0 and mesh.material_overlay == null, "end " + label)
     if action != THROW:
         check(velocity == Vector2.ZERO, "no throw " + label)
     actions.clear()
@@ -79,6 +80,7 @@ func run() -> void:
     router = main.get_node("Meadow/PointerRouter")
     ball = main.get_node("Meadow/Ball")
     red = ball.get_node("RedBall")
+    mesh = red.get_node("StarBall")
     clock = main.get_node("Pause/Clock")
     await frames(30)
     check(ball.has_signal("Resolved"), "ball receives routed gestures")
@@ -94,7 +96,7 @@ func run() -> void:
 
 func matrix() -> void:
     button(start,true)
-    check(router.CapturedId == ball.get_instance_id() and red.material_overlay != null, "highlight")
+    check(router.CapturedId == ball.get_instance_id() and mesh.material_overlay != null, "highlight")
     check(actions.is_empty(), "press does not roll")
     button(start+Vector2(3,0),false)
     expect(ROLL,"click")
@@ -107,7 +109,8 @@ func matrix() -> void:
     button(start,false)
     expect(POP,"jitter and hold")
     await frames(25)
-    var to := start + Vector2(-190,-120)
+    start = cam.unproject_position(red.global_position)
+    var to := cam.unproject_position(Vector3(2.5,0.43,-1.3))
     button(start,true)
     move(to)
     OS.delay_msec(910)
@@ -117,6 +120,9 @@ func matrix() -> void:
     button(to,false)
     expect(PLACE,"drag and wait")
     check(release_point.is_equal_approx(to), "place at release")
+    await frames(25)
+    start = cam.unproject_position(red.global_position)
+    to = cam.unproject_position(Vector3(2.2,0.43,1.2))
     var edge := Vector2(26,0)
     button(start+edge,true)
     move(to+edge)
@@ -125,6 +131,8 @@ func matrix() -> void:
     expect(PLACE,"edge grip")
     check(release_point.distance_to(to) < 1, "preserve visible center at release")
     await frames(25)
+    start = cam.unproject_position(red.global_position)
+    to = start + Vector2(-150,-80)
     button(start,true)
     OS.delay_msec(515)
     await frames(16)
@@ -136,12 +144,14 @@ func matrix() -> void:
     button(start,false)
     expect(PLACE,"move after hold and return")
     await frames(25)
+    start = cam.unproject_position(red.global_position)
     button(start,true)
     move(start + Vector2(0,-65))
     button(start + Vector2(0,-115),false)
     expect(THROW,"fast release")
     check(velocity.y < -0.85 and absf(velocity.x) < 0.001, "last direction")
     await frames(25)
+    start = cam.unproject_position(red.global_position)
     button(start,true)
     var hours := clock.get_global_rect().get_center()
     move(hours)
@@ -152,8 +162,9 @@ func matrix() -> void:
 
 func cancel() -> void:
     for source in ["escape","right","pause","focus"]:
+        start = cam.unproject_position(red.global_position)
         button(start,true)
-        var p := start + Vector2(-100,-45)
+        var p := cam.unproject_position(Vector3(2.5,0.43,-1.3) if source in ["escape","pause"] else Vector3(2.2,0.43,1.2))
         move(p)
         match source:
             "escape": key(KEY_ESCAPE)
@@ -171,6 +182,7 @@ func cancel() -> void:
         await frames(4)
         expect(CANCEL,source)
         check(not paused and red.transform.is_equal_approx(rest), "restore " + source)
+        start = cam.unproject_position(red.global_position)
         click(start)
         expect(ROLL,"fresh after " + source)
 

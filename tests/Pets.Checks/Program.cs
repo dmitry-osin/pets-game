@@ -52,6 +52,9 @@ var checks = new (string Group, Action Run)[]
     ("15", BallGestureTests.ReverseAtRelease),
     ("15", BallGestureTests.SmallReleaseNoise),
     ("15", BallGestureTests.FlickWithSlowLastPixel),
+    ("16", BallStateTests.HeldInterrupt),
+    ("16", BallStateTests.FlyingInterrupt),
+    ("16", BallStateTests.ReleaseAfterCancel),
 };
 
 if (args.Length != 1)

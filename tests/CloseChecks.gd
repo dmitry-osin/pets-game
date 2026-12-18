@@ -244,7 +244,7 @@ func layout_and_cancel() -> void:
     root.size = Vector2i(1280, 800)
     pet.position = Vector3(2.2, 0, -0.05)
     await frames(90)
-    var ball := pet.get_node("../Ball/RedBall") as MeshInstance3D
+    var ball := pet.get_node("../Ball/RedBall/StarBall") as MeshInstance3D
     click(loupe.get_global_rect().get_center())
     key(KEY_ESCAPE)
     await frames(80)
@@ -253,6 +253,15 @@ func layout_and_cancel() -> void:
     await frames(90)
     await toggle()
     check(ball.transparency == 0, "no stale blockers")
+    var root_ball := pet.get_node("../Ball") as Node3D
+    var shadow := pet.get_node("../BallShadow") as MeshInstance3D
+    var start := root_ball.position
+    root_ball.position = Vector3(0,0.43,1.8)
+    await frames(15)
+    check(ball.transparency > 0.95 and shadow.transparency > 0.95,"moving ball and shadow in close view")
+    root_ball.position = start
+    await frames(15)
+    check(ball.transparency == 0 and shadow.transparency == 0,"moving ball leaves foreground")
     await toggle()
     pet.position = Vector3(2.2, 0, -0.05)
     await frames(80)
@@ -262,3 +271,18 @@ func layout_and_cancel() -> void:
     check(ball.transparency == 0, "restore ball")
     pet.position = Vector3.ZERO
     await frames(80)
+    await toggle()
+    root_ball.position = Vector3(-0.83,0.43,-0.89)
+    root_ball.Apply(4,Vector3.ZERO)
+    await frames(30)
+    await toggle()
+    await frames(30)
+    var grab := cam.unproject_position(root_ball.global_position)
+    button(grab,true)
+    check(root_ball.IsHeld,"recover a ball settled behind the pet in close view")
+    if root_ball.IsHeld:
+        key(KEY_ESCAPE)
+    button(grab,false)
+    await frames(20)
+    root_ball.position = start
+    await frames(10)

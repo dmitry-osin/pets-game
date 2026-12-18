@@ -80,6 +80,8 @@ public partial class MeadowCamera : Camera3D
         float dt = (float)delta;
         if (View.Close || _zoom > 0)
         {
+            if (!Transitioning)
+                _foreground.FadeBall(1);
             Compose(dt);
             return;
         }

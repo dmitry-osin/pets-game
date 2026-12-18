@@ -9,6 +9,8 @@ internal sealed class CloseForeground
 {
     private readonly List<MeshInstance3D> _blockers = [];
 
+    private BallBody _ball = null!;
+    private Vector3 _focus, _right, _toward;
     private BasketView? _hiddenBasket;
 
     public void Select(Node meadow, Vector3 focus, float yaw)
@@ -41,9 +43,8 @@ internal sealed class CloseForeground
         if (InFront(cup.Model, CupView.Radius))
             Add(cup);
 
-        var ball = meadow.GetNode<Node3D>("Ball");
-        if (InFront(ball, 0.43f))
-            Add(ball);
+        _ball = meadow.GetNode<BallBody>("Ball");
+        (_focus, _right, _toward) = (focus, right, toward);
 
         foreach (MeshInstance3D prop in meadow.GetNode("Background").GetChildren())
         {
@@ -60,9 +61,18 @@ internal sealed class CloseForeground
             _blockers.Add(part);
     }
 
+    public void FadeBall(float blend)
+    {
+        var offset = _ball.GlobalPosition - _focus;
+        float depth = Mathf.SmoothStep(0, 0.18f, offset.Dot(_toward));
+        float side = Mathf.Abs(offset.Dot(_right)) - _ball.Radius;
+        _ball.Fade(blend * depth * (1 - Mathf.SmoothStep(1.28f, 1.48f, side)));
+    }
+
     public void Fade(float blend)
     {
         float fade = Mathf.SmoothStep(0.12f, 0.72f, blend);
+        FadeBall(fade);
         _hiddenBasket?.FadeContents(fade);
         foreach (var mesh in _blockers)
             mesh.Transparency = fade;

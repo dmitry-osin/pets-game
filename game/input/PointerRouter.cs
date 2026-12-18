@@ -18,7 +18,7 @@ public partial class PointerRouter : Node
     private Vector2 _press;
     private Vector2 _lastPoint;
     private readonly PointerSpeed _speed = new(0);
-    private BallInput _ball = null!;
+    private BallBody _ball = null!;
     private float _scale;
 
     private BasketView _basket = null!;
@@ -28,6 +28,18 @@ public partial class PointerRouter : Node
     private int _apple;
 
     public Target Selected => _cup.Choosing ? _cup.Target : _basket.Selected;
+    internal bool WideView => !_camera.View.Close && !_camera.Transitioning;
+
+    internal bool LeafCovers(Vector3 point)
+    {
+        // Leave room for idle breathing and antenna movement around the catch point.
+        var screen = _camera.UnprojectPosition(point);
+        float margin = GetViewport().GetVisibleRect().Size.Y * 0.016f;
+        bool Covered(Vector2 offset) => _picker.Pick(screen + offset * margin, default, out _).Kind == TargetKind.Leaf;
+        return Covered(Vector2.Zero) || Covered(Vector2.Up) || Covered(Vector2.Down) ||
+            Covered(Vector2.Left) || Covered(Vector2.Right);
+    }
+
     private bool Choosing => _cup.Choosing || _basket.Choosing;
     public ulong CapturedId => _gesture.Owner.Id;
     public Intent CurrentIntent { get; private set; }
@@ -42,7 +54,7 @@ public partial class PointerRouter : Node
         _touch = leaf.GetNode<TouchZones>("Touch");
         _carry = leaf.GetNode<LeafCarry>("Carry");
         _carry.Bind(_area, meadow.GetNode<Node3D>("LandingShadow"));
-        _ball = meadow.GetNode<BallInput>("Ball");
+        _ball = meadow.GetNode<BallBody>("Ball");
         _picker = new WorldPicker(_camera, _area);
         _picker.Add(leaf, TargetKind.Leaf);
         _picker.Add(_ball, TargetKind.Object);
@@ -95,7 +107,7 @@ public partial class PointerRouter : Node
         if (target.Id == _ball.GetInstanceId())
         {
             CancelChoice();
-            _ball.Press(_press);
+            _ball.Control.Press(_press);
         }
         if (target.Kind == TargetKind.Leaf)
             _touch.Begin(_camera, _press);
@@ -180,7 +192,7 @@ public partial class PointerRouter : Node
                 EndCapture();
             }
             else
-                _ball.Preview(CurrentIntent, _gesture.Moved, point);
+                _ball.Control.Preview(CurrentIntent, _gesture.Moved, point);
             return;
         }
 
@@ -202,7 +214,7 @@ public partial class PointerRouter : Node
     private void ReleaseBall()
     {
         var velocity = _speed.Velocity;
-        _ball.Release(CurrentIntent, _gesture.Moved, _lastPoint, new(velocity.X, velocity.Y));
+        _ball.Control.Release(CurrentIntent, _gesture.Moved, _lastPoint, new(velocity.X, velocity.Y));
     }
 
     private void CancelChoice(bool retain = false)
@@ -307,7 +319,7 @@ public partial class PointerRouter : Node
             return;
 
         if (_gesture.Owner.Id == _ball.GetInstanceId())
-            _ball.Release(Intent.None, false, _lastPoint, Vector2.Zero);
+            _ball.Control.Release(Intent.None, false, _lastPoint, Vector2.Zero);
         if (_gesture.Carrying)
             _carry.Land();
         _feeding.Withdraw();

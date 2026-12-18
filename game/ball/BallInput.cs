@@ -3,51 +3,36 @@ using Pets.Rules;
 
 namespace Pets;
 
-public partial class BallInput : Node3D
+public partial class BallInput : Node
 {
-    // Ball centre in screen pixels and throw velocity in shorter viewport sides per second.
-    [Signal] public delegate void ResolvedEventHandler(BallAction action, Vector2 point, Vector2 velocity);
-
     [Export] public Material Highlight { get; set; } = null!;
-    private MeshInstance3D _visual = null!;
+    private BallBody _body = null!;
+    private MeshInstance3D _mesh = null!;
     private Camera3D _camera = null!;
-    private Vector3 _size;
     private Vector2 _offset;
-    private float _squeeze;
+    private float _grabHeight;
 
     public override void _Ready()
     {
-        _visual = GetNode<MeshInstance3D>("RedBall");
-        _size = _visual.Scale;
-        _camera = GetNode<Camera3D>("../Camera");
-        SetProcess(false);
+        _body = GetParent<BallBody>();
+        _mesh = _body.GetNode<MeshInstance3D>("RedBall/StarBall");
+        _camera = _body.GetNode<Camera3D>("../Camera");
     }
 
     internal void Press(Vector2 point)
     {
-        _offset = _camera.UnprojectPosition(_visual.GlobalPosition) - point;
-        _visual.MaterialOverlay = Highlight;
+        _offset = _camera.UnprojectPosition(_mesh.GlobalPosition) - point;
+        _mesh.MaterialOverlay = Highlight;
+        _grabHeight = _body.GlobalPosition.Y;
+        _body.Catch();
     }
 
     internal void Preview(Intent intent, bool moved, Vector2 point)
     {
         if (moved)
-        {
-            ResetSqueeze();
             Follow(Center(point));
-        }
         else if (intent == Intent.Held)
-            SetProcess(true);
-    }
-
-    public override void _Process(double delta)
-    {
-        _squeeze = Mathf.Min(1, _squeeze + (float)delta / 0.16f);
-        float t = Mathf.SmoothStep(0, 1, _squeeze);
-        float height = 1 - 0.16f * t;
-        float width = 1 / Mathf.Sqrt(height);
-        _visual.Scale = _size * new Vector3(width, height, width);
-        _visual.Position = Vector3.Up * (0.18f * t);
+            _body.PreparePop();
     }
 
     private Vector2 Center(Vector2 point)
@@ -61,27 +46,25 @@ public partial class BallInput : Node3D
     {
         var ray = _camera.ProjectRayNormal(screen);
         var origin = _camera.ProjectRayOrigin(screen);
-        var floor = new Plane(Vector3.Up, GlobalPosition.Y);
-        var hit = floor.IntersectsRay(origin, ray);
-        float depth = hit.HasValue ? Mathf.Min(9.4f, -_camera.ToLocal(hit.Value).Z) : 9.4f;
-        _visual.GlobalPosition = _camera.ProjectPosition(screen, depth);
+        // Keep the grab on the same ray while lowering the ball onto the grass.
+        Vector3 At(float height) => new Plane(Vector3.Up, height).IntersectsRay(origin, ray)
+            ?? _camera.ProjectPosition(screen, 10);
+        var hand = At(Mathf.Max(0.94f, _grabHeight));
+        var drop = At(_body.Radius);
+        // A ray near the camera can hit the front fence before the hand plane.
+        float front = _body.Front;
+        if (hand.Z > front && drop.Z < front)
+            hand = drop.Lerp(hand, (front - drop.Z) / (hand.Z - drop.Z));
+        _body.Drag(hand, drop);
     }
 
     internal void Release(Intent intent, bool moved, Vector2 point, Vector2 velocity)
     {
         var action = BallGesture.Release(intent, moved, velocity.Length());
-        var center = moved ? Center(point) : _camera.UnprojectPosition(_visual.GlobalPosition);
-        ResetSqueeze();
-        _visual.MaterialOverlay = null;
-        // The temporary sphere previews input only. Movement belongs to the ball body.
-        _visual.Position = Vector3.Zero;
-        EmitSignal(SignalName.Resolved, (int)action, center, action == BallAction.Throw ? velocity : Vector2.Zero);
-    }
-
-    private void ResetSqueeze()
-    {
-        SetProcess(false);
-        _squeeze = 0;
-        _visual.Scale = _size;
+        var center = moved ? Center(point) : _camera.UnprojectPosition(_mesh.GlobalPosition);
+        if (moved && action != BallAction.Cancel)
+            Follow(center);
+        _mesh.MaterialOverlay = null;
+        _body.Release(action, center, action == BallAction.Throw ? velocity : Vector2.Zero);
     }
 }

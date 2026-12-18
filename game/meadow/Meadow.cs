@@ -13,7 +13,7 @@ public partial class Meadow : Node3D
         var leaf = GetNode<Node3D>("Target");
         GetNode<MeadowCamera>("Camera").Follow(leaf, area.HalfSize);
         _travel = leaf.GetNode<LeafTravel>("Travel");
-        _travel.Bind(area, GetNode<Node3D>("Ball"), GetNode<Destination>("Destination"));
+        _travel.Bind(area, GetNode<BallBody>("Ball"), GetNode<Destination>("Destination"));
         _pointer = GetNode<PointerRouter>("PointerRouter");
         _pointer.GroundClicked += _travel.GoTo;
     }
