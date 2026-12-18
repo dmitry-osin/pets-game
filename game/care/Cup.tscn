@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://ctybgqcobyipf" path="res://care/CupView.cs" id="1_view"]
+[ext_resource type="PackedScene" uid="uid://cjy14miytb1ai" path="res://care/cup.glb" id="2_cup"]
+
+[sub_resource type="StandardMaterial3D" id="Glow"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+cull_mode = 2
+
+[sub_resource type="Shader" id="Stream"]
+code = "shader_type spatial;
+uniform float fill = 1.0;
+uniform float slope = 0.0;
+void vertex() {
+    float depth = VERTEX.y + 0.146;
+    float surface = smoothstep(0.01, 0.26, depth);
+    VERTEX.y = -0.146 + max(0.0, depth * fill + surface * slope * VERTEX.z);
+    NORMAL.z -= NORMAL.y * slope;
+    NORMAL = normalize(NORMAL);
+}
+void fragment() {
+    float top = smoothstep(0.35, 0.85, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+    ALBEDO = mix(vec3(0.004, 0.19, 0.71), vec3(0.1, 0.79, 1.0), top);
+    ROUGHNESS = 0.21;
+}"
+
+[sub_resource type="ShaderMaterial" id="Water"]
+resource_local_to_scene = true
+shader = SubResource("Stream")
+
+[sub_resource type="StandardMaterial3D" id="Dew"]
+albedo_color = Color(0.16, 0.8, 1, 1)
+roughness = 0.12
+
+[sub_resource type="SphereMesh" id="Pearl"]
+material = SubResource("Dew")
+radius = 0.041
+height = 0.109
+radial_segments = 12
+rings = 6
+
+[node name="Cup" type="Node3D"]
+script = ExtResource("1_view")
+WaterMaterial = SubResource("Water")
+Droplet = SubResource("Pearl")
+
+[node name="Mug" parent="." instance=ExtResource("2_cup")]
+
+[node name="Glow" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+material_override = SubResource("Glow")

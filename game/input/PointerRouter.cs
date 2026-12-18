@@ -22,9 +22,12 @@ public partial class PointerRouter : Node
 
     private BasketView _basket = null!;
     private FeedingView _feeding = null!;
+    private CupView _cup = null!;
+    private bool _holdingCup;
     private int _apple;
 
-    public Target Selected => _basket.Selected;
+    public Target Selected => _cup.Choosing ? _cup.Target : _basket.Selected;
+    private bool Choosing => _cup.Choosing || _basket.Choosing;
     public ulong CapturedId => _gesture.Owner.Id;
     public Intent CurrentIntent { get; private set; }
     public float EndSpeed => _speed.Value;
@@ -45,7 +48,9 @@ public partial class PointerRouter : Node
         _feeding = meadow.GetNode<FeedingView>("Feeding");
         _basket = meadow.GetNode<BasketView>("Basket");
         _picker.Add(_basket.GetNode<Node3D>("Willow"), TargetKind.Object);
-        _picker.Add(_area.GetNode<Node3D>("Obstacles/Cup"), TargetKind.Object);
+        _cup = meadow.GetNode<CupView>("Cup");
+        // The curved handles already include their openings in the pick boxes.
+        _picker.Add(_cup.Model, TargetKind.Object, 0.024f);
         _picker.Add(_area.GetNode<Node3D>("Obstacles/Bush"), TargetKind.Decoration);
         SetProcess(false);
     }
@@ -72,12 +77,18 @@ public partial class PointerRouter : Node
         _press = _lastPoint = mouse.Position;
         _speed = new PointerSpeed(now);
         _apple = _basket.Identify(target);
-        if (_basket.Serving)
+        _holdingCup = target == _cup.Target;
+        if (_holdingCup && !_cup.Available)
         {
-            bool grabbedFruit = target == Selected;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (_feeding.Serving)
+        {
+            bool grabbedItem = target == Selected;
             _feeding.Withdraw();
-            if (!grabbedFruit)
-                _basket.Cancel(retain: target.Kind is TargetKind.Ground or TargetKind.Decoration);
+            if (!grabbedItem)
+                CancelChoice(target.Kind is TargetKind.Ground or TargetKind.Decoration);
         }
         _gesture.Begin(target, now, _camera.View);
         if (target.Kind == TargetKind.Leaf)
@@ -93,15 +104,19 @@ public partial class PointerRouter : Node
     {
         if (!_gesture.Active)
         {
-            if (_basket.Choosing && !_basket.Serving && input is InputEventMouseMotion hover)
+            if (Choosing && !_feeding.Serving && input is InputEventMouseMotion hover)
             {
                 var hit = _picker.Pick(hover.Position, Selected, out var floor, _basket.Pick(hover.Position));
-                _basket.Preview(hit.Kind == TargetKind.Ground ? floor : null);
+                Vector3? goal = hit.Kind == TargetKind.Ground ? floor : null;
+                if (_cup.Choosing)
+                    _cup.Preview(goal);
+                else
+                    _basket.Preview(goal);
             }
-            if (_basket.Choosing && (input.IsActionPressed("back") || input.IsActionPressed("cancel")))
+            if (Choosing && (input.IsActionPressed("back") || input.IsActionPressed("cancel")))
             {
                 _feeding.Withdraw();
-                _basket.Cancel();
+                CancelChoice();
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -136,44 +151,80 @@ public partial class PointerRouter : Node
 
     private void Advance(Vector2 point, bool released)
     {
+        if (_holdingCup && !_cup.Available)
+        {
+            // The final sip ends this press even if the child holds through refill.
+            _gesture.Cancel();
+            CurrentIntent = Intent.None;
+            EndCapture();
+            return;
+        }
         long now = (long)Time.GetTicksMsec();
         _speed.Sample(now, _lastPoint.DistanceTo(point) * _scale);
         _lastPoint = point;
         var owner = _gesture.Owner;
         bool carrying = _gesture.Carrying;
         CurrentIntent = _gesture.Advance(now, _press.DistanceTo(point) * _scale, released);
-        if (_apple != 0)
-            MoveFruit(point, released);
+        if (_holdingCup || _apple != 0)
+            MoveTreat(point, released);
         else if (carrying || _gesture.Carrying)
             Carry(point, carrying, released);
-        else if (owner.Kind == TargetKind.Leaf && !(CurrentIntent == Intent.Click && _basket.Choosing))
+        else if (owner.Kind == TargetKind.Leaf && !(CurrentIntent == Intent.Click && Choosing))
             _touch.UpdateContact(CurrentIntent, point);
         if (!released)
             return;
 
-        if (CurrentIntent == Intent.Click && _apple == 0)
+        if (CurrentIntent == Intent.Click && _apple == 0 && !_holdingCup)
             ClickScene(owner);
 
         EndCapture();
     }
 
-    private void MoveFruit(Vector2 point, bool released)
+    private void CancelChoice(bool retain = false)
     {
-        // A held fruit may have disappeared on the last bite before release.
-        if (!_basket.Exists(_apple))
-            return;
+        if (!retain)
+            _cup.Cancel();
+        _basket.Cancel(retain);
+    }
+
+    private void MoveTreat(Vector2 point, bool released)
+    {
+        if (_holdingCup)
+            _basket.Cancel();
+        else if (_basket.Exists(_apple))
+            _cup.Cancel();
+        else
+            return; // A held fruit disappeared on the last bite.
+
         if (_gesture.Moved)
         {
             bool near = _feeding.NearMouth(point);
             if (!near || released)
                 _feeding.Withdraw();
-            if (!_basket.Serving)
-                _basket.Drag(_apple, point);
+            if (!_feeding.Serving)
+            {
+                if (_holdingCup)
+                    _cup.Drag(point);
+                else
+                    _basket.Drag(_apple, point);
+            }
             if (near && !released && !_carry.Landing)
                 _feeding.Offer();
         }
-        if (!released)
+        if (released)
+            ReleaseTreat();
+    }
+
+    private void ReleaseTreat()
+    {
+        if (_holdingCup)
+        {
+            if (_cup.Dragging)
+                _cup.Cancel();
+            else
+                _cup.Click();
             return;
+        }
         if (_basket.Dragging)
             _basket.Release();
         else
@@ -182,16 +233,18 @@ public partial class PointerRouter : Node
 
     private void ClickScene(Target owner)
     {
-        if (owner.Kind == TargetKind.Leaf && _basket.Choosing)
+        if (owner.Kind == TargetKind.Leaf && Choosing)
         {
             _feeding.Offer();
             return;
         }
         if (owner.Kind == TargetKind.Object)
-            _basket.Cancel();
+            CancelChoice();
         if (owner.Kind != TargetKind.Ground)
             return;
-        if (_basket.Choosing)
+        if (_cup.Choosing)
+            _cup.Place(_ground);
+        else if (_basket.Choosing)
             _basket.Place(_ground);
         else
             GroundClicked?.Invoke(_ground);
@@ -204,7 +257,7 @@ public partial class PointerRouter : Node
             _reach = 0;
             _pickup = _carry.GetParent<Node3D>().GlobalPosition;
             _feeding.BeforeLift();
-            _basket.Cancel();
+            CancelChoice();
             _carry.Lift();
         }
 
@@ -231,8 +284,8 @@ public partial class PointerRouter : Node
         if (_gesture.Carrying)
             _carry.Land();
         _feeding.Withdraw();
-        if (_basket.Choosing)
-            _basket.Cancel(retain: interrupted);
+        _cup.Cancel(immediately: interrupted);
+        _basket.Cancel(retain: interrupted);
         _gesture.Cancel();
         CurrentIntent = Intent.None;
         _speed = default;

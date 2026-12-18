@@ -35,6 +35,11 @@ var checks = new (string Group, Action Run)[]
     ("13", FeedingTests.AppleOverNose),
     ("13", FeedingTests.CarryMidChew),
     ("13", FeedingTests.EatAfterExchange),
+    ("14", CupTests.OneSip),
+    ("14", CupTests.CupOverFace),
+    ("14", CupTests.Partial),
+    ("14", CupTests.Empty),
+    ("14", CupTests.PauseFill),
 };
 
 if (args.Length != 1)

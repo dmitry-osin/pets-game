@@ -15,7 +15,7 @@ internal sealed class FruitGlow
         _life[slot] = 0.72f;
     }
 
-    public void Draw(float dt, Vector3? fruit, Vector3? ground, Basis camera, bool hidden)
+    public void Draw(float dt, Vector3? fruit, Vector3? ground, Basis camera, bool hidden, float radius = 0.251f)
     {
         bool active = fruit.HasValue;
         for (int i = 0; i < _life.Length; i++)
@@ -33,8 +33,8 @@ internal sealed class FruitGlow
         Mesh.SurfaceBegin(Godot.Mesh.PrimitiveType.Triangles);
         if (fruit is Vector3 center)
         {
-            Ring(center, camera.X, camera.Y, 0.251f + pulse * 0.009f, 0xffb314ff);
-            Star(center + camera * new Vector3(0.19f, 0.18f, 0.08f), camera, 0.078f);
+            Ring(center, camera.X, camera.Y, radius + pulse * 0.009f, 0xffb314ff);
+            Star(center + camera * new Vector3(radius * 0.76f, radius * 0.72f, 0.08f), camera, 0.078f);
         }
         if (ground is Vector3 goal)
             Ring(goal + Vector3.Up * 0.012f, Vector3.Right, Vector3.Back, 0.32f + pulse * 0.04f, 0x4adb5fff);

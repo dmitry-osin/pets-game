@@ -18,6 +18,7 @@ public partial class LeafTravel : Node
     private Destination _marker = null!;
     private Vector3[] _path = [];
     private int _next;
+    private Vector3? _routeCup;
     private float _speed;
     private float _survey;
     private bool _close;
@@ -74,6 +75,7 @@ public partial class LeafTravel : Node
         if (path.Length == 0)
             return;
 
+        _routeCup = _area.DroppedCup;
         _path = path;
         _next = 0;
         _survey = 0;
@@ -112,6 +114,8 @@ public partial class LeafTravel : Node
         if (!_touch.ReadyToWalk())
             return;
 
+        if (_routeCup != _area.DroppedCup)
+            GoTo(_path[^1]);
         var front = _trail.Front;
         var point = _path[_next];
         var direction = front.DirectionTo(point);

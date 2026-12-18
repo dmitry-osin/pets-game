@@ -45,13 +45,25 @@ public partial class PlayArea : NavigationRegion3D
     private const float Edge = 0.30f;
     private Obstacle[] _routeObstacles = [];
 
+    internal Vector3? DroppedCup { get; set; }
+
+    private Obstacle[] TravelObstacles(Vector3 ball)
+    {
+        var center = ToLocal(ball);
+        Obstacle toy = new(new(center.X, center.Z), 0.43f);
+        if (DroppedCup is not Vector3 point)
+            return [.. _obstacles, toy];
+
+        var cup = ToLocal(point);
+        return [.. _obstacles, toy, new(new(cup.X, cup.Z), CupView.Radius)];
+    }
+
     internal Vector3[] Route(Vector3 start, Vector3 requested, Vector3 ball)
     {
         if (!requested.IsFinite())
             return [];
 
-        var center = ToLocal(ball);
-        _routeObstacles = [.. _obstacles, new(new(center.X, center.Z), 0.43f)];
+        _routeObstacles = TravelObstacles(ball);
         var destination = FindFree(requested, HeadRadius, Edge, _routeObstacles);
         var from = ToLocal(start);
         var to = ToLocal(destination);
@@ -84,17 +96,16 @@ public partial class PlayArea : NavigationRegion3D
     {
         var min = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
         var max = -min;
-        var local = ToLocal(ball);
-        var exclusions = new Obstacle[segments.Length * (_obstacles.Length + 1)];
+        var props = TravelObstacles(ball);
+        var exclusions = new Obstacle[segments.Length * props.Length];
         int index = 0;
         foreach (var (offset, radius) in segments)
         {
             var limit = HalfSize - Vector2.One * radius;
             min = min.Max(-limit - offset);
             max = max.Min(limit - offset);
-            foreach (var obstacle in _obstacles)
+            foreach (var obstacle in props)
                 exclusions[index++] = new(obstacle.Center - offset, obstacle.Radius + radius);
-            exclusions[index++] = new(new Vector2(local.X, local.Z) - offset, 0.43f + radius);
         }
 
         // Recenter asymmetric bounds for the same clipped-circle solver used by walking.

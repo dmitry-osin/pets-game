@@ -12,6 +12,7 @@ public partial class FeedingView : MeshInstance3D
     private readonly Feeding _meal = new();
     private readonly ImmediateMesh _hearts = new();
     private MeadowCamera _camera = null!;
+    private CupView _cup = null!;
     private BasketView _basket = null!;
     private LeafFace _face = null!;
     private LeafGaze _gaze = null!;
@@ -24,12 +25,17 @@ public partial class FeedingView : MeshInstance3D
     private float _time, _duration, _heartsAge = 1, _lickAge = 1;
     private bool _sniffed, _last, _first;
 
-    internal bool Busy => _basket.Serving || _meal.Chewing || _lickAge < 0.48f;
+    private bool _sip;
+    private float _tilt;
+    private float _exhale = 1;
+    internal bool Serving => _basket.Serving || _cup.Serving;
+    internal bool Busy => Serving || _cup.Choosing || _meal.Chewing || _lickAge < 0.48f;
 
     public override void _Ready()
     {
         Mesh = _hearts;
         _camera = GetNode<MeadowCamera>("../Camera");
+        _cup = GetNode<CupView>("../Cup");
         _basket = GetNode<BasketView>("../Basket");
         var pet = GetNode("../Target");
         _face = pet.GetNode<LeafFace>("Face");
@@ -45,43 +51,58 @@ public partial class FeedingView : MeshInstance3D
     {
         float depth = -_camera.ToLocal(_mouth.GlobalPosition).Z;
         var point = _camera.ProjectPosition(screen, depth);
-        // A still pointer should not lose the apple when the head turns.
-        if (_basket.Serving && _basket.Dragging && screen.DistanceTo(_grip) <
+        // A still pointer should not lose the treat when the head turns.
+        if (Serving && (_basket.Dragging || _cup.Dragging) && screen.DistanceTo(_grip) <
             GetViewport().GetVisibleRect().Size.Y * 0.037f)
             return true;
-        return point.DistanceTo(_mouth.GlobalPosition) < (_basket.Serving ? 0.62f : 0.38f);
+        return point.DistanceTo(_mouth.GlobalPosition) < (Serving ? 0.62f : 0.38f);
     }
 
     internal void Offer()
     {
-        if (_basket.Serving)
+        if (Serving)
             return;
-        _grip = _camera.UnprojectPosition(_basket.Chosen.GlobalPosition);
+        _grip = _camera.UnprojectPosition(Treat.GlobalPosition);
         _travel.FaceTreat(true);
-        _basket.Serve();
-        _meal.Offer(_basket.Selected);
+        if (_cup.Choosing)
+            _cup.Serve();
+        else
+            _basket.Serve();
+        _meal.Offer(_cup.Choosing ? _cup.Target : _basket.Selected);
         _first = true;
         StopLicking();
         if (!_meal.Chewing)
             Begin();
     }
 
+    private Node3D Treat => _cup.Choosing ? _cup.Model : _basket.Chosen;
+
     private void Begin()
     {
         _token = _meal.BeginPortion();
-        _duration = _first ? FirstBite : NextBite;
-        _start = _basket.Chosen.GlobalPosition;
+        _sip = _cup.Serving;
+        _duration = _sip ? (_first ? 0.96f : 0.45f) : (_first ? FirstBite : NextBite);
+        _start = Treat.GlobalPosition;
         _sniffed = false;
         _time = 0;
     }
 
     internal void Withdraw()
     {
-        if (!_basket.Serving)
+        if (!Serving)
             return;
         _meal.Withdraw();
         var beside = _mouth.GlobalPosition + Vector3.Back * 0.67f;
-        _basket.StopServing(beside);
+        if (_cup.Serving)
+        {
+            if (_cup.Available)
+                _cup.StopServing(beside);
+            else
+                _cup.FinishDrink();
+        }
+        else
+            _basket.StopServing(beside);
+        _gaze.DrinkLift = _face.Sip = 0;
         _travel.FaceTreat(false);
         _gaze.Reach = _face.Nibble = 0;
         _gaze.FruitAim = null;
@@ -97,35 +118,46 @@ public partial class FeedingView : MeshInstance3D
 
     private void StopLicking()
     {
-        _face.Lick = 0;
+        _exhale = 1;
+        _face.Sip = _face.Lick = 0;
+        _gaze.Shake = 0;
         _lickAge = 1;
     }
 
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        if (_meal.Chewing)
+        if (_sip && (_meal.Chewing || _cup.Serving))
+            Drink(dt);
+        else if (_meal.Chewing)
             Chew(dt);
         else if (_basket.Serving)
             Approach(dt);
 
-        FollowFruit();
+        FollowTreat();
         if (_lickAge < 0.48f)
         {
             _lickAge += dt;
             _face.Lick = Mathf.SmoothStep(0, 0.14f, _lickAge) * (1 - Mathf.SmoothStep(0.19f, 0.46f, _lickAge));
         }
+        if (_exhale < 1)
+        {
+            _exhale = Mathf.Min(1, _exhale + dt * 1.9f);
+            float breath = Mathf.Sin(_exhale * Mathf.Pi);
+            _face.Sip = 0.89f * breath;
+            _gaze.Shake = _cup.Shaking ? 0.096f * breath * Mathf.Sin(_exhale * Mathf.Tau * 2) : 0;
+        }
         DrawHearts(dt);
     }
 
-    private void FollowFruit()
+    private void FollowTreat()
     {
-        if (!_basket.Dragging && !_basket.Serving)
+        if (!_basket.Dragging && !_cup.Dragging && !Serving)
         {
             _gaze.FruitAim = null;
             return;
         }
-        var offset = _camera.UnprojectPosition(_basket.Chosen.GlobalPosition)
+        var offset = _camera.UnprojectPosition(Treat.GlobalPosition)
             - _camera.UnprojectPosition(_nose.GlobalPosition);
         float side = _camera.GlobalBasis.X.Dot(_nose.GlobalBasis.X.Normalized());
         float scale = Mathf.Max(1, GetViewport().GetVisibleRect().Size.Y * 0.12f);
@@ -175,6 +207,57 @@ public partial class FeedingView : MeshInstance3D
         _face.Chew = 1;
     }
 
+    private void Drink(float dt)
+    {
+        if (_meal.Chewing)
+        {
+            FinishSip(dt);
+            return;
+        }
+        if (!_touch.ReadyToWalk())
+            return;
+        _time += dt;
+        float t = Mathf.Min(1, _time / _duration);
+        float approach = _first ? t : 1;
+        float reach = Mathf.SmoothStep(0.58f, 0.98f, t);
+        _gaze.Reach = _gaze.DrinkLift = Mathf.SmoothStep(0, 0.76f, approach);
+        _face.Sip = reach;
+        _tilt = 0.23f + 0.82f * (1 - (float)_cup.Level);
+        _cup.Hold(_mouth, _start, approach, _tilt * reach);
+        if (t < 1 || !_meal.Contact(_token))
+            return;
+
+        _last = _cup.Sip();
+        _first = false;
+        _time = 0;
+    }
+
+    private void FinishSip(float dt)
+    {
+        bool held = _cup.Serving && !_first;
+        _time += dt * (held ? 1 : 3.5f);
+        float t = Mathf.Min(1, _time / 0.63f);
+        float pulse = Mathf.Sin(t * Mathf.Pi);
+        _face.Puff = 0.49f * pulse;
+        if (held)
+        {
+            _gaze.DrinkLift = 1 + 0.26f * pulse;
+            _face.Sip = 1 - Mathf.SmoothStep(0.36f, 0.91f, t);
+            _cup.Hold(_mouth, _start, 1, _tilt * (1 - Mathf.SmoothStep(0.29f, 1, t)));
+        }
+        if (t < 1)
+            return;
+        if (held && _last)
+        {
+            _cup.FinishDrink();
+            _exhale = 0;
+            _face.React("Blink");
+            _meal.Withdraw();
+            _travel.FaceTreat(false);
+        }
+        Swallow();
+    }
+
     private void Chew(float dt)
     {
         bool continuing = _basket.Serving && !_first;
@@ -198,10 +281,11 @@ public partial class FeedingView : MeshInstance3D
     {
         _meal.Finish(_token);
         _face.Puff = _face.Chew = _gaze.Reach = 0;
-        if (_last && !_basket.Serving)
+        _gaze.DrinkLift = _face.Sip = 0;
+        if (_last && !_sip && !Serving)
             _lickAge = 0;
         _face.React("Smile");
-        if (_basket.Serving)
+        if (Serving)
             Begin();
     }
 

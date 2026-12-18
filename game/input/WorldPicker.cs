@@ -8,16 +8,16 @@ namespace Pets;
 internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
 {
     private const float Margin = 0.05f;
-    private readonly record struct Region(Node3D Node, TargetKind Kind, Node[] Parts);
+    private readonly record struct Region(Node3D Node, TargetKind Kind, Node[] Parts, float Padding);
 
     private readonly Dictionary<MeshInstance3D, (Node3D Attachment, Transform3D Bind)> _skinned = [];
     private readonly List<Region> _regions = [];
     private Target[] _hits = [];
 
-    public void Add(Node3D node, TargetKind kind)
+    public void Add(Node3D node, TargetKind kind, float padding = Margin)
     {
         var parts = node.FindChildren("*", "MeshInstance3D", true, false);
-        _regions.Add(new(node, kind, [.. parts]));
+        _regions.Add(new(node, kind, [.. parts], padding));
         _hits = new Target[_regions.Count + 2]; // Include the floor and a moving fruit.
         if (kind != TargetKind.Leaf)
             return;
@@ -35,13 +35,13 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         }
     }
 
-    private bool Hit(MeshInstance3D mesh, TargetKind kind, Vector3 start, Vector3 end)
+    private bool Hit(MeshInstance3D mesh, Region region, Vector3 start, Vector3 end)
     {
         if (!mesh.IsVisibleInTree())
             return false;
 
         var bounds = mesh.GetAabb();
-        var padding = Vector3.One * Margin / mesh.GlobalBasis.Scale.Abs();
+        var padding = Vector3.One * region.Padding / mesh.GlobalBasis.Scale.Abs();
         var transform = _skinned.TryGetValue(mesh, out var skin)
             ? skin.Attachment.GlobalTransform * skin.Bind
             : mesh.GlobalTransform;
@@ -51,7 +51,7 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         // The GLB stores the rounded body and paws as triangle meshes.
         // Keep boxes for thin details such as curved antennae.
         var size = bounds.Size;
-        bool rounded = kind == TargetKind.Leaf &&
+        bool rounded = region.Kind == TargetKind.Leaf &&
             size[(int)size.MinAxisIndex()] >= size[(int)size.MaxAxisIndex()] * 0.5f;
         if (!rounded && mesh.Mesh is not SphereMesh)
             return new Aabb(bounds.Position - padding, bounds.Size + 2 * padding)
@@ -78,7 +78,7 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         {
             foreach (MeshInstance3D mesh in region.Parts)
             {
-                if (!Hit(mesh, region.Kind, origin, end))
+                if (!Hit(mesh, region, origin, end))
                     continue;
 
                 _hits[count++] = new Target(region.Kind, region.Node.GetInstanceId());

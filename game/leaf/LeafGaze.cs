@@ -16,6 +16,8 @@ public partial class LeafGaze : Node
     private Vector2 _eyeTarget;
 
     internal Vector2? FruitAim { get; set; }
+    internal float Shake { get; set; }
+    internal float DrinkLift { get; set; }
     internal float Reach { get; set; }
     internal Vector2 CarryAim { get; set; }
     internal float Glance { get; set; }
@@ -126,6 +128,8 @@ public partial class LeafGaze : Node
         _pose.Aim = _pose.Aim.Lerp(aim * Mathf.Lerp(1, lead, interest), follow);
         _pose.Lift = Mathf.Lerp(_pose.Lift, interest * lead, follow);
         _pose.Sniff = _face.Sniff;
+        _pose.Shake = Shake;
+        _pose.DrinkLift = Mathf.Lerp(_pose.DrinkLift, DrinkLift, quick);
         _pose.Reach = Mathf.Lerp(_pose.Reach, Reach, quick);
     }
 
@@ -178,7 +182,7 @@ public partial class LeafGaze : Node
         public float Alert;
         public Vector2 Aim;
         public float Lift;
-        public float Sniff, Reach;
+        public float Sniff, Reach, DrinkLift, Shake;
         private int _skull;
         private int _left;
         private int _right;
@@ -196,8 +200,9 @@ public partial class LeafGaze : Node
             var rig = GetSkeleton();
             // The imported rig uses local +Z up and -Y forward.
             var lift = new Vector3(0, -0.028f * Lift - 0.065f * Sniff - 0.092f * Reach, 0.058f * Lift + 0.014f * Sniff - 0.034f * Reach);
+            lift.Z += 0.145f * DrinkLift;
             rig.SetBonePosePosition(_skull, rig.GetBonePosePosition(_skull) + lift);
-            var tilt = new Vector3(-0.15f * Aim.Y - 0.06f * Lift, 0.10f * Aim.X, 0.37f * Aim.X);
+            var tilt = new Vector3(-0.13f * DrinkLift - 0.15f * Aim.Y - 0.06f * Lift, 0.10f * Aim.X, 0.37f * Aim.X + Shake);
             Rotate(rig, _skull, tilt);
             var flick = new Vector3(0.2f * Alert - 0.12f * Feelers.Y, 0.3f * Feelers.X, 0);
             Rotate(rig, _left, flick + Vector3.Up * (0.12f * Alert));

@@ -6,6 +6,8 @@ namespace Pets;
 
 public partial class BasketView : Node3D
 {
+    // A fourth apple can be previewed while three apples, the ball and cup are outside.
+    private const int LooseProps = 5;
     private const float RefillSeconds = 3;
     private const float RestHeight = 0.19f;
     private readonly Basket _basket = new();
@@ -18,6 +20,7 @@ public partial class BasketView : Node3D
     private PlayArea.Obstacle[] _avoid = [];
     private PlayArea _area = null!;
     private MeadowCamera _camera = null!;
+    private CupView _cup = null!;
     private Node3D _ball = null!;
     private Vector3 _home, _drop;
     private int _chosen;
@@ -55,6 +58,7 @@ public partial class BasketView : Node3D
     {
         var meadow = GetParent<Meadow>();
         _camera = meadow.GetNode<MeadowCamera>("Camera");
+        _cup = meadow.GetNode<CupView>("Cup");
         _ball = meadow.GetNode<Node3D>("Ball");
         _area = meadow.GetNode<PlayArea>("PlayArea");
         var prop = _area.GetNode<CollisionShape3D>("Obstacles/Basket");
@@ -62,7 +66,7 @@ public partial class BasketView : Node3D
         var pet = meadow.GetNode("Target");
         for (int i = 0; i < _body.Length; i++)
             _body[i] = (Node3D)pet.FindChild(i == 0 ? "Head" : $"Body{i:00}", true, false);
-        _avoid = _area.PlacementBuffer(_body.Length + 4);
+        _avoid = _area.PlacementBuffer(_body.Length + LooseProps);
         GetNode<MeshInstance3D>("Glow").Mesh = _glow.Mesh;
         for (int i = 0; i < _seats.Length; i++)
         {
@@ -208,6 +212,12 @@ public partial class BasketView : Node3D
             Extract();
             _dragging = true;
         }
+        _preview = true;
+        Chosen.GlobalPosition = Hand(point, false, out _drop);
+    }
+
+    internal Vector3 Hand(Vector2 point, bool cup, out Vector3 drop)
+    {
         // Carry in front of the scenery. Near the bottom of the viewport
         // shorten the ray so that the fruit never passes through the ground.
         var screen = point.Clamp(Vector2.Zero, GetViewport().GetVisibleRect().Size);
@@ -215,12 +225,11 @@ public partial class BasketView : Node3D
         var origin = _camera.ProjectRayOrigin(screen);
         var floor = new Plane(Vector3.Up, _area.GlobalPosition.Y);
         var aim = floor.IntersectsRay(origin, ray) ?? origin + ray * 30;
-        _drop = Landing(aim);
-        _preview = true;
+        drop = Landing(aim, cup);
         var lift = new Plane(Vector3.Up, _area.GlobalPosition.Y + 0.52f);
         var hand = lift.IntersectsRay(origin, ray);
         float depth = hand.HasValue ? Mathf.Min(9.4f, -_camera.ToLocal(hand.Value).Z) : 9.4f;
-        _fruit[id].GlobalPosition = _camera.ProjectPosition(screen, depth);
+        return _camera.ProjectPosition(screen, depth);
     }
 
     internal void Preview(Vector3? floor)
@@ -232,7 +241,7 @@ public partial class BasketView : Node3D
             _drop = Landing(floor.Value);
     }
 
-    private Vector3 Landing(Vector3 point)
+    internal Vector3 Landing(Vector3 point, bool cup = false)
     {
         int n = 0;
         void Exclude(Vector3 world, float radius)
@@ -246,12 +255,16 @@ public partial class BasketView : Node3D
         for (int i = 0; i < _basket.Outside.Count; i++)
         {
             int id = _basket.Outside[i].Id;
-            if (id != _chosen)
+            if (cup || id != _chosen)
                 Exclude(_fruit[id].GlobalPosition, 0.25f);
         }
-        while (n < _body.Length + 4)
+        if (cup)
+            Exclude(_body[1].GlobalPosition, 0.70f);
+        else
+            Exclude(_cup.Rest, CupView.Radius);
+        while (n < _body.Length + LooseProps)
             _avoid[n++] = _avoid[0];
-        return _area.NearestFree(point, 0.24f, _avoid);
+        return _area.NearestFree(point, cup ? CupView.Radius : 0.24f, _avoid);
     }
 
     internal void Place(Vector3 point)

@@ -45,7 +45,8 @@ public partial class LeafFace : Node
     private readonly Shape _chew = new("Chew");
     private readonly Shape _puff = new("Puff");
     private readonly Shape _lick = new("Lick");
-    internal float Nibble, Chew, Puff, Lick;
+    private readonly Shape _sip = new("Sip");
+    internal float Nibble, Chew, Puff, Lick, Sip;
     private Node3D _nose = null!;
     private Vector3 _rest;
     private float _blinkIn = 2.4f;
@@ -64,7 +65,7 @@ public partial class LeafFace : Node
         var model = GetNode("../Model");
         _nose = (Node3D)model.FindChild("ButtonNose", true, false);
         _rest = _nose.Position;
-        Shape[] shapes = [_leftOut, _leftIn, _rightIn, _rightOut, _up, _down, _lids, _brows, _smile, _surprise, _open, _chew, _puff, _lick];
+        Shape[] shapes = [_leftOut, _leftIn, _rightIn, _rightOut, _up, _down, _lids, _brows, _smile, _surprise, _open, _chew, _puff, _lick, _sip];
         foreach (MeshInstance3D part in model.FindChildren("*", "MeshInstance3D", true, false))
             foreach (var shape in shapes)
                 shape.Bind(part);
@@ -108,13 +109,14 @@ public partial class LeafFace : Node
         float smile = Pulse(_happy += dt, 0.24f, 0.88f);
         smile = Mathf.Max(smile, Mathf.Max(Contentment, Laugh));
         surprise *= 1 - smile;
-        float free = Mathf.Max(0, 1 - Nibble - Chew - Lick);
+        float free = Mathf.Max(0, 1 - Nibble - Chew - Lick - Sip);
         _surprise.Set(surprise * free);
         _smile.Set(smile * (1 - surprise) * free);
         _open.Set(Nibble);
         _chew.Set(Chew);
         _puff.Set(Puff);
         _lick.Set(Lick);
+        _sip.Set(Sip);
         _brows.Set(Mathf.Max(surprise, Mathf.Max(Interest * 0.52f, Laugh * 0.7f)));
         _sniff += dt;
         Sniff = Pulse(_sniff, 0.11f, 0.15f) + Pulse(_sniff - 0.28f, 0.11f, 0.18f);

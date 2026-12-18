@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://ui/Loupe.tscn" id="7_loupe"]
 [ext_resource type="PackedScene" path="res://care/Basket.tscn" id="8_basket"]
 
+[ext_resource type="PackedScene" path="res://care/Cup.tscn" id="10_cup"]
 [ext_resource type="Script" uid="uid://mfjxd8g2imud" path="res://care/FeedingView.cs" id="9_feeding"]
 
 [sub_resource type="StandardMaterial3D" id="Hearts"]
@@ -86,14 +87,6 @@ roughness = 0.78
 albedo_color = Color(0.94, 0.18, 0.13, 1)
 roughness = 0.62
 
-[sub_resource type="StandardMaterial3D" id="Sky"]
-albedo_color = Color(0.14, 0.67, 0.91, 1)
-roughness = 0.62
-
-[sub_resource type="StandardMaterial3D" id="Water"]
-albedo_color = Color(0.43, 0.87, 1, 1)
-roughness = 0.62
-
 [sub_resource type="StandardMaterial3D" id="Wood"]
 albedo_color = Color(0.79, 0.4, 0.14, 1)
 roughness = 0.62
@@ -110,14 +103,8 @@ roughness = 0.62
 albedo_color = Color(1, 0.49, 0.5, 1)
 roughness = 0.62
 
-[sub_resource type="CylinderMesh" id="Cylinder"]
-
 [sub_resource type="PlaneMesh" id="FieldPlane"]
 size = Vector2(100, 100)
-
-[sub_resource type="TorusMesh" id="Ring"]
-inner_radius = 0.38
-outer_radius = 0.5
 
 [sub_resource type="SphereMesh" id="Round"]
 
@@ -233,6 +220,8 @@ position = Vector3(2.2, 0.43, 1.2)
 position = Vector3(0.36, 0, -6.4)
 
 [node name="Basket" parent="." instance=ExtResource("8_basket")]
+
+[node name="Cup" parent="." instance=ExtResource("10_cup")]
 
 [node name="Feeding" type="MeshInstance3D" parent="."]
 cast_shadow = 0
@@ -506,31 +495,6 @@ position = Vector3(-0.23, 0.17, 0.51)
 scale = Vector3(0.27, 0.28, 0.23)
 mesh = SubResource("Round")
 material_override = SubResource("Blush")
-
-[node name="Cup" type="MeshInstance3D" parent="PlayArea/Obstacles/Cup"]
-position = Vector3(-0.06, -0.05, 0)
-scale = Vector3(0.445, 0.25, 0.445)
-mesh = SubResource("Cylinder")
-material_override = SubResource("Sky")
-
-[node name="Handle" type="MeshInstance3D" parent="PlayArea/Obstacles/Cup"]
-position = Vector3(0.17, -0.05, 0)
-rotation_degrees = Vector3(90, 0, 0)
-scale = Vector3(0.25, 0.47, 0.38)
-mesh = SubResource("Ring")
-material_override = SubResource("Sky")
-
-[node name="Rim" type="MeshInstance3D" parent="PlayArea/Obstacles/Cup"]
-position = Vector3(-0.06, 0.2, 0)
-scale = Vector3(0.48, 0.39, 0.48)
-mesh = SubResource("Ring")
-material_override = SubResource("Cream")
-
-[node name="Water" type="MeshInstance3D" parent="PlayArea/Obstacles/Cup"]
-position = Vector3(-0.06, 0.205, 0)
-scale = Vector3(0.41, 0.025, 0.41)
-mesh = SubResource("Round")
-material_override = SubResource("Water")
 
 [node name="RedBall" type="MeshInstance3D" parent="Ball"]
 position = Vector3(0, 0, 0)

@@ -37,6 +37,10 @@ internal sealed class CloseForeground
             if (InFront(apple, 0.25f))
                 Add(apple);
 
+        var cup = meadow.GetNode<CupView>("Cup");
+        if (InFront(cup.Model, CupView.Radius))
+            Add(cup);
+
         var ball = meadow.GetNode<Node3D>("Ball");
         if (InFront(ball, 0.43f))
             Add(ball);
