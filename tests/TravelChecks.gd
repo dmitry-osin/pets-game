@@ -158,6 +158,13 @@ func exercise() -> void:
     check(max_turn_change < deg_to_rad(1), "no abrupt changes of angular speed")
     var meadow := pet.get_parent()
     var main := meadow.get_parent()
+    # A route near the fence can start a chirp just before shutdown.
+    var chirp := meadow.get_node("Visitors/Chirp") as AudioStreamPlayer3D
+    var deadline := Time.get_ticks_msec() + 1500
+    while chirp.playing and Time.get_ticks_msec() < deadline:
+        OS.delay_msec(12)
+        await process_frame
+    check(not chirp.playing, "bird chirp ends")
     main.remove_child(meadow)
     main.add_child(meadow)
     click(Vector3(3.2, 0, -1.0))

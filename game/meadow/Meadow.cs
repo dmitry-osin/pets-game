@@ -19,7 +19,7 @@ public partial class Meadow : Node3D
         var food = GetNode<FeedingView>("Feeding");
         leaf.GetNode<LeafBall>("BallPlay").Bind(GetNode<BallBody>("Ball"), _pointer, food);
         var activity = leaf.GetNode<LeafActivity>("Activity");
-        activity.Bind(_pointer, food);
+        activity.Bind(_pointer, food, GetNode<Visitors>("Visitors"));
         GetNode<HintView>("Wish/View").Bind(this, activity, _pointer, food);
     }
 

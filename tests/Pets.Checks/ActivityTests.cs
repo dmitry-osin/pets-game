@@ -55,6 +55,30 @@ internal static class ActivityTests
         Expect(c with { BallFree = false }, Activity.Survey);
     }
 
+    public static void VisitorWhileDrinking()
+    {
+        var visitor = new ActivityContext(true, Event: true);
+        Expect(visitor with { Direct = true }, Activity.Direct);
+        Expect(visitor with { Finishing = true }, Activity.FinishPortion);
+        Expect(visitor with { Selected = true }, Activity.WatchItem);
+    }
+
+    public static void VisitorWhileFree()
+    {
+        var visitor = new ActivityContext(true, Event: true, Suggestion: Activity.Explore);
+        Expect(visitor, Activity.Observe);
+        Expect(visitor with { Wish = Activity.Rest }, Activity.Rest);
+        Expect(visitor with { Invite = true, BallFree = true }, Activity.Invite);
+    }
+
+    public static void ExpiredVisitor()
+    {
+        var busy = new ActivityContext(false, Event: true);
+        Expect(busy, Activity.Idle);
+        Expect(busy with { Available = true, Event = false }, Activity.Survey);
+        Expect(new(true, Last: Activity.Observe, Suggestion: Activity.Explore), Activity.Explore);
+    }
+
     public static void NoAutonomousFeeding()
     {
         foreach (Activity suggestion in Enum.GetValues<Activity>())

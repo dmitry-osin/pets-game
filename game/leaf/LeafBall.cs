@@ -108,8 +108,12 @@ public partial class LeafBall : Node
         _ball.Resolved -= Release;
     }
 
+    internal bool CanObserve => _phase is Phase.Idle or Phase.Around or Phase.Peek
+        or Phase.Explore || (_phase == Phase.Celebrate && Occupation == Turn.Solo);
+
     private void Press(ulong id)
     {
+        if (_pointer.CapturingVisitor) return;
         StopPlay();
         if (id == _ball.GetInstanceId())
             Enter(Phase.Watch);
@@ -142,7 +146,7 @@ public partial class LeafBall : Node
             _motion.PlayReaction(clip);
     }
 
-    private void StopPlay()
+    internal void StopPlay()
     {
         if (_phase == Phase.Idle) return;
         if (_travel.Playing) _travel.Stop();

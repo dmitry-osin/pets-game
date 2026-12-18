@@ -61,6 +61,13 @@ func run() -> void:
         check_capture()
         check_cancel()
         travel.Stop()
+    # Let the sound from the bush hit finish on the real-time audio mixer.
+    var rustle := main.get_node("Meadow/Foliage/Rustle") as AudioStreamPlayer3D
+    var deadline := Time.get_ticks_msec() + 1500
+    while rustle.playing and Time.get_ticks_msec() < deadline:
+        OS.delay_msec(12)
+        await process_frame
+    check(not rustle.playing, "bush sound ends")
     print("04/Pointer failures=", failures)
     quit(1 if failures else 0)
 

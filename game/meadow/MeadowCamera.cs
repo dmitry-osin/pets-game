@@ -81,7 +81,7 @@ public partial class MeadowCamera : Camera3D
         if (View.Close || _zoom > 0)
         {
             if (!Transitioning)
-                _foreground.FadeBall(1);
+                _foreground.FadeMoving(1);
             Compose(dt);
             return;
         }

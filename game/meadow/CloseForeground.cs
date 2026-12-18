@@ -9,6 +9,7 @@ internal sealed class CloseForeground
 {
     private readonly List<MeshInstance3D> _blockers = [];
 
+    private readonly List<MeshInstance3D> _visitors = [];
     private BallBody _ball = null!;
     private Vector3 _focus, _right, _toward;
     private BasketView? _hiddenBasket;
@@ -44,6 +45,9 @@ internal sealed class CloseForeground
             Add(cup);
 
         _ball = meadow.GetNode<BallBody>("Ball");
+        _visitors.Clear();
+        foreach (MeshInstance3D mesh in meadow.GetNode("Visitors").FindChildren("*", "MeshInstance3D", true, false))
+            _visitors.Add(mesh);
         (_focus, _right, _toward) = (focus, right, toward);
 
         CollectScenery(meadow.GetNode("Background"));
@@ -73,18 +77,25 @@ internal sealed class CloseForeground
             _blockers.Add(part);
     }
 
-    public void FadeBall(float blend)
+    public void FadeMoving(float blend)
     {
-        var offset = _ball.GlobalPosition - _focus;
+        _ball.Fade(blend * Occlusion(_ball.GlobalPosition, _ball.Radius));
+        foreach (var mesh in _visitors)
+            mesh.Transparency = blend * Occlusion(mesh.GlobalPosition, 0.6f);
+    }
+
+    private float Occlusion(Vector3 position, float radius)
+    {
+        var offset = position - _focus;
         float depth = Mathf.SmoothStep(0, 0.18f, offset.Dot(_toward));
-        float side = Mathf.Abs(offset.Dot(_right)) - _ball.Radius;
-        _ball.Fade(blend * depth * (1 - Mathf.SmoothStep(1.28f, 1.48f, side)));
+        float side = Mathf.Abs(offset.Dot(_right)) - radius;
+        return depth * (1 - Mathf.SmoothStep(1.28f, 1.48f, side));
     }
 
     public void Fade(float blend)
     {
         float fade = Mathf.SmoothStep(0.12f, 0.72f, blend);
-        FadeBall(fade);
+        FadeMoving(fade);
         _hiddenBasket?.FadeContents(fade);
         foreach (var mesh in _blockers)
             mesh.Transparency = fade;

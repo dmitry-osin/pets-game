@@ -99,7 +99,7 @@ public partial class HintView : Control
 
     private Activity Suggestion()
     {
-        if (!_pointer.WideView || _pointer.CapturedId != 0 || _pointer.Selected.Kind != TargetKind.None ||
+        if (!_pointer.WideView || (_pointer.CapturedId != 0 && !_pointer.CapturingVisitor) || _pointer.Selected.Kind != TargetKind.None ||
             _food.Busy || _ball.IsHeld)
             return Activity.Idle;
         return _activity.Wish switch

@@ -10,6 +10,8 @@ public partial class PointerRouter : Node
     private PlayArea _area = null!;
     internal event System.Action<ulong>? Pressed;
     public event System.Action<Vector3>? GroundClicked;
+    private Visitors _visitors = null!;
+    internal bool CapturingVisitor { get; private set; }
     private Foliage _foliage = null!;
     private WorldPicker _picker = null!;
     private TouchZones _touch = null!;
@@ -67,6 +69,8 @@ public partial class PointerRouter : Node
         // The curved handles already include their openings in the pick boxes.
         _picker.Add(_cup.Model, TargetKind.Object, 0.024f);
         _foliage = meadow.GetNode<Foliage>("Foliage");
+        _visitors = meadow.GetNode<Visitors>("Visitors");
+        _visitors.RegisterTargets(_picker);
         _foliage.RegisterTargets(_picker);
         SetProcess(false);
     }
@@ -108,7 +112,8 @@ public partial class PointerRouter : Node
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (_feeding.Serving)
+        CapturingVisitor = _visitors.Owns(target.Id);
+        if (!CapturingVisitor && _feeding.Serving)
         {
             bool grabbedItem = target == Selected;
             _feeding.Withdraw();
@@ -283,6 +288,11 @@ public partial class PointerRouter : Node
 
     private void ClickScene(Target owner)
     {
+        if (CapturingVisitor)
+        {
+            _visitors.Interact(owner);
+            return;
+        }
         if (owner.Kind == TargetKind.Leaf && Choosing)
         {
             _feeding.Offer();
@@ -340,9 +350,12 @@ public partial class PointerRouter : Node
             _ball.Control.Release(Intent.None, false, _lastPoint, Vector2.Zero);
         if (_gesture.Carrying)
             _carry.Land();
-        _feeding.Withdraw();
-        _cup.Cancel(immediately: interrupted);
-        _basket.Cancel(retain: interrupted);
+        if (!CapturingVisitor)
+        {
+            _feeding.Withdraw();
+            _cup.Cancel(immediately: interrupted);
+            _basket.Cancel(retain: interrupted);
+        }
         _gesture.Cancel();
         CurrentIntent = Intent.None;
         _speed.Reset(0);
@@ -351,6 +364,7 @@ public partial class PointerRouter : Node
 
     private void EndCapture()
     {
+        CapturingVisitor = false;
         _touch.End();
         _camera.SetInteraction(false);
         SetProcess(false);

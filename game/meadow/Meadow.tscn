@@ -25,6 +25,7 @@
 [ext_resource type="Environment" path="res://meadow/Morning.tres" id="morning"]
 [ext_resource type="PackedScene" path="res://meadow/Atmosphere.tscn" id="air"]
 
+[ext_resource type="PackedScene" path="res://meadow/Visitors.tscn" id="guests"]
 [ext_resource type="Script" path="res://meadow/Foliage.cs" id="plants"]
 [ext_resource type="PackedScene" path="res://meadow/props/grass.glb" id="grass"]
 [ext_resource type="PackedScene" path="res://meadow/props/bush.glb" id="bush"]
@@ -341,6 +342,8 @@ scale = Vector3(0.88, 0.88, 0.88)
 [node name="EastFront" parent="Foliage/Shrubs" instance=ExtResource("bush")]
 position = Vector3(5.65, 0, 3.67)
 scale = Vector3(0.8, 0.8, 0.8)
+
+[node name="Visitors" parent="." instance=ExtResource("guests")]
 
 [node name="PointerRouter" type="Node" parent="."]
 script = ExtResource("4_input")
