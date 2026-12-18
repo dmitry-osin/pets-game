@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/SoundPanel.cs" id="sound"]
+[ext_resource type="Texture2D" path="res://ui/sound-board.svg" id="paper"]
+[ext_resource type="Texture2D" path="res://ui/continue.svg" id="back"]
+[ext_resource type="PackedScene" path="res://ui/SoundRow.tscn" id="row"]
+
+[sub_resource type="StyleBoxFlat" id="Reset"]
+bg_color = Color(1, 0.94, 0.73, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.77, 0.43, 0.21, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+shadow_color = Color(0.59, 0.27, 0.12, 0.46)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="Hover"]
+bg_color = Color(1, 0.98, 0.86, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.83, 0.52, 0.21, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[sub_resource type="StyleBoxFlat" id="Pressed"]
+bg_color = Color(1, 0.83, 0.49, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.77, 0.43, 0.21, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[node name="Settings" type="TextureRect"]
+offset_right = 828.0
+offset_bottom = 660.0
+texture = ExtResource("paper")
+expand_mode = 1
+script = ExtResource("sound")
+
+[node name="Title" type="Label" parent="."]
+offset_left = 354.0
+offset_top = 16.0
+offset_right = 488.0
+offset_bottom = 96.0
+theme_override_colors/font_color = Color(1, 0.99, 0.91, 1)
+theme_override_colors/font_shadow_color = Color(0.31, 0.13, 0.45, 1)
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 37
+text = "Звук"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Master" parent="." instance=ExtResource("row")]
+offset_left = 69.0
+offset_top = 120.0
+offset_right = 759.0
+offset_bottom = 198.0
+
+[node name="Leaf" parent="." instance=ExtResource("row")]
+offset_left = 69.0
+offset_top = 199.0
+offset_right = 759.0
+offset_bottom = 277.0
+
+[node name="Effects" parent="." instance=ExtResource("row")]
+offset_left = 69.0
+offset_top = 278.0
+offset_right = 759.0
+offset_bottom = 356.0
+
+[node name="Ambience" parent="." instance=ExtResource("row")]
+offset_left = 69.0
+offset_top = 357.0
+offset_right = 759.0
+offset_bottom = 435.0
+
+[node name="Reset" type="Button" parent="."]
+offset_left = 490.0
+offset_top = 454.0
+offset_right = 732.0
+offset_bottom = 508.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.35, 0.175, 0.085, 1)
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_hover_color = Color(0.35, 0.175, 0.085, 1)
+theme_override_colors/font_pressed_color = Color(0.35, 0.175, 0.085, 1)
+theme_override_styles/normal = SubResource("Reset")
+theme_override_styles/hover = SubResource("Hover")
+theme_override_styles/pressed = SubResource("Pressed")
+text = "По умолчанию"
+
+[node name="Notice" type="Label" parent="."]
+offset_left = 99.0
+offset_top = 441.0
+offset_right = 476.0
+offset_bottom = 529.0
+theme_override_colors/font_color = Color(0.44, 0.25, 0.12, 1)
+theme_override_font_sizes/font_size = 19
+autowrap_mode = 2
+vertical_alignment = 1
+
+[node name="Back" type="TextureButton" parent="."]
+offset_left = 340.0
+offset_top = 524.0
+offset_right = 488.0
+offset_bottom = 648.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("back")
+ignore_texture_size = true
+stretch_mode = 0
+flip_h = true
+
+[node name="Preview" type="AudioStreamPlayer" parent="."]
+bus = &"Leaf"

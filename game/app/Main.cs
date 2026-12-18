@@ -5,6 +5,13 @@ namespace Pets;
 
 public partial class Main : Node3D
 {
+    [Export] public SoundPanel Sound { get; set; } = null!;
+    private readonly SettingsStore _settings = new();
+
+    public override void _EnterTree() => _settings.Load();
+
+    public override void _ExitTree() => _settings.Save();
+
     public void RestartMeeting()
     {
         var old = GetNode<Meadow>("Meadow");
@@ -19,6 +26,7 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        Sound.Bind(_settings);
         // A directly mounted meadow stays playable. The launched scene owns the introduction.
         if (GetTree().CurrentScene == this)
             GetNode<GreetingDirector>("Meadow/Greeting").Begin();

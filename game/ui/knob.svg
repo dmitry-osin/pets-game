@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44">
+  <defs>
+    <linearGradient id="wood" x2=".2" y2="1"><stop stop-color="#ffebac"/><stop offset=".44" stop-color="#ffbf59"/><stop offset="1" stop-color="#d6742d"/></linearGradient>
+  </defs>
+  <circle cx="22" cy="24" r="19" fill="#9e4b26"/>
+  <circle cx="22" cy="21" r="19" fill="url(#wood)" stroke="#a55424" stroke-width="2"/>
+  <path d="M9 15Q12 7 23 7" fill="none" stroke="#fff7d9" stroke-width="3" stroke-linecap="round"/>
+  <path d="M17 29Q23 19 29 14M23 27Q30 24 30 14Q16 16 17 26" fill="#a3d449" stroke="#55792c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

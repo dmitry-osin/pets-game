@@ -5,8 +5,9 @@
 [ext_resource type="PackedScene" path="res://ui/Pause.tscn" id="3_pause"]
 [ext_resource type="PackedScene" path="res://ui/Hand.tscn" id="4_hand"]
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("Sound")]
 script = ExtResource("1_main")
+Sound = NodePath("Pause/Panel/Settings")
 
 [node name="Meadow" parent="." instance=ExtResource("2_meadow")]
 

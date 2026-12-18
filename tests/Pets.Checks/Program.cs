@@ -81,6 +81,9 @@ var checks = new (string Group, Action Run)[]
     ("27", MenuTests.Gear),
     ("27", MenuTests.RejectRestart),
     ("27", MenuTests.WindowClose),
+    ("28", AudioTests.Defaults),
+    ("28", AudioTests.MasterMute),
+    ("28", AudioTests.RoundTrip),
 };
 
 if (args.Length != 1)

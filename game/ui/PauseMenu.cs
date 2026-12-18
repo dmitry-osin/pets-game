@@ -11,11 +11,11 @@ public partial class PauseMenu : Control
     private readonly MenuState _state = new();
     private BaseButton[] _buttons = [];
     private TextureButton _resume = null!, _restart = null!, _exit = null!, _gear = null!;
-    private Control _confirm = null!, _settings = null!;
+    private Control _confirm = null!;
+    private SoundPanel _settings = null!;
     private TextureRect _badge = null!;
     private Texture2D _clock = null!;
     private TextureProgressBar _ring = null!;
-    private Label _summary = null!;
     private bool _holding;
 
     internal bool Confirming => _state.Pending != MenuAction.None;
@@ -27,8 +27,7 @@ public partial class PauseMenu : Control
         _badge = GetNode<TextureRect>("Badge");
         _clock = _badge.Texture;
         _confirm = GetNode<Control>("Confirm");
-        _settings = GetNode<Control>("Settings");
-        _summary = _settings.GetNode<Label>("Summary");
+        _settings = GetNode<SoundPanel>("Settings");
         _gear = GetNode<TextureButton>("Gear");
         _ring = _gear.GetNode<TextureProgressBar>("Ring");
         _exit = GetNode<TextureButton>("Exit");
@@ -61,18 +60,12 @@ public partial class PauseMenu : Control
         var size = GetViewport().GetVisibleRect().Size;
         PivotOffset = Size / 2;
         Scale = Vector2.One * Mathf.Min(size.X / 940, size.Y / 740);
-        var window = GetWindow().Size;
-        int Level(string bus)
-        {
-            int index = AudioServer.GetBusIndex(bus);
-            return AudioServer.IsBusMute(index) ? 0 : Mathf.RoundToInt(AudioServer.GetBusVolumeLinear(index) * 100);
-        }
-        _summary.Text = $"Экран     {window.X} × {window.Y}\nГромкость   {Level("Master")}%     Голос   {Level("Leaf")}%\nИгра   {Level("Effects")}%     Природа   {Level("Ambience")}%";
     }
 
     internal void Interrupt()
     {
         CancelHold();
+        _settings.Interrupt();
         // Clear Godot's armed buttons as well as the hold timer on focus loss.
         foreach (var button in _buttons)
         {
@@ -143,7 +136,6 @@ public partial class PauseMenu : Control
         if (_state.HoldGear(Now))
         {
             CancelHold();
-            Fit();
             Refresh();
         }
         _ring.Value = _state.Progress;
