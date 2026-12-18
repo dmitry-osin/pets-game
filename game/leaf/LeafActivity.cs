@@ -24,6 +24,14 @@ public partial class LeafActivity : Node
     private bool _animating;
     private bool _restFirst, _sniffFirst;
 
+    internal Activity Wish => _current switch
+    {
+        Activity.Invite when _play.Offering => Activity.Invite,
+        Activity.Belly when _touch.Roll > 0.8f => Activity.Belly,
+        Activity.Apple or Activity.Water or Activity.Rest => _current,
+        _ => Activity.Idle
+    };
+
     public string Current => _current.ToString();
 
     public override void _Ready() => SetPhysicsProcess(false);
@@ -158,8 +166,13 @@ public partial class LeafActivity : Node
                 _duration += 1.3f;
                 break;
             case Activity.Belly:
-                _duration += 1.6f;
+                _duration += 3.6f;
                 _touch.OfferBelly(_duration - 0.8f);
+                break;
+            case Activity.Water:
+            case Activity.Apple:
+                _duration += 3.4f;
+                _face.React("Smile");
                 break;
             default:
                 _face.React("Smile");

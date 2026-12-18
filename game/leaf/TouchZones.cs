@@ -27,6 +27,7 @@ public partial class TouchZones : Node
     private float _giggle;
     private float _stretch;
 
+    internal event System.Action? Stroked;
     internal float Roll => _pose.Roll;
     internal bool Stroking => _stroking;
     internal bool PettingHead => _stroking && _zone == Zone.Head;
@@ -153,9 +154,15 @@ public partial class TouchZones : Node
         if (body.Length() > 0.62f && head.Length() > 0.76f)
             return default;
 
+        bool firstContact = _duration == 0;
         _duration += dt;
-        var zone = _roll > 0.72f && body.Length() < 0.52f ? Zone.Belly : _zone;
+        // In the rolled pose the head and first belly segment overlap on screen.
+        // Keep a forehead stroke until the pointer actually crosses onto the belly.
+        bool overHead = _zone == Zone.Head && head.LengthSquared() < body.LengthSquared();
+        var zone = !overHead && _roll > 0.72f && body.Length() < 0.52f ? Zone.Belly : _zone;
         var reaction = _state.Apply(zone, Intent.Drag, (long)(_duration * 1000));
+        if (firstContact && reaction.Kind is Response.Nuzzle or Response.Stretch)
+            Stroked?.Invoke();
         _pose.Variation = reaction.Variant - 1;
         _pose.Lean = Mathf.Lerp(_pose.Lean, Mathf.Clamp(head.X, -0.5f, 0.5f), 1 - Mathf.Exp(-8 * dt));
         return reaction;

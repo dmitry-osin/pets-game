@@ -18,7 +18,9 @@ public partial class Meadow : Node3D
         _pointer.GroundClicked += _travel.GoTo;
         var food = GetNode<FeedingView>("Feeding");
         leaf.GetNode<LeafBall>("BallPlay").Bind(GetNode<BallBody>("Ball"), _pointer, food);
-        leaf.GetNode<LeafActivity>("Activity").Bind(_pointer, food);
+        var activity = leaf.GetNode<LeafActivity>("Activity");
+        activity.Bind(_pointer, food);
+        GetNode<HintView>("Wish/View").Bind(this, activity, _pointer, food);
     }
 
     public override void _ExitTree()

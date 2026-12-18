@@ -14,6 +14,8 @@
 
 [ext_resource type="PackedScene" path="res://ball/Ball.tscn" id="11_ball"]
 
+[ext_resource type="PackedScene" path="res://ui/Wish.tscn" id="12_wish"]
+
 [sub_resource type="StandardMaterial3D" id="Hearts"]
 shading_mode = 0
 vertex_color_use_as_albedo = true
@@ -238,6 +240,8 @@ script = ExtResource("9_feeding")
 script = ExtResource("4_input")
 
 [node name="Loupe" parent="." instance=ExtResource("7_loupe")]
+
+[node name="Wish" parent="." instance=ExtResource("12_wish")]
 
 [node name="Background" type="Node3D" parent="."]
 position = Vector3(0, 0, 0)

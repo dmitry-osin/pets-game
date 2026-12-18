@@ -28,6 +28,7 @@ public partial class FeedingView : MeshInstance3D
     private bool _sip;
     private float _tilt;
     private float _exhale = 1;
+    internal event System.Action<Activity, Intent>? PortionTaken;
     internal bool Serving => _basket.Serving || _cup.Serving;
     internal bool Finishing => _meal.Chewing || _lickAge < 0.48f || _exhale < 1;
     internal bool Busy => Serving || _cup.Choosing || _meal.Chewing || _lickAge < 0.48f;
@@ -195,7 +196,9 @@ public partial class FeedingView : MeshInstance3D
         if (t < 1 || !_meal.Contact(_token))
             return;
 
+        var gesture = _basket.Dragging ? Intent.Drag : Intent.Click;
         _last = _basket.Bite(_meal.Item) == 0;
+        PortionTaken?.Invoke(Activity.Apple, gesture);
         if (_last)
         {
             _meal.Withdraw();
@@ -229,6 +232,7 @@ public partial class FeedingView : MeshInstance3D
             return;
 
         _last = _cup.Sip();
+        PortionTaken?.Invoke(Activity.Water, _cup.Dragging ? Intent.Drag : Intent.Click);
         _first = false;
         _time = 0;
     }

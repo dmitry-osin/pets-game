@@ -22,6 +22,7 @@ public partial class BallBody : CharacterBody3D
     private float _landing, _squeeze, _impact, _distance;
     private bool _preparing, _checkCatch;
 
+    internal event System.Action? RolledToLeaf;
     public bool IsHeld => _state.IsHeld;
     internal BallInput Control { get; private set; } = null!;
     internal bool Settled => !IsHeld && _pending == BallAction.Cancel && _landing == 0 &&
@@ -147,6 +148,7 @@ public partial class BallBody : CharacterBody3D
                 var offset = (goal - GlobalPosition) * new Vector3(1, 0, 1);
                 float distance = offset.Length();
                 Velocity = offset.Normalized() * Mathf.Sqrt(2 * Friction * distance);
+                if (distance > 0) RolledToLeaf?.Invoke();
                 break;
             case BallAction.Pop:
                 Velocity = Vector3.Up * 7.6f;

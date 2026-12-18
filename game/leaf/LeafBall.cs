@@ -38,6 +38,8 @@ public partial class LeafBall : Node
     public string Clip => _clip;
     private Vector3 Offset => (_ball.GlobalPosition - _travel.Front) * Flat;
 
+    internal bool Offering => _inviting && _phase == Phase.Wait && _ball.Settled;
+
     internal Turn Occupation => _phase switch
     {
         Phase.Idle => Turn.Idle,
@@ -124,7 +126,7 @@ public partial class LeafBall : Node
     {
         _serve = action;
         _inviting = inviting;
-        _wait = inviting ? (float)GD.RandRange(3.0, 4.2) : 3;
+        _wait = inviting ? (float)GD.RandRange(5.5, 6.1) : 3;
         _flew = false;
         _timeout = 16;
         Enter(Phase.Rally);

@@ -65,6 +65,13 @@ var checks = new (string Group, Action Run)[]
     ("18", ActivityTests.FinishSipBeforeLift),
     ("18", ActivityTests.IgnoredInvite),
     ("18", ActivityTests.NoAutonomousFeeding),
+    ("19", HintTests.OneWishOnly),
+    ("19", HintTests.Idle),
+    ("19", HintTests.InputStopsDemo),
+    ("19", HintTests.DemoConsumesNothing),
+    ("19", HintTests.Rest),
+    ("19", HintTests.CloseOrBusy),
+    ("19", HintTests.LearnOnlyCompleted),
 };
 
 if (args.Length != 1)

@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://duixq5ew5rtoa" path="res://ui/HintView.cs" id="1_view"]
+[ext_resource type="Texture2D" uid="uid://bntpy7fup5acb" path="res://ui/wishes.svg" id="2_sheet"]
+
+[sub_resource type="AtlasTexture" id="Cloud"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Icon"]
+resource_local_to_scene = true
+atlas = ExtResource("2_sheet")
+region = Rect2(256, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Glove"]
+atlas = ExtResource("2_sheet")
+region = Rect2(1536, 0, 256, 256)
+
+[node name="Wish" type="CanvasLayer"]
+layer = 6
+
+[node name="View" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_view")
+
+[node name="Cloud" type="TextureButton" parent="View"]
+visible = false
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = SubResource("Cloud")
+ignore_texture_size = true
+stretch_mode = 0
+
+[node name="Icon" type="TextureRect" parent="View/Cloud"]
+layout_mode = 1
+anchor_left = 0.205
+anchor_right = 0.795
+anchor_top = 0.108
+anchor_bottom = 0.698
+mouse_filter = 2
+texture = SubResource("Icon")
+expand_mode = 1
+
+[node name="Hand" type="TextureRect" parent="View"]
+visible = false
+mouse_filter = 2
+texture = SubResource("Glove")
+expand_mode = 1

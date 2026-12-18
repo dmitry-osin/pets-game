@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="256" viewBox="0 0 1024 128">
+  <defs>
+    <linearGradient id="milk" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".62" stop-color="#fffeef"/><stop offset="1" stop-color="#ffe2af"/>
+    </linearGradient>
+    <linearGradient id="leaf" x2=".35" y2="1">
+      <stop stop-color="#dcf775"/><stop offset="1" stop-color="#58b341"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".16" y2="1">
+      <stop stop-color="#ffff9d"/><stop offset=".48" stop-color="#ffcc41"/><stop offset="1" stop-color="#f1922a"/>
+    </linearGradient>
+    <radialGradient id="red" cx=".35" cy=".29" r=".72">
+      <stop stop-color="#ff9072"/><stop offset=".47" stop-color="#ff3e36"/><stop offset="1" stop-color="#b90f38"/>
+    </radialGradient>
+    <linearGradient id="aqua" x2=".1" y2="1">
+      <stop stop-color="#acfaff"/><stop offset=".62" stop-color="#52cbea"/><stop offset="1" stop-color="#2484c6"/>
+    </linearGradient>
+    <linearGradient id="pink" x2=".25" y2="1">
+      <stop stop-color="#ff95ab"/><stop offset="1" stop-color="#df215c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Cloud and two pearls. Art uses eight 128-unit tiles. -->
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M29 105C-1 104-5 65 13 54C8 34 24 19 41 22C53 3 82 7 91 24C110 21 124 39 117 57C134 75 119 105 99 104Z" fill="#723412" opacity=".22"/>
+    <path d="M29 99C1 99-5 62 14 49C10 30 24 14 41 18C54-1 82 2 91 19C110 17 123 34 116 52C135 71 119 99 99 99Z" fill="#f3bd76" stroke="#ae6935" stroke-width="2.4"/>
+    <path d="M29 94C5 94 0 62 19 51C14 31 30 19 44 24C56 4 78 7 88 25C105 21 118 36 111 53C131 68 117 94 98 94Z" fill="url(#milk)" stroke="#fff" stroke-width="3"/>
+    <path d="M20 43Q21 27 37 26M52 19Q64 9 77 17" fill="none" stroke="#fff" stroke-width="5"/>
+    <circle cx="69" cy="106" r="8" fill="url(#milk)" stroke="#cc8e4a" stroke-width="2.2"/>
+    <circle cx="58" cy="120" r="4.6" fill="url(#milk)" stroke="#cc8e4a" stroke-width="1.8"/>
+  </g>
+
+  <!-- Red apple -->
+  <g transform="translate(128)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M63 37C31 19 7 45 14 76C22 110 38 122 59 115Q64 113 69 115C92 123 111 102 115 74C121 42 98 22 63 37Z" fill="url(#red)" stroke="#a02a26" stroke-width="4"/>
+    <path d="M50 40Q64 48 78 40" fill="none" stroke="#a51d24" stroke-width="4"/>
+    <path d="M64 42Q63 20 53 12" fill="none" stroke="#733f21" stroke-width="8"/>
+    <path d="M64 31Q68 3 104 8Q97 37 64 31Z" fill="url(#leaf)" stroke="#428632" stroke-width="4"/>
+    <path d="M66 31L89 17" stroke="#498935" stroke-width="3"/>
+    <path d="M28 63Q29 49 40 47" fill="none" stroke="#fff4d8" stroke-width="8"/>
+    <circle cx="29" cy="76" r="4" fill="#ffd7b1"/>
+    <path d="M87 102Q99 96 103 80" fill="none" stroke="#ff7164" stroke-width="4"/>
+  </g>
+
+  <!-- Water cup with two handles and a sprout -->
+  <g transform="translate(256)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 52C-1 31 0 82 35 82M96 52C129 31 128 82 93 82" fill="none" stroke="#176c99" stroke-width="17"/>
+    <path d="M32 51C-1 30 0 81 35 81M96 51C129 30 128 81 93 81" fill="none" stroke="#9de9fc" stroke-width="9"/>
+    <path d="M22 37L28 93C33 119 96 119 100 93L106 37Z" fill="url(#aqua)" stroke="#236a9a" stroke-width="4"/>
+    <path d="M35 59L38 85" stroke="#d7fcff" stroke-width="6"/>
+    <ellipse cx="64" cy="37" rx="43" ry="17" fill="#fafff7" stroke="#236a9a" stroke-width="4"/>
+    <ellipse cx="64" cy="37" rx="35" ry="11" fill="#238ad1"/>
+    <ellipse cx="64" cy="40" rx="32" ry="8" fill="#66e5ff"/>
+    <path d="M43 40Q53 36 60 39M71 41L81 40" fill="none" stroke="#fff" stroke-width="3"/>
+    <path d="M64 61C61 70 49 77 51 86C54 103 79 99 77 84C76 76 67 69 64 61Z" fill="#f6fffb" stroke="#2774a3" stroke-width="3"/>
+    <path d="M61 91Q72 93 72 84" stroke="#55cdee" stroke-width="4" fill="none"/>
+    <path d="M85 28Q87 3 115 6Q112 32 85 28Z" fill="url(#leaf)" stroke="#397f3a" stroke-width="3"/>
+  </g>
+
+  <!-- Star ball -->
+  <g transform="translate(384)" stroke-linejoin="round">
+    <circle cx="64" cy="64" r="54" fill="url(#red)" stroke="#a22a25" stroke-width="4"/>
+    <path d="M27 27Q75 16 114 50M15 81Q49 111 100 104" stroke="#ffda70" stroke-width="7" fill="none"/>
+    <path d="M67 36L74 55L95 59L79 73L81 93L63 82L44 90L49 69L35 53L56 52Z" fill="url(#gold)" stroke="#fff4ac" stroke-width="3"/>
+    <path d="M22 54Q26 42 35 38" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/>
+  </g>
+
+  <!-- Gentle touch -->
+  <g transform="translate(512)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M57 94C36 77 6 54 8 32C10 7 42 3 57 23C75 0 106 11 106 35C106 56 79 75 57 94Z" fill="url(#pink)" stroke="#ac2755" stroke-width="4"/>
+    <path d="M21 34Q22 21 34 22" fill="none" stroke="#fff" stroke-width="7"/>
+    <path d="M72 107C51 107 34 97 25 86C19 77 27 70 35 76L47 82L28 56C22 48 33 41 40 48L57 66L47 46C43 36 55 31 61 39L73 59L68 42C65 32 77 29 82 38L93 59C99 51 109 55 110 66Q113 82 104 94L104 103Z" fill="url(#milk)" stroke="#884924" stroke-width="4"/>
+    <path d="M67 102Q84 88 109 91L115 108Q96 108 78 120Z" fill="url(#leaf)" stroke="#428634" stroke-width="4"/>
+  </g>
+
+  <!-- A quiet crescent -->
+  <g transform="translate(640)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M74 10A54 54 0 1 0 116 80C65 102 40 44 74 10Z" fill="url(#gold)" stroke="#c26b23" stroke-width="4"/>
+    <path d="M24 47Q31 28 51 24" fill="none" stroke="#fff9b8" stroke-width="6"/>
+    <path d="M27 62Q34 73 43 63M47 84Q53 90 60 82" fill="none" stroke="#844020" stroke-width="4"/>
+    <ellipse cx="33" cy="78" rx="8" ry="5" fill="#ff9165"/>
+    <path d="M97 14L103 27L118 29L107 40L109 55L96 47L82 54L85 39L75 28L90 27Z" fill="#ad9afa" stroke="#7353bd" stroke-width="4"/>
+    <circle cx="75" cy="60" r="5" fill="#8061cf"/>
+  </g>
+
+  <!-- Demonstration glove. The pointing fingertip rests at (21, 17). -->
+  <g transform="translate(768)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M63 104Q39 99 18 76C6 63 17 50 31 58L43 65L13 26C1 10 20-2 33 12L57 38C58 25 73 23 80 37C87 31 99 37 101 47Q123 56 112 83L102 101Z" fill="#664724" opacity=".26" transform="translate(1 5)"/>
+    <path d="M63 104Q39 99 18 76C6 63 17 50 31 58L43 65L13 26C1 10 20-2 33 12L57 38C58 25 73 23 80 37C87 31 99 37 101 47Q123 56 112 83L102 101Z" fill="url(#milk)" stroke="#86451d" stroke-width="5"/>
+    <path d="M57 38L69 52M80 37L88 49M101 47L104 55M44 65Q51 72 46 79" fill="none" stroke="#bb804c" stroke-width="4"/>
+    <path d="M63 102Q79 80 109 83L119 103Q94 105 79 121Z" fill="url(#leaf)" stroke="#34682b" stroke-width="5"/>
+    <path d="M77 106Q86 96 106 94" stroke="#effbad" stroke-width="4" fill="none"/>
+  </g>
+  <g transform="translate(896)">
+    <path d="M64 2Q70 55 122 64Q70 73 64 126Q54 73 6 64Q54 55 64 2Z" fill="#fffddb" stroke="#f59b15" stroke-width="9"/>
+  </g>
+</svg>
