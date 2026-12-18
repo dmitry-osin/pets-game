@@ -14,6 +14,7 @@ public partial class BallBody : CharacterBody3D
     private const float MaxSpeed = 8.5f;
     private readonly BallState _state = new();
     private BallSpace _space = null!;
+    private MeadowAudio _sound = null!;
     private Node3D _visual = null!;
     private MeshInstance3D _mesh = null!;
     private MeshInstance3D _shadow = null!;
@@ -35,6 +36,7 @@ public partial class BallBody : CharacterBody3D
         Control = GetNode<BallInput>("Control");
         Radius = ((SphereShape3D)GetNode<CollisionShape3D>("Shape").Shape).Radius;
         _space = new(GetParent(), Radius);
+        _sound = GetNode<MeadowAudio>("../MeadowAudio");
         _visual = GetNode<Node3D>("RedBall");
         _mesh = _visual.GetNode<MeshInstance3D>("StarBall");
         _mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -165,6 +167,7 @@ public partial class BallBody : CharacterBody3D
     {
         _landing = Mathf.Max(0, _landing - dt / 0.20f);
         GlobalPosition = _drop.Lerp(_from, Mathf.SmoothStep(0, 1, _landing));
+        if (_landing == 0) _sound.PlayAt("land", GlobalPosition, .6f);
     }
 
     private void Advance(float dt)
@@ -202,6 +205,8 @@ public partial class BallBody : CharacterBody3D
             Velocity = Velocity with { Y = 0 };
             return;
         }
+        if (impact >= .85f)
+            _sound.PlayAt(normal.Y > .6f ? "bounce" : "impact", GlobalPosition, Mathf.Clamp(impact / 6, .24f, 1));
         Velocity += normal * (impact * 1.53f);
         if (normal.Y > 0.6f)
             _impact = Mathf.Min(1, impact / 6);

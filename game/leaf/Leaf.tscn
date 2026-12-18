@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://audio/Voice.tscn" id="voice"]
 [ext_resource type="PackedScene" uid="uid://dvpt8pw15qh7e" path="res://leaf/leaf.glb" id="1_leaf"]
 [ext_resource type="Script" uid="uid://kqeaalyip4d2" path="res://leaf/LeafPalette.cs" id="2_palette"]
 [ext_resource type="Script" uid="uid://jgic0hyisoam" path="res://leaf/LeafMotion.cs" id="3_motion"]
@@ -117,6 +118,8 @@ tree_root = SubResource("LeafCycles")
 anim_player = NodePath("../Model/AnimationPlayer")
 active = true
 script = ExtResource("3_motion")
+
+[node name="Voice" parent="." instance=ExtResource("voice")]
 
 [node name="Face" type="Node" parent="."]
 script = ExtResource("4_face")

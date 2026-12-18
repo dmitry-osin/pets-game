@@ -66,6 +66,7 @@ func run() -> void:
     await route()
     await carry()
     print("16/Ball failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 func center() -> Vector2:

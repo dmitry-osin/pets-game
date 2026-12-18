@@ -66,6 +66,7 @@ func run() -> void:
         await fresh()
         await reenter()
     print("17/Partner failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 var play: Node

@@ -36,6 +36,7 @@ public partial class LeafTravel : Node
     }
 
     internal bool Resting => !_trail.Suspended && _path.Length == 0;
+    internal bool Walking => !_trail.Suspended && _path.Length > 0;
 
     internal float FramePet(bool close)
     {

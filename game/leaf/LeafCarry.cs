@@ -50,6 +50,7 @@ public partial class LeafCarry : Node
         _ballAtLift = _travel.BallPosition;
         _phase = Phase.Held;
         _face.React("Surprise");
+        _face.Voice.PlayCue("surprise");
         _gaze.Observe(null);
         // Replace the offset sun shadow with a single landing cue.
         foreach (var (part, _) in _shadows)
@@ -158,6 +159,9 @@ public partial class LeafCarry : Node
             part.CastShadow = mode;
         _travel.Land(animate);
         if (animate)
+        {
             _motion.PlayReaction("Settle");
+            GetNode<MeadowAudio>("../../MeadowAudio").PlayAt("land", _landing);
+        }
     }
 }

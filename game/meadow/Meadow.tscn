@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://audio/MeadowAudio.tscn" id="sound"]
+
 [ext_resource type="Script" uid="uid://c804wjoiry40w" path="res://meadow/Meadow.cs" id="1_meadow"]
 [ext_resource type="Script" uid="uid://cr01nc15lgjqc" path="res://meadow/PlayArea.cs" id="2_area"]
 [ext_resource type="Script" uid="uid://cxihwgsvppu1p" path="res://meadow/MeadowCamera.cs" id="3_camera"]
@@ -141,6 +143,8 @@ region_min_size = 16.0
 [node name="Meadow" type="Node3D"]
 script = ExtResource("1_meadow")
 
+[node name="MeadowAudio" parent="." instance=ExtResource("sound")]
+
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = ExtResource("morning")
 
@@ -268,7 +272,7 @@ scale_amount_min = 0.54
 stream = ExtResource("rustle")
 volume_db = -8.0
 unit_size = 12.0
-bus = &"Master"
+bus = &"Effects"
 
 [node name="Flowers" type="Node3D" parent="Foliage"]
 

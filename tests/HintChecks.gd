@@ -101,6 +101,7 @@ func run() -> void:
         await frames(1050)
         check(view.Stage=="None" and play.Hits==0, "no help in close view")
     print("19/Hint failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 func observe() -> void:

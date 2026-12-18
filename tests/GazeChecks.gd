@@ -44,6 +44,7 @@ func run() -> void:
     if failures == 0:
         await exercise(main.get_node("Meadow/PointerRouter"), gaze)
     print("07/Gaze failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 func exercise(router: Node, gaze: Node) -> void:

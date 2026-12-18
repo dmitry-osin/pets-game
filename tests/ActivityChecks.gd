@@ -85,6 +85,7 @@ func run() -> void:
         await fresh()
         await close_and_cancel()
     print("18/Activity failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 func quiet() -> void:

@@ -103,7 +103,10 @@ public partial class BasketView : Node3D
             part.Transparency = _fade;
         }
         if (burst)
+        {
             _glow.Burst(slot, model.Position);
+            GetNode<MeadowAudio>("../MeadowAudio").PlayAt("refill", model.GlobalPosition);
+        }
     }
 
     private static void SetPortions(Node3D model, int remaining)

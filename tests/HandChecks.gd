@@ -200,4 +200,5 @@ func run() -> void:
         check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "cursor on teardown")
         print("23/checked ", size)
     print("23/Hand failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)

@@ -320,6 +320,7 @@ public partial class LeafBall : Node
         };
         _strikePoint = point;
         _ball.Apply(BallAction.Throw, velocity);
+        GetNode<MeadowAudio>("../../MeadowAudio").PlayAt("impact", point);
         Hits++;
         _face.React("Smile");
         Enter(pop ? Phase.Celebrate : Phase.Wait, _clip, false);

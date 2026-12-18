@@ -124,6 +124,7 @@ func run() -> void:
     await edge_and_cancel()
     await look_away()
     print("10/Carry failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 func edge_and_cancel() -> void:

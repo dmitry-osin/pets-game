@@ -1,0 +1,18 @@
+{
+  "seed": 82538,
+  "settings": {
+    "text": "Woohoo! Hmm? Oh! Hee hee hee! Achoo! Mmmm! Ahh...",
+    "language": "English",
+    "instruct": "A warm childlike voice, exactly between a sweet young child and a furry little animated creature. Gentle and velvety, medium pitch, softly purring and smiling. Bright curious coos, natural giggle and tender satisfied hum. Short, distinct vocal sounds. A soft studio voice. No shrill notes.",
+    "temperature": 0.77,
+    "subtalker_temperature": 0.8,
+    "top_k": 50,
+    "subtalker_top_k": 50,
+    "top_p": 1.0,
+    "subtalker_top_p": 1.0,
+    "repetition_penalty": 1.05,
+    "max_new_tokens": 135,
+    "do_sample": true,
+    "subtalker_dosample": true
+  }
+}

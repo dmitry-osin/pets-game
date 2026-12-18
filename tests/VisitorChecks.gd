@@ -91,6 +91,7 @@ func ladybug() -> void:
     await frames(40)
     var cover = bug.find_child("LadybugShellL", true, false)
     check(activity.Current == "Observe" and cover.rotation.y > 0.6, "watch ladybug opening wings")
+    check(visitors.get_node("../MeadowAudio/wings").global_position.distance_to(start) < 0.5, "wing sound at ladybug departure")
     var midway := bug.position
     paused = true
     await frames(8)
@@ -120,6 +121,8 @@ func bee() -> void:
         right = maxf(right, guest.position.x - start.x)
         if i == 42:
             check(activity.Current == "Observe", "free pet follows bee")
+            var buzz := visitors.get_node("../MeadowAudio/bee") as AudioStreamPlayer3D
+            check(buzz.playing and buzz.global_position.distance_to(guest.global_position) < 0.14, "buzz follows bee")
     check(jump < 0.18, "bee banks smoothly")
     check(left < -0.75 and right > 0.75 and guest.position.distance_to(start) < 0.15, "bee loops back")
     await frames(150)
@@ -134,6 +137,7 @@ func bird() -> void:
     greet(guest)
     await frames(3)
     check(chirp.playing, "chirps on click")
+    check(chirp.global_position.is_equal_approx(visitors.to_global(perch)), "chirp at the bird's perch")
     check(activity.Current == "Observe", "bird visible from centre")
     await frames(70)
     check(guest.position.y > perch.y + 1, "takes off")

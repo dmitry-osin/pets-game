@@ -18,6 +18,7 @@ public partial class TouchZones : Node
     private int _nearest;
     private bool _stroking;
     private float _duration;
+    private bool _tickled;
     private float _linger;
     private float _tapTime = 1;
     private Reaction _tap;
@@ -125,6 +126,14 @@ public partial class TouchZones : Node
         _tap = _stroking ? default : start;
         _tapTime = _stroking ? 1 : 0;
         _pose.Side = _side;
+        _tickled = false;
+        if (start.Kind == Response.Wrinkle)
+            _face.Voice.PlayCue(start.Variant == 2 ? "sneeze" : "snuffle");
+        if (start.Kind == Response.Flick)
+        {
+            _face.Voice.PlayCue("question");
+            GetNode<MeadowAudio>("../../MeadowAudio").PlayAt("antenna", (_side == 1 ? _left : _right).GlobalPosition);
+        }
         // Even a drag and release dispatched in one frame gets a visible reply.
         _face.React("Smile");
     }
@@ -169,7 +178,15 @@ public partial class TouchZones : Node
         var zone = !overHead && _roll > 0.72f && body.Length() < 0.52f ? Zone.Belly : _zone;
         var reaction = _state.Apply(zone, Intent.Drag, (long)(_duration * 1000));
         if (firstContact && reaction.Kind is Response.Nuzzle or Response.Stretch)
+        {
             Stroked?.Invoke();
+            _face.Voice.PlayCue("purr");
+        }
+        if (!_tickled && reaction.Kind == Response.Tickle)
+        {
+            _tickled = true;
+            _face.Voice.PlayCue("laugh");
+        }
         _pose.Variation = reaction.Variant - 1;
         _pose.Lean = Mathf.Lerp(_pose.Lean, Mathf.Clamp(head.X, -0.5f, 0.5f), 1 - Mathf.Exp(-8 * dt));
         return reaction;

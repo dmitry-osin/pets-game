@@ -21,7 +21,7 @@ public partial class Visitors : Node3D
     private MeadowCamera _camera = null!;
     private LeafActivity _activity = null!;
     private LeafTravel _travel = null!;
-    private AudioStreamPlayer3D _chirp = null!;
+    private MeadowAudio _sound = null!;
 
     public string ActiveName => _phase == Phase.Waiting ? "" : _guest.ToString();
     public bool Responding => _phase == Phase.Responding;
@@ -32,7 +32,7 @@ public partial class Visitors : Node3D
         _camera = GetNode<MeadowCamera>("../Camera");
         _activity = GetNode<LeafActivity>("../Target/Activity");
         _travel = GetNode<LeafTravel>("../Target/Travel");
-        _chirp = GetNode<AudioStreamPlayer3D>("Chirp");
+        _sound = GetNode<MeadowAudio>("../MeadowAudio");
         _sunny = GetNode<Node3D>("../Foliage/Flowers/Sunny").Position + Vector3.Up * 0.62f;
         _pearl = GetNode<Node3D>("../Foliage/Flowers/Pearl").Position + Vector3.Up * 0.48f;
         _perch = GetNode<Node3D>("../Scenery/WestGate").Transform * new Vector3(0.6f, 1.05f, 0);
@@ -43,7 +43,6 @@ public partial class Visitors : Node3D
 #endif
     }
 
-    public override void _ExitTree() => _chirp.Stop();
 
 #if DEBUG
     // Debug runs can repeat one species with -- --visitor=bee, ladybug or bird.
@@ -53,7 +52,7 @@ public partial class Visitors : Node3D
     {
         if (!System.Enum.TryParse<Guest>(name, true, out var kind) || !System.Enum.IsDefined(kind))
             return;
-        _chirp.Stop();
+        GetNode<AudioStreamPlayer3D>("Chirp").Stop();
         Actor.Hide();
         _repeat = kind;
         Arrive(kind);
@@ -110,9 +109,9 @@ public partial class Visitors : Node3D
             _end = _start.DistanceTo(_sunny) < 0.5f ? _pearl : _sunny;
         if (_guest == Guest.Bird)
         {
-            _chirp.Position = _start;
-            _chirp.Play();
+            _sound.PlayAt("chirp", Actor.GlobalPosition);
         }
+        if (_guest == Guest.Ladybug) _sound.PlayAt("wings", Actor.GlobalPosition);
         _activity.ObserveVisitor();
     }
 
@@ -209,6 +208,7 @@ public partial class Visitors : Node3D
         _end = _start + new Vector3(_guest == Guest.Bird ? 4 : -3, 6, -1);
         _age = 0;
         _phase = Phase.Leaving;
+        if (_guest == Guest.Bird) _sound.PlayAt("flutter", Actor.GlobalPosition);
     }
 
     private void Fly(float lift)

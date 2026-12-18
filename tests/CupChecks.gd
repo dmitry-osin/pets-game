@@ -84,6 +84,7 @@ func run() -> void:
         cup = fresh.get_node("Meadow/Cup")
         check(cup.Level == 1 and cup.get_node("Mug").global_position.is_equal_approx(home), "new meeting starts full")
     print("14/Cup failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 func part(id: String) -> Node3D:

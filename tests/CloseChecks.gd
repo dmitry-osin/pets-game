@@ -73,6 +73,7 @@ func run() -> void:
     if loupe:
         await exercise()
     print("11/Close failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 func toggle() -> void:

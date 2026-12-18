@@ -21,6 +21,7 @@ public partial class LeafActivity : Node
     private Activity _current, _last;
     private float _age, _duration, _delay;
     private int _step;
+    private bool _greet = true;
     private bool _inExchange;
     private bool _animating;
     private bool _restFirst, _sniffFirst;
@@ -65,6 +66,7 @@ public partial class LeafActivity : Node
 
     private void Interrupt(ulong id)
     {
+        _greet = false;
         if (id != 0 && _pointer.CapturingVisitor) return;
         if (_travel.Wandering) _travel.Stop();
         if (_current == Activity.Belly && id != GetParent().GetInstanceId())
@@ -102,6 +104,15 @@ public partial class LeafActivity : Node
     public override void _PhysicsProcess(double delta)
     {
         var c = Context();
+        if (_greet && _delay < QuietSeconds - 1.2f)
+        {
+            _greet = false;
+            if (c.Available && !_gaze.AttendingPointer)
+            {
+                _face.React("Smile");
+                _face.Voice.PlayCue("hello");
+            }
+        }
         if (_play.Occupation != Activity.Idle)
         {
             _inExchange = true;
@@ -172,6 +183,7 @@ public partial class LeafActivity : Node
         {
             case Activity.Invite:
                 _play.Invite();
+                _face.Voice.PlayCue("invite");
                 break;
             case Activity.Explore:
                 var start = _travel.Front;
@@ -180,6 +192,7 @@ public partial class LeafActivity : Node
                 break;
             case Activity.Rest:
                 _motion.PlayReaction("Settle");
+                _face.Voice.PlayCue("snuffle");
                 _duration += 1.3f;
                 break;
             case Activity.Belly:
@@ -188,6 +201,7 @@ public partial class LeafActivity : Node
                 break;
             case Activity.Water:
             case Activity.Apple:
+                _face.Voice.PlayCue("question");
                 _duration += 3.4f;
                 _face.React("Smile");
                 break;

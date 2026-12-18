@@ -47,6 +47,7 @@ func run() -> void:
         travel.Arrived.connect(func(): arrivals += 1)
         await exercise()
     print("08/Travel failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 const FLAT := Vector3(1, 0, 1)

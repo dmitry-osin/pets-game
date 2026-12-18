@@ -16,7 +16,9 @@ public partial class Foliage : Node3D
     private GrassPatch _grass = null!;
     private BallBody _ball = null!;
     private CpuParticles3D _drops = null!;
-    private AudioStreamPlayer3D _rustle = null!;
+    private MeadowAudio _sound = null!;
+    private LeafTravel _travel = null!;
+    private int _raised;
     private float _time;
 
     private sealed class Plant(Node3D root, MeshInstance3D mesh, bool flower)
@@ -36,10 +38,13 @@ public partial class Foliage : Node3D
             Amplitude = strength;
         }
 
-        public void Update(float delta)
+        public void Update(float delta, MeadowAudio sound)
         {
             if (Contact && !_touching && Age > 0.22f)
+            {
                 Nudge(Flower ? 0.26f : 0.095f);
+                sound.PlayAt("brush", Root.GlobalPosition);
+            }
             _touching = Contact;
             Contact = false;
             if (Age >= 1)
@@ -83,7 +88,8 @@ public partial class Foliage : Node3D
         var meadow = GetParent();
         _ball = meadow.GetNode<BallBody>("Ball");
         _drops = GetNode<CpuParticles3D>("Drops");
-        _rustle = GetNode<AudioStreamPlayer3D>("Rustle");
+        _sound = meadow.GetNode<MeadowAudio>("MeadowAudio");
+        _travel = meadow.GetNode<LeafTravel>("Target/Travel");
         foreach (Node3D foot in meadow.GetNode("Target").FindChildren("Foot*", "MeshInstance3D", true, false))
             _feet.Add(foot);
 
@@ -114,7 +120,6 @@ public partial class Foliage : Node3D
                 _plants.Add(new(mesh, mesh, flower));
     }
 
-    public override void _ExitTree() => _rustle.Stop();
 
     private void Register(Node3D root, MeshInstance3D mesh, bool flower, ShaderMaterial material)
     {
@@ -150,11 +155,11 @@ public partial class Foliage : Node3D
                     ? plant.Root.ToGlobal(Vector3.Up * 0.44f)
                     : plant.Root.GlobalPosition;
                 _drops.Restart();
+                _sound.PlayAt("dew", _drops.GlobalPosition);
             }
             else
             {
-                _rustle.GlobalPosition = plant.Root.GlobalPosition;
-                _rustle.Play();
+                _sound.PlayAt("rustle", plant.Root.GlobalPosition);
             }
             return;
         }
@@ -178,15 +183,23 @@ public partial class Foliage : Node3D
         foreach (var material in _materials)
             material.SetShaderParameter(Seconds, _time);
 
-        foreach (var foot in _feet)
+        for (int i = 0; i < _feet.Count; i++)
         {
-            var point = foot.GlobalPosition;
+            var point = _feet[i].GlobalPosition;
+            // Hysteresis separates a planted foot from small idle movements.
+            int bit = 1 << i;
+            if (point.Y > .14f) _raised |= bit;
+            if (point.Y <= .117f && (_raised & bit) != 0)
+            {
+                _raised &= ~bit;
+                if (_travel.Walking) _sound.PlayAt("paw", point);
+            }
             if (point.Y <= 0.21f)
                 Touch(point, 0.29f);
         }
         if (!_ball.IsHeld && _ball.GlobalPosition.Y <= _ball.Radius + 0.065f)
             Touch(_ball.GlobalPosition, _ball.Radius);
         foreach (var plant in _plants)
-            plant.Update((float)delta);
+            plant.Update((float)delta, _sound);
     }
 }

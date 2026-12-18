@@ -68,6 +68,7 @@ func run() -> void:
     await interrupt_route()
     await opposite_direction()
     print("09/Touch failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 func taps() -> void:

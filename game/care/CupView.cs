@@ -11,6 +11,8 @@ public partial class CupView : Node3D
     private static readonly StringName Slope = "slope";
     private readonly Cup _cup = new();
     private readonly FruitGlow _glow = new();
+    private MeadowAudio _sound = null!;
+    private Vector3 _lastSlosh;
     private readonly MeshInstance3D[] _drops = new MeshInstance3D[5];
     private PlayArea _area = null!;
     private BasketView _basket = null!;
@@ -41,6 +43,7 @@ public partial class CupView : Node3D
         _area = GetNode<PlayArea>("../PlayArea");
         var seat = _area.GetNode<CollisionShape3D>("Obstacles/Cup");
         _home = seat.GlobalPosition + Vector3.Up * (Height - ((CylinderShape3D)seat.Shape).Height / 2);
+        _sound = GetNode<MeadowAudio>("../MeadowAudio");
         Model = GetNode<Node3D>("Mug");
         Model.GlobalPosition = _rest = _home;
         _rim = Model.GetNode<Node3D>("RimContact");
@@ -93,6 +96,11 @@ public partial class CupView : Node3D
         Choosing = Dragging = _preview = true;
         _fall = 1;
         Model.GlobalTransform = new(Basis.Identity, _basket.Hand(point, true, out _drop));
+        if (Model.GlobalPosition.DistanceSquaredTo(_lastSlosh) > .64f)
+        {
+            _lastSlosh = Model.GlobalPosition;
+            _sound.PlayAt("slosh", _lastSlosh);
+        }
     }
 
     internal void Place(Vector3 point)
@@ -126,6 +134,7 @@ public partial class CupView : Node3D
         _fall = 1;
         _preview = false;
         Serving = true;
+        _sound.PlayAt("slosh", Model.GlobalPosition);
     }
 
     internal void StopServing(Vector3 beside)
@@ -192,6 +201,7 @@ public partial class CupView : Node3D
         {
             _fall = Mathf.Min(1, _fall + dt * 3.8f);
             Lower(_fall, _rest);
+            if (_fall >= 1) _sound.PlayAt("land", _rest, .48f);
         }
         if (!Serving && _grasp > 0)
         {
@@ -215,7 +225,9 @@ public partial class CupView : Node3D
 
     private void ReturnAndFill(double delta)
     {
+        bool returning = _cup.Returning;
         _cup.Tick(delta);
+        if (returning && !_cup.Returning) _sound.PlayAt("fill", _home);
         float t = (float)_cup.ReturnProgress;
         Lower(t, _home);
         Model.GlobalPosition += Vector3.Up * (0.32f * Mathf.Sin(Mathf.Pi * t));
@@ -223,6 +235,7 @@ public partial class CupView : Node3D
         {
             Model.GlobalPosition = _rest = _home;
             _glow.Burst(0, Model.Position);
+            _sound.PlayAt("refill", Model.GlobalPosition);
         }
     }
 

@@ -85,6 +85,7 @@ func run() -> void:
         await facing_away()
         await switch_while_chewing()
     print("13/Feeding failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 func part(id: String) -> Node3D:

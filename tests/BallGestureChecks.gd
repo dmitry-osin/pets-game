@@ -92,6 +92,7 @@ func run() -> void:
         await cancel()
         await selection(main)
     print("15/BallGesture failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
 
 func matrix() -> void:

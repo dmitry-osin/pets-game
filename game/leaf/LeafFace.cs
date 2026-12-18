@@ -53,6 +53,7 @@ public partial class LeafFace : Node
     private float _surprised = 1;
     private float _happy = 2;
     private float _sniff = 1;
+    internal Voice Voice { get; private set; } = null!;
 
     internal float Repose;
     internal float Contentment, Laugh, Squint, Wrinkle;
@@ -63,6 +64,7 @@ public partial class LeafFace : Node
 
     public override void _Ready()
     {
+        Voice = GetNode<Voice>("../Voice");
         var model = GetNode("../Model");
         _nose = (Node3D)model.FindChild("ButtonNose", true, false);
         _rest = _nose.Position;
@@ -79,7 +81,10 @@ public partial class LeafFace : Node
             case "Blink": _blinkIn = 0; break;
             case "Surprise": _surprised = 0; break;
             case "Smile": _happy = 0; break;
-            case "Sniff": _sniff = 0; break;
+            case "Sniff":
+                _sniff = 0;
+                Voice.PlayCue("sniff");
+                break;
         }
     }
 

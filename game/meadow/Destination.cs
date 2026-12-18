@@ -13,6 +13,7 @@ public partial class Destination : MeshInstance3D
     public void ShowAt(Vector3 point)
     {
         GlobalPosition = point;
+        GetNode<MeadowAudio>("../MeadowAudio").PlayAt("spark", point);
         _time = 0;
         Show();
         DrawPatch();

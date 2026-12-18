@@ -8,6 +8,7 @@ public partial class FeedingView : MeshInstance3D
     private const float FirstBite = 1.06f;
     private const float NextBite = 0.53f;
     private const float ChewTime = 0.94f;
+    private MeadowAudio _sound = null!;
 
     private readonly Feeding _meal = new();
     private readonly ImmediateMesh _hearts = new();
@@ -36,6 +37,7 @@ public partial class FeedingView : MeshInstance3D
     public override void _Ready()
     {
         Mesh = _hearts;
+        _sound = GetNode<MeadowAudio>("../MeadowAudio");
         _camera = GetNode<MeadowCamera>("../Camera");
         _cup = GetNode<CupView>("../Cup");
         _basket = GetNode<BasketView>("../Basket");
@@ -198,6 +200,7 @@ public partial class FeedingView : MeshInstance3D
 
         var gesture = _basket.Dragging ? Intent.Drag : Intent.Click;
         _last = _basket.Bite(_meal.Item) == 0;
+        _sound.PlayAt("crunch", _mouth.GlobalPosition);
         PortionTaken?.Invoke(Activity.Apple, gesture);
         if (_last)
         {
@@ -205,7 +208,10 @@ public partial class FeedingView : MeshInstance3D
             _travel.FaceTreat(false);
         }
         if (_first || _last)
+        {
             _heartsAge = 0;
+            _face.Voice.PlayCue("apple");
+        }
         _first = false;
         _time = 0;
         _face.Chew = 1;
@@ -232,6 +238,7 @@ public partial class FeedingView : MeshInstance3D
             return;
 
         _last = _cup.Sip();
+        _sound.PlayAt("sip", _mouth.GlobalPosition);
         PortionTaken?.Invoke(Activity.Water, _cup.Dragging ? Intent.Drag : Intent.Click);
         _first = false;
         _time = 0;
@@ -256,6 +263,7 @@ public partial class FeedingView : MeshInstance3D
         {
             _cup.FinishDrink();
             _exhale = 0;
+            _face.Voice.PlayCue("exhale");
             _face.React("Blink");
             _meal.Withdraw();
             _travel.FaceTreat(false);
@@ -266,8 +274,11 @@ public partial class FeedingView : MeshInstance3D
     private void Chew(float dt)
     {
         bool continuing = _basket.Serving && !_first;
+        float previous = _time;
         _time += dt * (continuing || _last ? 1 : 3.5f);
         float t = Mathf.Min(1, _time / ChewTime);
+        if (t < 1 && (int)(3 * t) != (int)(3 * previous / ChewTime))
+            _sound.PlayAt("chew", _mouth.GlobalPosition);
         float pulse = Mathf.Pow(Mathf.Cos(t * Mathf.Pi * 3), 2);
         float swallow = 1 - Mathf.SmoothStep(0.71f, 1, t);
         _face.Chew = (0.50f + 0.50f * pulse) * swallow;
