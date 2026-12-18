@@ -34,6 +34,18 @@ public partial class MeadowAudio : Node
         _roll.Gain = _buzz.Gain = 0;
     }
 
+    internal void BeginGreeting() => _songAt = _time + 0.4;
+
+    internal void EndGreeting()
+    {
+        _songAt = _time + 3.8;
+        foreach (string cue in new[] { "song", "rustle", "brush" })
+        {
+            _sources[cue].Player.Stop();
+            _sources[cue].Next = _time;
+        }
+    }
+
     private void Configure()
     {
         _random.Randomize();

@@ -21,7 +21,6 @@ public partial class LeafActivity : Node
     private Activity _current, _last;
     private float _age, _duration, _delay;
     private int _step;
-    private bool _greet = true;
     private bool _inExchange;
     private bool _animating;
     private bool _restFirst, _sniffFirst;
@@ -66,7 +65,6 @@ public partial class LeafActivity : Node
 
     private void Interrupt(ulong id)
     {
-        _greet = false;
         if (id != 0 && _pointer.CapturingVisitor) return;
         if (_travel.Wandering) _travel.Stop();
         if (_current == Activity.Belly && id != GetParent().GetInstanceId())
@@ -104,15 +102,6 @@ public partial class LeafActivity : Node
     public override void _PhysicsProcess(double delta)
     {
         var c = Context();
-        if (_greet && _delay < QuietSeconds - 1.2f)
-        {
-            _greet = false;
-            if (c.Available && !_gaze.AttendingPointer)
-            {
-                _face.React("Smile");
-                _face.Voice.PlayCue("hello");
-            }
-        }
         if (_play.Occupation != Activity.Idle)
         {
             _inExchange = true;

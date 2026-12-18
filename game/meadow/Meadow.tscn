@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://meadow/Greeting.tscn" id="greeting"]
+
 [ext_resource type="PackedScene" path="res://audio/MeadowAudio.tscn" id="sound"]
 
 [ext_resource type="Script" uid="uid://c804wjoiry40w" path="res://meadow/Meadow.cs" id="1_meadow"]
@@ -72,6 +74,7 @@ material = SubResource("LandingShade")
 size = Vector2(1.64, 1.04)
 
 [sub_resource type="CameraAttributesPractical" id="Focus"]
+resource_local_to_scene = true
 dof_blur_far_enabled = true
 dof_blur_far_distance = 19.0
 dof_blur_far_transition = 3.0
@@ -113,7 +116,7 @@ size = Vector3(9, 0.3, 5.2)
 
 [sub_resource type="CylinderShape3D" id="Shrub"]
 radius = 0.72
-height = 0.9
+height = 1.5
 
 [sub_resource type="CylinderShape3D" id="Hamper"]
 radius = 0.57
@@ -142,6 +145,8 @@ region_min_size = 16.0
 
 [node name="Meadow" type="Node3D"]
 script = ExtResource("1_meadow")
+
+[node name="Greeting" parent="." instance=ExtResource("greeting")]
 
 [node name="MeadowAudio" parent="." instance=ExtResource("sound")]
 
@@ -186,7 +191,7 @@ shape = SubResource("Ground")
 [node name="Obstacles" type="StaticBody3D" parent="PlayArea"]
 
 [node name="Bush" type="CollisionShape3D" parent="PlayArea/Obstacles"]
-position = Vector3(-2.55, 0.45, -0.85)
+position = Vector3(-2.55, 0.75, -0.85)
 shape = SubResource("Shrub")
 
 [node name="Basket" type="CollisionShape3D" parent="PlayArea/Obstacles"]
@@ -469,25 +474,25 @@ mesh = SubResource("Round")
 material_override = SubResource("Honey")
 
 [node name="Crown" type="MeshInstance3D" parent="PlayArea/Obstacles/Bush"]
-position = Vector3(0, -0.45, 0)
-scale = Vector3(0.94, 0.94, 0.94)
+position = Vector3(-0.01, -0.75, 0)
+scale = Vector3(1.09, 1.36, 1.06)
 mesh = SubResource("Round")
 material_override = SubResource("Fern")
 
 [node name="Left" type="MeshInstance3D" parent="PlayArea/Obstacles/Bush"]
-position = Vector3(-0.339, -0.11, 0.132)
+position = Vector3(-0.339, -0.41, 0.132)
 scale = Vector3(0.69, 0.88, 0.71)
 mesh = SubResource("Round")
 material_override = SubResource("Lime")
 
 [node name="Right" type="MeshInstance3D" parent="PlayArea/Obstacles/Bush"]
-position = Vector3(0.325, -0.08, 0.14)
+position = Vector3(0.325, -0.38, 0.14)
 scale = Vector3(0.718, 0.9, 0.71)
 mesh = SubResource("Round")
 material_override = SubResource("Mint")
 
 [node name="Bud" parent="PlayArea/Obstacles/Bush" groups=["blossoms"] instance=ExtResource("trim")]
-position = Vector3(-0.31, 0.245, 0.48)
+position = Vector3(-0.28, 0.08, 0.54)
 rotation_degrees = Vector3(-20, -18, -8)
 scale = Vector3(0.83, 0.83, 0.83)
 

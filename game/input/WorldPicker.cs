@@ -54,7 +54,7 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         var size = bounds.Size;
         bool rounded = region.Kind == TargetKind.Decoration || region.Kind == TargetKind.Leaf &&
             size[(int)size.MinAxisIndex()] >= size[(int)size.MaxAxisIndex()] * 0.5f;
-        if (!rounded && region.Node is not BallBody && mesh.Mesh is not SphereMesh)
+        if (!rounded && region.Node is not BallBody)
             return new Aabb(bounds.Position - padding, bounds.Size + 2 * padding)
                 .IntersectsSegment(localStart, localEnd);
 

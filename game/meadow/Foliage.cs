@@ -19,6 +19,8 @@ public partial class Foliage : Node3D
     private MeadowAudio _sound = null!;
     private LeafTravel _travel = null!;
     private int _raised;
+    private Plant _bush = null!;
+    private bool _greeting;
     private float _time;
 
     private sealed class Plant(Node3D root, MeshInstance3D mesh, bool flower)
@@ -107,7 +109,7 @@ public partial class Foliage : Node3D
         var bush = meadow.GetNode<Node3D>("PlayArea/Obstacles/Bush");
         var crown = bush.GetNode<MeshInstance3D>("Crown");
         crown.Mesh = ModelMesh(BushModel);
-        Register(bush, crown, false, breeze);
+        _bush = Register(bush, crown, false, breeze);
         foreach (Node3D shrub in GetNode("Shrubs").GetChildren())
             Register(shrub, shrub.GetChild<MeshInstance3D>(0), false, breeze);
         RegisterBorder(meadow, "hedge", false);
@@ -121,10 +123,23 @@ public partial class Foliage : Node3D
     }
 
 
-    private void Register(Node3D root, MeshInstance3D mesh, bool flower, ShaderMaterial material)
+    private Plant Register(Node3D root, MeshInstance3D mesh, bool flower, ShaderMaterial material)
     {
         mesh.MaterialOverride = material;
-        _plants.Add(new(root, mesh, flower));
+        var plant = new Plant(root, mesh, flower);
+        _plants.Add(plant);
+        return plant;
+    }
+
+    internal void BeginGreeting() => _greeting = true;
+
+    internal void StirBush() => Click(_bush.Root.GetInstanceId());
+
+    internal void EndGreeting()
+    {
+        _greeting = false;
+        _bush.Age = 1;
+        _bush.Mesh.SetInstanceShaderParameter(Shake, 0f);
     }
 
     internal void RegisterTargets(WorldPicker picker)
@@ -182,6 +197,13 @@ public partial class Foliage : Node3D
         _time += (float)delta;
         foreach (var material in _materials)
             material.SetShaderParameter(Seconds, _time);
+
+        if (_greeting)
+        {
+            // The staged emergence starts below ground. Only the scripted bush should react.
+            _bush.Update((float)delta, _sound);
+            return;
+        }
 
         for (int i = 0; i < _feet.Count; i++)
         {

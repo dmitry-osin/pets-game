@@ -76,6 +76,8 @@ var checks = new (string Group, Action Run)[]
     ("22", ActivityTests.VisitorWhileDrinking),
     ("22", ActivityTests.VisitorWhileFree),
     ("22", ActivityTests.ExpiredVisitor),
+    ("26", GreetingTests.Beats),
+    ("26", GreetingTests.SkipAtEachBeat),
 };
 
 if (args.Length != 1)

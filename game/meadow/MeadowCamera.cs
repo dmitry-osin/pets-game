@@ -43,8 +43,7 @@ public partial class MeadowCamera : Camera3D
         {
             _home = _wide = Position;
             _homeBasis = Basis;
-            _lens = (CameraAttributesPractical)Attributes.Duplicate();
-            Attributes = _lens;
+            _lens = (CameraAttributesPractical)Attributes;
             _farFocus = _lens.DofBlurFarDistance;
             _halfFovTangent = Mathf.Tan(Mathf.DegToRad(Fov / 2));
         }
@@ -53,6 +52,13 @@ public partial class MeadowCamera : Camera3D
     }
 
     public override void _ExitTree() => GetViewport().SizeChanged -= FitView;
+
+    internal void FrameGreeting(Vector3 offset, float zoom, float low = 0)
+    {
+        Position = _home + offset - Vector3.Up * (3.15f * low);
+        Basis = _homeBasis.Rotated(Vector3.Right, Mathf.DegToRad(15f) * low);
+        UpdateLens(zoom);
+    }
 
     public void SetInteraction(bool active) => _interacting = active;
 

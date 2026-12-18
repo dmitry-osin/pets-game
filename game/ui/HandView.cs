@@ -146,7 +146,7 @@ public partial class HandView : CanvasLayer
     {
         if (!_inside || !_router.IsInsideTree()) return;
         var intent = _router.CapturedId == 0 ? Intent.None : _router.CurrentIntent;
-        var target = _router.Preview(_point);
+        var target = _router.CanProcess() || GetTree().Paused ? _router.Preview(_point) : default;
         ShowGesture(intent, target);
 
         var size = GetViewport().GetVisibleRect().Size;

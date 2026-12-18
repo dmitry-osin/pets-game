@@ -74,6 +74,16 @@ public partial class LeafFace : Node
                 shape.Bind(part);
     }
 
+    internal void EndGreeting()
+    {
+        _happy = 2;
+        _blinkIn = 2.4f;
+        Look = Vector2.Zero;
+        Interest = 0;
+        Voice.EndGreeting();
+        _Process(0);
+    }
+
     public void React(string cue)
     {
         switch (cue)

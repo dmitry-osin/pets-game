@@ -57,6 +57,13 @@ public partial class Voice : AudioStreamPlayer
         Play();
     }
 
+    internal void EndGreeting()
+    {
+        Stop();
+        _cooldown = 0;
+        SetProcess(false);
+    }
+
     public override void _Process(double delta)
     {
         _cooldown -= delta;

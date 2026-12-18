@@ -57,8 +57,9 @@ func stroke(point: Vector2) -> void:
 func run() -> void:
     check_imports()
     root.size = Vector2i(1280, 800)
-    var main := load("res://app/Main.tscn").instantiate() as Node
-    root.add_child(main)
+    change_scene_to_file("res://app/Main.tscn")
+    await scene_changed
+    var main := current_scene
     pet = main.get_node("Meadow/Target")
     cam = main.get_node("Meadow/Camera")
     router = main.get_node("Meadow/PointerRouter")
@@ -93,11 +94,14 @@ func exercise() -> void:
     AudioServer.set_bus_mute(effects, true)
     var leaf := AudioServer.get_bus_index("Leaf")
     meter.buffer_length = 2.5
+    # The opening is longer than the capture buffer. Start just before the wave.
+    await frames(340)
     AudioServer.add_bus_effect(0, meter)
-    await frames(90)
+    await frames(38)
     check(voice.playing and voice.stream.resource_path.get_file() in ["hello_1.wav", "hello_2.wav"], "greeting")
     await frames(80)
     check(peak() > 0.01, "audible greeting")
+    await frames(88)
     for cue in ["snuffle_1", "snuffle_2", "sneeze_1", "snuffle_1", "snuffle_2", "sneeze_2"]:
         click(screen("Nose"))
         await frames(6)
