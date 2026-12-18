@@ -15,6 +15,8 @@ public partial class LeafGaze : Node
     private bool _sniffed;
     private Vector2 _eyeTarget;
 
+    internal Vector2? FruitAim { get; set; }
+    internal float Reach { get; set; }
     internal Vector2 CarryAim { get; set; }
     internal float Glance { get; set; }
 
@@ -99,11 +101,14 @@ public partial class LeafGaze : Node
         float distance = offset?.Length() ?? float.PositiveInfinity;
         float interest = (1 - Mathf.SmoothStep(1.35f, 2.45f, distance))
             * (1 - Mathf.SmoothStep(1.2f, 2.8f, _still));
-        UpdateCues(distance, interest, dt);
+        if (FruitAim.HasValue)
+            interest = 1;
+        else
+            UpdateCues(distance, interest, dt);
 
         // A route glance is a local direction, not a nearby object to sniff.
         // Leave the pointer in control until its attention fades.
-        var aim = AimAt(offset.GetValueOrDefault()) * interest;
+        var aim = FruitAim ?? AimAt(offset.GetValueOrDefault()) * interest;
         if (CarryAim != Vector2.Zero)
         {
             var right = GetViewport().GetCamera3D().GlobalBasis.X;
@@ -121,6 +126,7 @@ public partial class LeafGaze : Node
         _pose.Aim = _pose.Aim.Lerp(aim * Mathf.Lerp(1, lead, interest), follow);
         _pose.Lift = Mathf.Lerp(_pose.Lift, interest * lead, follow);
         _pose.Sniff = _face.Sniff;
+        _pose.Reach = Mathf.Lerp(_pose.Reach, Reach, quick);
     }
 
     private Vector2 AimAt(Vector3 direction)
@@ -172,7 +178,7 @@ public partial class LeafGaze : Node
         public float Alert;
         public Vector2 Aim;
         public float Lift;
-        public float Sniff;
+        public float Sniff, Reach;
         private int _skull;
         private int _left;
         private int _right;
@@ -189,7 +195,7 @@ public partial class LeafGaze : Node
         {
             var rig = GetSkeleton();
             // The imported rig uses local +Z up and -Y forward.
-            var lift = new Vector3(0, -0.028f * Lift - 0.065f * Sniff, 0.058f * Lift + 0.014f * Sniff);
+            var lift = new Vector3(0, -0.028f * Lift - 0.065f * Sniff - 0.092f * Reach, 0.058f * Lift + 0.014f * Sniff - 0.034f * Reach);
             rig.SetBonePosePosition(_skull, rig.GetBonePosePosition(_skull) + lift);
             var tilt = new Vector3(-0.15f * Aim.Y - 0.06f * Lift, 0.10f * Aim.X, 0.37f * Aim.X);
             Rotate(rig, _skull, tilt);

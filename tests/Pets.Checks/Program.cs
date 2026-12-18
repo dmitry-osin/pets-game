@@ -30,6 +30,11 @@ var checks = new (string Group, Action Run)[]
     ("12", BasketTests.AllBitten),
     ("12", BasketTests.StaleRefill),
     ("12", BasketTests.ProtectedFruit),
+    ("13", FeedingTests.WithdrawBeforeBite),
+    ("13", FeedingTests.BiteTwiceSameToken),
+    ("13", FeedingTests.AppleOverNose),
+    ("13", FeedingTests.CarryMidChew),
+    ("13", FeedingTests.EatAfterExchange),
 };
 
 if (args.Length != 1)

@@ -25,6 +25,9 @@ public partial class BasketView : Node3D
     private bool _preview;
 
     [Export] public PackedScene AppleScene { get; set; } = null!;
+    internal bool Serving { get; private set; }
+    internal Node3D Chosen => _fruit[_chosen];
+    internal bool Exists(int id) => _fruit.ContainsKey(id);
     internal bool Choosing => _chosen != 0;
     internal Target Selected => Choosing ? TargetFor(_fruit[_chosen]) : default;
     internal bool Dragging => _dragging;
@@ -78,10 +81,7 @@ public partial class BasketView : Node3D
             _fruit.Add(apple.Id, model);
             AddChild(model);
         }
-        int bites = Basket.Portions - apple.Remaining;
-        model.GetNode<Node3D>("Whole").Visible = bites == 0;
-        for (int i = 1; i < Basket.Portions; i++)
-            model.GetNode<Node3D>($"Bite{i}").Visible = bites == i;
+        SetPortions(model, apple.Remaining);
         model.GlobalPosition = _seats[slot];
         foreach (MeshInstance3D part in model.FindChildren("*", "MeshInstance3D", true, false))
         {
@@ -90,6 +90,48 @@ public partial class BasketView : Node3D
         }
         if (burst)
             _glow.Burst(slot, model.Position);
+    }
+
+    private static void SetPortions(Node3D model, int remaining)
+    {
+        int bites = Basket.Portions - remaining;
+        model.GetNode<Node3D>("Whole").Visible = bites == 0;
+        for (int i = 1; i < Basket.Portions; i++)
+            model.GetNode<Node3D>($"Bite{i}").Visible = bites == i;
+    }
+
+    internal void Serve()
+    {
+        Extract();
+        _basket.ProtectedId = _chosen;
+        Serving = true;
+        _preview = false;
+    }
+
+    internal void StopServing(Vector3 beside)
+    {
+        Serving = false;
+        _basket.ProtectedId = null;
+        _drop = Landing(beside);
+        _home = _drop + Vector3.Up * RestHeight;
+    }
+
+    internal int Bite(Target item)
+    {
+        if (!Serving || item != Selected)
+            throw new System.InvalidOperationException("The offered apple changed before contact.");
+
+        int remaining = _basket.Bite(_chosen);
+        if (remaining > 0)
+            SetPortions(Chosen, remaining);
+        else
+        {
+            Chosen.QueueFree();
+            _fruit.Remove(_chosen);
+            _chosen = 0;
+            Serving = _dragging = _preview = false;
+        }
+        return remaining;
     }
 
     private static Target TargetFor(Node3D apple) => new(TargetKind.Object, apple.GetInstanceId());
@@ -183,6 +225,8 @@ public partial class BasketView : Node3D
 
     internal void Preview(Vector3? floor)
     {
+        if (Serving)
+            return;
         _preview = floor.HasValue;
         if (floor.HasValue)
             _drop = Landing(floor.Value);
@@ -244,7 +288,7 @@ public partial class BasketView : Node3D
             if (_delay[i] <= 0 && _basket.Refill(i, _ticket[i]))
                 Fill(i, true);
         }
-        _glow.Draw(dt, Choosing ? _fruit[_chosen].Position : null, _preview ? ToLocal(_drop) : null,
+        _glow.Draw(dt, Choosing && !Serving ? _fruit[_chosen].Position : null, _preview ? ToLocal(_drop) : null,
             _camera.GlobalBasis, _camera.View.Close || _camera.Transitioning);
     }
 }

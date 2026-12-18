@@ -57,22 +57,35 @@ internal partial class TrailPose : SkeletonModifier3D
         return area.LandingFor(footprint, ball);
     }
 
-    private float? _closeYaw;
-    public bool Resting => Mathf.IsEqualApprox(_neckYaw, _closeYaw ?? _restYaw);
+    private float? _focusYaw;
+    public bool Resting => Mathf.IsEqualApprox(_neckYaw, _focusYaw ?? _restYaw);
+
+    // A meal and the loupe are mutually exclusive. Pick a side once, even
+    // when the neck starts almost exactly opposite the viewer.
+    internal void FaceTreat(bool active)
+    {
+        _focusYaw = null;
+        if (!active || !_started)
+            return;
+
+        var neck = _links[0].Point - _links[1].Point;
+        float viewer = neck.SignedAngleTo(Vector3.Back, Vector3.Up);
+        _focusYaw = Mathf.Clamp(viewer, -NeckLimit, NeckLimit);
+    }
 
     // Keep the side of the shot stable even as the head and antennae move.
     internal float FramePet(bool close)
     {
         if (!close)
         {
-            _closeYaw = null;
+            _focusYaw = null;
             return 0;
         }
 
         var neck = _links[0].Rest + _links[0].Offset - _links[1].Rest - _links[1].Offset;
         float heading = Vector3.Back.SignedAngleTo(neck, Vector3.Up);
         float side = heading > 0 ? -1 : 1;
-        _closeYaw = side * 0.98f;
+        _focusYaw = side * 0.98f;
         return heading + side * 1.10f;
     }
 
@@ -125,7 +138,7 @@ internal partial class TrailPose : SkeletonModifier3D
     public void FaceViewer(float dt)
     {
         _travelling = false;
-        TurnNeck(_closeYaw ?? _restYaw, dt);
+        TurnNeck(_focusYaw ?? _restYaw, dt);
     }
 
     public void Follow(Vector3 front, PlayArea area, Node3D pet, float dt)

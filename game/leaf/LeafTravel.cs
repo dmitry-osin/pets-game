@@ -82,6 +82,14 @@ public partial class LeafTravel : Node
         SetPhysicsProcess(true);
     }
 
+    internal void FaceTreat(bool active)
+    {
+        if (active)
+            Stop();
+        _trail.FaceTreat(active);
+        SetPhysicsProcess(true);
+    }
+
     public void Stop()
     {
         _path = [];

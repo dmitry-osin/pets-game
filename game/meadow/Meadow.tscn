@@ -9,6 +9,14 @@
 [ext_resource type="PackedScene" path="res://ui/Loupe.tscn" id="7_loupe"]
 [ext_resource type="PackedScene" path="res://care/Basket.tscn" id="8_basket"]
 
+[ext_resource type="Script" uid="uid://mfjxd8g2imud" path="res://care/FeedingView.cs" id="9_feeding"]
+
+[sub_resource type="StandardMaterial3D" id="Hearts"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+cull_mode = 2
+
 [sub_resource type="Shader" id="SoftShadow"]
 code = "shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
@@ -225,6 +233,11 @@ position = Vector3(2.2, 0.43, 1.2)
 position = Vector3(0.36, 0, -6.4)
 
 [node name="Basket" parent="." instance=ExtResource("8_basket")]
+
+[node name="Feeding" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+material_override = SubResource("Hearts")
+script = ExtResource("9_feeding")
 
 [node name="PointerRouter" type="Node" parent="."]
 script = ExtResource("4_input")

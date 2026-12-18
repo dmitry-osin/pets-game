@@ -64,6 +64,24 @@ public sealed class Basket
         return first ?? throw new InvalidOperationException("No free apple.");
     }
 
+    public int Bite(int appleId)
+    {
+        int index = _outside.FindIndex(a => a.Id == appleId);
+        if (index < 0)
+            throw new InvalidOperationException("Only a fruit outside the basket can be eaten.");
+        var apple = _outside[index];
+        int remaining = apple.Remaining - 1;
+        if (remaining > 0)
+            _outside[index] = apple with { Remaining = remaining };
+        else
+        {
+            _outside.RemoveAt(index);
+            if (ProtectedId == appleId)
+                ProtectedId = null;
+        }
+        return remaining;
+    }
+
     public bool Refill(int slot, int generation)
     {
         if (_generation[slot] != generation || _slots[slot] != null)
