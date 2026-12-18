@@ -33,6 +33,8 @@ func run() -> void:
     check(check_route(area), "navigation completed")
     var camera := meadow.get_node("Camera") as Camera3D
     var target := meadow.get_node("Target") as Node3D
+    # This camera fixture poses the target directly at each corner.
+    target.get_node("Activity").set_physics_process(false)
     for size in [Vector2i(1280, 800), Vector2i(1280, 720), Vector2i(1024, 768)]:
         view.size = size
         await process_frame
@@ -120,6 +122,7 @@ func check_camera(camera: Camera3D, target: Node3D, size: Vector2i) -> bool:
             camera.SetInteraction(false)
             for frame_index in 60:
                 await process_frame
+            check(target.position.is_equal_approx(Vector3(4.2 * x, 0, 2.3 * z)), "fixture holds corner")
             check(x * (partial.x - centre.x) > 0 and z * (partial.z - centre.z) > 0 and
                 camera.position.distance_to(centre) > partial.distance_to(centre), "smooth follow")
             for corner_x in [-4.5, 4.5]:

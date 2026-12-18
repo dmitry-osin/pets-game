@@ -9,6 +9,7 @@
 [ext_resource type="Script" uid="uid://bvhk4oxtcqupj" path="res://leaf/TouchZones.cs" id="7_touch"]
 [ext_resource type="Script" uid="uid://ciy7nwdvy54os" path="res://leaf/LeafCarry.cs" id="8_carry"]
 [ext_resource type="Script" uid="uid://dkapkb6ifde1p" path="res://leaf/LeafBall.cs" id="9_ball"]
+[ext_resource type="Script" uid="uid://ls5m7aqvsnb8" path="res://leaf/LeafActivity.cs" id="10_activity"]
 
 [sub_resource type="AnimationNodeAnimation" id="BallClip"]
 resource_local_to_scene = true
@@ -134,3 +135,6 @@ script = ExtResource("8_carry")
 
 [node name="BallPlay" type="Node" parent="."]
 script = ExtResource("9_ball")
+
+[node name="Activity" type="Node" parent="."]
+script = ExtResource("10_activity")

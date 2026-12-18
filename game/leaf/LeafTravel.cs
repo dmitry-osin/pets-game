@@ -23,7 +23,10 @@ public partial class LeafTravel : Node
     private float _speed;
     private float _survey;
     private bool _close;
-    internal bool Playing { get; private set; }
+    internal enum RouteKind { Directed, Ball, Wander }
+    private RouteKind _route;
+    internal bool Wandering => _route == RouteKind.Wander;
+    internal bool Playing => _route == RouteKind.Ball;
     internal Vector3 Front => _trail.Front;
 
     internal void WatchBall(Vector3? point)
@@ -79,9 +82,9 @@ public partial class LeafTravel : Node
         SetPhysicsProcess(true);
     }
 
-    public void GoTo(Vector3 point) => GoTo(point, false);
+    public void GoTo(Vector3 point) => GoTo(point, RouteKind.Directed);
 
-    internal void GoTo(Vector3 point, bool playing)
+    internal void GoTo(Vector3 point, RouteKind route)
     {
         if (_close || _trail.Suspended)
             return;
@@ -95,8 +98,8 @@ public partial class LeafTravel : Node
         _path = path;
         _next = 0;
         _survey = 0;
-        Playing = playing;
-        if (playing)
+        _route = route;
+        if (route != RouteKind.Directed)
             _marker.Hide();
         else
             _marker.ShowAt(path[^1]);
@@ -114,7 +117,7 @@ public partial class LeafTravel : Node
 
     public void Stop()
     {
-        Playing = false;
+        _route = RouteKind.Directed;
         _path = [];
         _speed = 0;
         _marker.Hide();
@@ -136,14 +139,20 @@ public partial class LeafTravel : Node
             return;
 
         if (_routeCup != _area.DroppedCup || (_ball.Settled && !_routeBall.IsEqualApprox(_ball.GlobalPosition)))
-            GoTo(_path[^1], Playing);
+            GoTo(_path[^1], _route);
         var front = _trail.Front;
         var point = _path[_next];
         var direction = front.DirectionTo(point);
         float distance = front.DistanceTo(point);
         float turn = _trail.Steer(direction, dt);
         _gaze.Glance = Mathf.Clamp(turn, -0.44f, 0.44f);
-        float limit = (Playing ? 0.92f : Speed) * (1 - Mathf.SmoothStep(0.30f, 1.15f, Mathf.Abs(turn)));
+        float pace = _route switch
+        {
+            RouteKind.Ball => 0.92f,
+            RouteKind.Wander => 0.43f,
+            _ => Speed
+        };
+        float limit = pace * (1 - Mathf.SmoothStep(0.30f, 1.15f, Mathf.Abs(turn)));
         if (_next == _path.Length - 1)
             limit = Mathf.Min(limit, Mathf.Sqrt(2 * Acceleration * distance));
 
@@ -156,9 +165,9 @@ public partial class LeafTravel : Node
         if (_next < _path.Length)
             return;
 
-        bool play = Playing;
+        bool directed = _route == RouteKind.Directed;
         Stop();
-        if (play)
+        if (!directed)
             return;
         _survey = 1.35f;
         EmitSignal(SignalName.Arrived);

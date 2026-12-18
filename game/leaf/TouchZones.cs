@@ -121,6 +121,15 @@ public partial class TouchZones : Node
         _face.React("Smile");
     }
 
+    internal void OfferBelly(float seconds)
+    {
+        _linger = seconds;
+        _face.React("Smile");
+        SetProcess(true);
+    }
+
+    internal void EndOffer() => _linger = 0;
+
     internal bool ReadyToWalk()
     {
         _linger = 0;

@@ -21,6 +21,8 @@ public partial class LeafGaze : Node
     internal float DrinkLift { get; set; }
     internal float Reach { get; set; }
     internal Vector2 CarryAim { get; set; }
+    internal Vector2 Curiosity { get; set; }
+    internal bool AttendingPointer => _pointer.HasValue && _attending > 0;
     internal float Glance { get; set; }
 
     public override void _Ready()
@@ -117,6 +119,8 @@ public partial class LeafGaze : Node
             var right = GetViewport().GetCamera3D().GlobalBasis.X;
             aim += new Vector2(CarryAim.X * right.Dot(_nose.GlobalBasis.X.Normalized()), CarryAim.Y);
         }
+        if (FruitAim == null && BallTarget == null)
+            aim += Curiosity * (1 - interest);
         aim.X += Glance * (1 - interest);
         float quick = 1 - Mathf.Exp(-15 * dt);
         _eyeTarget = _eyeTarget.MoveToward(aim, 7 * dt);
@@ -134,9 +138,9 @@ public partial class LeafGaze : Node
         _pose.Reach = Mathf.Lerp(_pose.Reach, Reach, quick);
     }
 
-    private Vector2 Track(Vector3 ball)
+    internal Vector2 Track(Vector3 point)
     {
-        var offset = ball - _nose.GlobalPosition;
+        var offset = point - _nose.GlobalPosition;
         float side = offset.Dot(_nose.GlobalBasis.X.Normalized());
         float depth = Mathf.Max(0.65f, offset.Length() * 0.58f);
         return new Vector2(side, offset.Y).LimitLength(depth) / depth;

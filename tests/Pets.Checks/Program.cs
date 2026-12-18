@@ -60,6 +60,11 @@ var checks = new (string Group, Action Run)[]
     ("17", BallResponseTests.RollingAway),
     ("17", BallResponseTests.Approach),
     ("17", BallResponseTests.ContactAfterCatch),
+    ("18", ActivityTests.TouchBeatsChase),
+    ("18", ActivityTests.HeldAppleBeatsInvite),
+    ("18", ActivityTests.FinishSipBeforeLift),
+    ("18", ActivityTests.IgnoredInvite),
+    ("18", ActivityTests.NoAutonomousFeeding),
 };
 
 if (args.Length != 1)

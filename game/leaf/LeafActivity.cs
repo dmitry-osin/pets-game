@@ -1,0 +1,193 @@
+using Godot;
+using Pets.Rules;
+
+namespace Pets;
+
+public partial class LeafActivity : Node
+{
+    private const float QuietSeconds = 5.5f;
+    private const int AfterPlay = 3;
+    private PointerRouter _pointer = null!;
+    private FeedingView _food = null!;
+    private LeafBall _play = null!;
+    private LeafTravel _travel = null!;
+    private TouchZones _touch = null!;
+    private LeafGaze _gaze = null!;
+    private LeafFace _face = null!;
+    private LeafMotion _motion = null!;
+    private CupView _cup = null!;
+    private BasketView _basket = null!;
+    private Activity _current, _last;
+    private float _age, _duration, _delay;
+    private int _step;
+    private bool _inExchange;
+    private bool _animating;
+    private bool _restFirst, _sniffFirst;
+
+    public string Current => _current.ToString();
+
+    public override void _Ready() => SetPhysicsProcess(false);
+
+    internal void Bind(PointerRouter pointer, FeedingView food)
+    {
+        _pointer = pointer;
+        _food = food;
+        _play = GetNode<LeafBall>("../BallPlay");
+        _travel = GetNode<LeafTravel>("../Travel");
+        _touch = GetNode<TouchZones>("../Touch");
+        _gaze = GetNode<LeafGaze>("../Gaze");
+        _face = GetNode<LeafFace>("../Face");
+        _motion = GetNode<LeafMotion>("../Motion");
+        _cup = food.GetNode<CupView>("../Cup");
+        _basket = food.GetNode<BasketView>("../Basket");
+        _delay = QuietSeconds;
+        _pointer.Pressed += Interrupt;
+        ProcessPhysicsPriority = 2;
+        SetPhysicsProcess(true);
+    }
+
+    public override void _ExitTree()
+    {
+        if (_pointer == null) return;
+        _pointer.Pressed -= Interrupt;
+        Interrupt(0);
+    }
+
+    private void Interrupt(ulong id)
+    {
+        if (_travel.Wandering) _travel.Stop();
+        if (_current == Activity.Belly && id != GetParent().GetInstanceId())
+            _touch.EndOffer();
+        _gaze.Curiosity = Vector2.Zero;
+        _face.Repose = 0;
+        _inExchange = _animating = false;
+        _current = _last = Activity.Idle;
+        _step = 0;
+        _delay = QuietSeconds;
+    }
+
+    private ActivityContext Context() => new(
+        Available: _pointer.WideView && (_travel.Resting || _travel.Wandering || _travel.Playing),
+        Direct: _pointer.CapturedId != 0 || _touch.Stroking || _food.Serving,
+        Finishing: _food.Finishing,
+        Selected: _pointer.Selected.Kind != TargetKind.None,
+        BallFree: _travel.BallSettled,
+        Last: _last);
+
+    public override void _PhysicsProcess(double delta)
+    {
+        var c = Context();
+        if (_play.Occupation != Activity.Idle)
+        {
+            _inExchange = true;
+            if (_play.Completed != Activity.Idle)
+                _play.Continue(ActivityChoice.Next(c with { Last = _play.Completed }));
+            _current = _play.Occupation;
+            return;
+        }
+        if (_inExchange)
+        {
+            _inExchange = false;
+            _last = _current == Activity.Explore ? Activity.Explore : Activity.Idle;
+            _current = Activity.Idle;
+            _delay = 2.5f;
+            // A child-led rally also earns a break before the next invitation.
+            if (_last == Activity.Explore) _step = AfterPlay;
+        }
+
+        if (!c.Available || c.Direct || c.Finishing || c.Selected)
+        {
+            if (_animating) Interrupt(0);
+            _current = ActivityChoice.Next(c);
+            _delay = QuietSeconds;
+            return;
+        }
+
+        float dt = (float)delta;
+        if (_animating)
+        {
+            Animate(dt);
+            return;
+        }
+
+        _current = Activity.Idle;
+        if (_touch.Roll > 0 || _gaze.AttendingPointer || (_delay -= dt) > 0) return;
+        Start(ActivityChoice.Next(Offer(c)));
+    }
+
+    private ActivityContext Offer(ActivityContext c)
+    {
+        // Alternate quiet and active turns, varying which comes first in each pair.
+        if (_step == 0)
+        {
+            _sniffFirst = GD.Randf() < 0.5f;
+            _restFirst = GD.Randf() < 0.5f;
+        }
+        int turn = _step;
+        _step = (_step + 1) % 8;
+        return turn switch
+        {
+            0 or 4 => c with { Suggestion = (turn == 0) == _sniffFirst ? Activity.Sniff : Activity.Survey },
+            1 or 5 => c with { Wish = (turn == 1) == _restFirst ? Activity.Rest : Activity.Belly },
+            2 => c with { Invite = true },
+            AfterPlay when c.Last == Activity.Explore && _cup.Available => c with { Wish = Activity.Water },
+            6 => c with { Suggestion = Activity.Explore },
+            7 when c.Last == Activity.Explore && _basket.ApplePosition != null => c with { Wish = Activity.Apple },
+            _ => c
+        };
+    }
+
+    private void Start(Activity next)
+    {
+        _animating = next != Activity.Invite;
+        _current = next;
+        _age = 0;
+        _duration = (float)GD.RandRange(1.9, 2.7);
+        switch (next)
+        {
+            case Activity.Invite:
+                _play.Invite();
+                break;
+            case Activity.Explore:
+                var start = _travel.Front;
+                var point = new Vector3(start.X > 0 ? -1 : 1, 0, (float)GD.RandRange(-1.5, 1.5));
+                _travel.GoTo(start.MoveToward(point, 1.9f), LeafTravel.RouteKind.Wander);
+                break;
+            case Activity.Rest:
+                _motion.PlayReaction("Settle");
+                _duration += 1.3f;
+                break;
+            case Activity.Belly:
+                _duration += 1.6f;
+                _touch.OfferBelly(_duration - 0.8f);
+                break;
+            default:
+                _face.React("Smile");
+                break;
+        }
+    }
+
+    private void Animate(float dt)
+    {
+        if (_current == Activity.Explore && _travel.Wandering) return;
+        if (_current == Activity.Sniff && _age < 0.56f && _age + dt >= 0.56f)
+            _face.React("Sniff");
+        _age += dt;
+        float t = Mathf.Clamp(_age / _duration, 0, 1);
+        float weight = Mathf.SmoothStep(0, 0.24f, t) * (1 - Mathf.SmoothStep(0.74f, 1, t));
+        _face.Repose = _current == Activity.Rest ? weight : 0;
+        _gaze.Curiosity = weight * (_current switch
+        {
+            Activity.Sniff => new Vector2(0.16f, -0.91f),
+            Activity.Apple when _basket.ApplePosition is Vector3 fruit => _gaze.Track(fruit),
+            Activity.Water => _gaze.Track(_cup.Model.GlobalPosition),
+            Activity.Survey or Activity.Explore => new Vector2(0.66f * Mathf.Sin(Mathf.Tau * t), 0.23f),
+            _ => Vector2.Zero
+        });
+        if (t < 1) return;
+        _animating = false;
+        _last = _current;
+        _current = Activity.Idle;
+        _delay = (float)GD.RandRange(0.7, 1.6);
+    }
+}

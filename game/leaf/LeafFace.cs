@@ -54,6 +54,7 @@ public partial class LeafFace : Node
     private float _happy = 2;
     private float _sniff = 1;
 
+    internal float Repose;
     internal float Contentment, Laugh, Squint, Wrinkle;
     internal Vector2 TipLook;
     internal Vector2 Look { get; set; }
@@ -91,6 +92,7 @@ public partial class LeafFace : Node
 
         float closed = Pulse(-_blinkIn, 0.09f, 0.13f);
         closed = Mathf.Max(closed, Mathf.Max(Squint, Contentment));
+        closed = Mathf.Max(closed, Repose * 0.78f);
         _lids.Set(closed);
         // Keep lateral fixation while the lids lower. Only the vertical
         // offset must collapse with the height of the iris.
@@ -107,7 +109,7 @@ public partial class LeafFace : Node
 
         float surprise = Pulse(_surprised += dt, 0.18f, 0.33f);
         float smile = Pulse(_happy += dt, 0.24f, 0.88f);
-        smile = Mathf.Max(smile, Mathf.Max(Contentment, Laugh));
+        smile = Mathf.Max(smile, Mathf.Max(Repose * 0.7f, Mathf.Max(Contentment, Laugh)));
         surprise *= 1 - smile;
         float free = Mathf.Max(0, 1 - Nibble - Chew - Lick - Sip);
         _surprise.Set(surprise * free);

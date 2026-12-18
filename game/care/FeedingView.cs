@@ -29,6 +29,7 @@ public partial class FeedingView : MeshInstance3D
     private float _tilt;
     private float _exhale = 1;
     internal bool Serving => _basket.Serving || _cup.Serving;
+    internal bool Finishing => _meal.Chewing || _lickAge < 0.48f || _exhale < 1;
     internal bool Busy => Serving || _cup.Choosing || _meal.Chewing || _lickAge < 0.48f;
 
     public override void _Ready()
@@ -152,7 +153,7 @@ public partial class FeedingView : MeshInstance3D
 
     private void FollowTreat()
     {
-        if (!_basket.Dragging && !_cup.Dragging && !Serving)
+        if (!_basket.Choosing && !_cup.Choosing && !Serving)
         {
             _gaze.FruitAim = null;
             return;

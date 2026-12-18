@@ -31,6 +31,16 @@ public partial class BasketView : Node3D
     internal bool Serving { get; private set; }
     internal Node3D Chosen => _fruit[_chosen];
     internal bool Exists(int id) => _fruit.ContainsKey(id);
+    internal Vector3? ApplePosition
+    {
+        get
+        {
+            foreach (var apple in _fruit.Values)
+                return apple.GlobalPosition;
+            return null;
+        }
+    }
+
     internal bool Choosing => _chosen != 0;
     internal Target Selected => Choosing ? TargetFor(_fruit[_chosen]) : default;
     internal bool Dragging => _dragging;

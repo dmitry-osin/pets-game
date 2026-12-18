@@ -1,5 +1,6 @@
 using Godot;
 using Pets.Rules;
+using Turn = Pets.Rules.Activity;
 
 namespace Pets;
 
@@ -24,6 +25,9 @@ public partial class LeafBall : Node
     private string _clip = "";
     private BallAction _serve;
     private bool _flew;
+    private bool _inviting;
+    private float _wait;
+
     private float _timeout;
     private int _returns;
     private Vector3 _strikePoint;
@@ -33,6 +37,38 @@ public partial class LeafBall : Node
     public string Activity => _phase.ToString();
     public string Clip => _clip;
     private Vector3 Offset => (_ball.GlobalPosition - _travel.Front) * Flat;
+
+    internal Turn Occupation => _phase switch
+    {
+        Phase.Idle => Turn.Idle,
+        Phase.Watch => Turn.Direct,
+        Phase.Explore => Turn.Explore,
+        Phase.Around or Phase.Peek or Phase.Climb => Turn.Solo,
+        Phase.WindUp when _clip == "BallPop" => Turn.Solo,
+        Phase.Celebrate when _serve != BallAction.Pop => Turn.Solo,
+        Phase.Wait => Turn.Invite,
+        _ => _inviting ? Turn.Invite : Turn.Direct
+    };
+
+    internal Turn Completed => _phase switch
+    {
+        Phase.Wait when _age > _wait && _ball.Settled => Turn.Invite,
+        Phase.Celebrate when _age > 1.7f && _serve != BallAction.Pop => Turn.Solo,
+        _ => Turn.Idle
+    };
+
+    internal void Continue(Turn activity)
+    {
+        if (activity == Turn.Solo) Circle();
+        else if (activity == Turn.Explore) Explore();
+        else StopPlay();
+    }
+
+    internal void Invite()
+    {
+        StartRally(BallAction.RollToLeaf, true);
+        _face.React("Smile");
+    }
 
     public override void _Ready() => SetPhysicsProcess(false);
 
@@ -81,12 +117,17 @@ public partial class LeafBall : Node
     {
         StopPlay();
         if (action is BallAction.RollToLeaf or BallAction.Throw or BallAction.Pop)
-        {
-            _serve = action;
-            _flew = false;
-            _timeout = 16;
-            Enter(Phase.Rally);
-        }
+            StartRally(action, false);
+    }
+
+    private void StartRally(BallAction action, bool inviting)
+    {
+        _serve = action;
+        _inviting = inviting;
+        _wait = inviting ? (float)GD.RandRange(3.0, 4.2) : 3;
+        _flew = false;
+        _timeout = 16;
+        Enter(Phase.Rally);
     }
 
     private void Enter(Phase phase, string clip = "", bool start = true)
@@ -113,11 +154,15 @@ public partial class LeafBall : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (!_pointer.WideView || _food.Busy || _touch.Roll > 0 || _pointer.Selected.Kind != TargetKind.None)
+        if (!_pointer.WideView || _food.Serving || _pointer.Selected.Kind != TargetKind.None)
         {
             StopPlay();
             return;
         }
+
+        // Keep the new serve live while finishing one swallow or righting the body.
+        // Another press cancels this rally immediately through Press().
+        if (_food.Finishing || _touch.Roll > 0) return;
 
         float dt = (float)delta;
         _age += dt;
@@ -143,7 +188,6 @@ public partial class LeafBall : Node
                 break;
             case Phase.Wait:
                 FollowThrough();
-                if (_age > 3 && _ball.Settled) Circle();
                 break;
             case Phase.Around:
                 if (!_travel.Playing || _age > 9) Peek();
@@ -162,11 +206,7 @@ public partial class LeafBall : Node
                 break;
             case Phase.Celebrate:
                 FollowThrough();
-                if (_age > 1.7f)
-                {
-                    if (_serve == BallAction.Pop) StopPlay();
-                    else Explore();
-                }
+                if (_age > 1.7f && _serve == BallAction.Pop) StopPlay();
                 break;
             case Phase.Explore:
                 if (!_travel.Playing || _age > 5) StopPlay();
@@ -230,7 +270,7 @@ public partial class LeafBall : Node
         if (_age < _nextRoute) return;
         _nextRoute = _age + 0.45f;
         if (!_travel.Playing || !_ball.Settled)
-            _travel.GoTo(_ball.GlobalPosition - Offset.Normalized() * 1.15f, true);
+            _travel.GoTo(_ball.GlobalPosition - Offset.Normalized() * 1.15f, LeafTravel.RouteKind.Ball);
     }
 
     private void Prepare(string clip, int frame)
@@ -264,6 +304,8 @@ public partial class LeafBall : Node
         var direction = away.Normalized();
         var side = _ball.GlobalPosition.X > 0 ? Vector3.Left : Vector3.Right;
         var roll = (direction + side * 1.58f + Vector3.Back * 0.12f).Normalized();
+        if (_inviting && !pop)
+            roll = (Vector3.Back + side * 0.62f).Normalized();
         var velocity = _clip switch
         {
             "BallPop" => direction * 0.75f + Vector3.Up * 3.8f,
@@ -297,7 +339,7 @@ public partial class LeafBall : Node
     private void Circle()
     {
         var behind = _ball.GlobalPosition + Vector3.Forward * 1.16f;
-        _travel.GoTo(behind, true);
+        _travel.GoTo(behind, LeafTravel.RouteKind.Ball);
         Enter(Phase.Around);
     }
 
@@ -318,7 +360,7 @@ public partial class LeafBall : Node
         _gaze.BallTarget = null;
         _travel.WatchBall(null);
         var side = _travel.Front.X > 0 ? Vector3.Left : Vector3.Right;
-        _travel.GoTo(_travel.Front + side * 1.3f + Vector3.Forward * 0.45f, true);
+        _travel.GoTo(_travel.Front + side * 1.3f + Vector3.Forward * 0.45f, LeafTravel.RouteKind.Ball);
         Enter(Phase.Explore);
     }
 }
