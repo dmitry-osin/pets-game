@@ -17,7 +17,8 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
     public void Add(Node3D node, TargetKind kind, float padding = Margin)
     {
         var parts = node.FindChildren("*", "MeshInstance3D", true, false);
-        _regions.Add(new(node, kind, [.. parts], padding));
+        Node[] meshes = node is MeshInstance3D ? [node, .. parts] : [.. parts];
+        _regions.Add(new(node, kind, meshes, padding));
         _hits = new Target[_regions.Count + 2]; // Include the floor and a moving fruit.
         if (kind != TargetKind.Leaf)
             return;
@@ -51,7 +52,7 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         // The GLB stores the rounded body and paws as triangle meshes.
         // Keep boxes for thin details such as curved antennae.
         var size = bounds.Size;
-        bool rounded = region.Kind == TargetKind.Leaf &&
+        bool rounded = region.Kind == TargetKind.Decoration || region.Kind == TargetKind.Leaf &&
             size[(int)size.MinAxisIndex()] >= size[(int)size.MaxAxisIndex()] * 0.5f;
         if (!rounded && region.Node is not BallBody && mesh.Mesh is not SphereMesh)
             return new Aabb(bounds.Position - padding, bounds.Size + 2 * padding)

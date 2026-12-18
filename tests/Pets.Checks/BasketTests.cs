@@ -24,6 +24,20 @@ internal static class BasketTests
         }
     }
 
+    public static void SelectedAppleHitsFlower()
+    {
+        var basket = new Basket();
+        basket.Select(1);
+        var apple = new Target(TargetKind.Object, (ulong)basket.At(1)!.Id);
+        var flower = new Target(TargetKind.Decoration, 10);
+        var lawn = new Target(TargetKind.Ground, 11);
+        var hit = TargetOrder.Pick([lawn, flower], apple);
+        Check(hit == flower, "A flower wins over the destination under it.");
+        Check(TargetOrder.Pick([flower, lawn, apple], apple) == apple, "Grab the selected fruit in front.");
+        Check(TargetOrder.Pick([flower], apple, lawn) == lawn, "Keep a gesture started on the lawn.");
+        Check(TargetOrder.Pick([lawn], apple) == lawn, "Free grass remains available for placement.");
+    }
+
     public static void ReserveCancel()
     {
         var b = new Basket();

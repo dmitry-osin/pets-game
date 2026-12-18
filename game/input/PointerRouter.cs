@@ -10,6 +10,7 @@ public partial class PointerRouter : Node
     private PlayArea _area = null!;
     internal event System.Action<ulong>? Pressed;
     public event System.Action<Vector3>? GroundClicked;
+    private Foliage _foliage = null!;
     private WorldPicker _picker = null!;
     private TouchZones _touch = null!;
     private LeafCarry _carry = null!;
@@ -65,13 +66,23 @@ public partial class PointerRouter : Node
         _cup = meadow.GetNode<CupView>("Cup");
         // The curved handles already include their openings in the pick boxes.
         _picker.Add(_cup.Model, TargetKind.Object, 0.024f);
-        _picker.Add(_area.GetNode<Node3D>("Obstacles/Bush"), TargetKind.Decoration);
+        _foliage = meadow.GetNode<Foliage>("Foliage");
+        _foliage.RegisterTargets(_picker);
         SetProcess(false);
     }
 
     // Only the first press waits for the UI to decline it.
     public override void _UnhandledInput(InputEvent input)
     {
+        if (input is InputEventMouseMotion motion && WideView && !_gesture.Active)
+        {
+            var hit = _picker.Pick(motion.Position, Selected, out var point, _basket.Pick(motion.Position));
+            if (hit.Kind == TargetKind.Ground)
+                _foliage.Touch(point, 0.34f);
+            else if (hit.Kind == TargetKind.Decoration)
+                _foliage.Brush(hit.Id);
+            return;
+        }
         if (input is not InputEventMouseButton mouse || !input.IsActionPressed("primary"))
             return;
 
@@ -277,6 +288,8 @@ public partial class PointerRouter : Node
             _feeding.Offer();
             return;
         }
+        if (owner.Kind == TargetKind.Decoration)
+            _foliage.Click(owner.Id);
         if (owner.Kind == TargetKind.Object)
             CancelChoice();
         if (owner.Kind != TargetKind.Ground)
@@ -286,7 +299,10 @@ public partial class PointerRouter : Node
         else if (_basket.Choosing)
             _basket.Place(_ground);
         else
+        {
+            _foliage.Touch(_ground, 0.38f);
             GroundClicked?.Invoke(_ground);
+        }
     }
 
     private void Carry(Vector2 point, bool alreadyHeld, bool released)

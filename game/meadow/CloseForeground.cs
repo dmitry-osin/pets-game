@@ -49,6 +49,7 @@ internal sealed class CloseForeground
         CollectScenery(meadow.GetNode("Background"));
         CollectScenery(meadow.GetNode("Scenery"));
         CollectScenery(meadow.GetNode("House"));
+        CollectScenery(meadow.GetNode("Foliage"));
     }
 
     private void CollectScenery(Node group)

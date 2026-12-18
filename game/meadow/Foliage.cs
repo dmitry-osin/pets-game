@@ -1,0 +1,192 @@
+using Godot;
+using System.Collections.Generic;
+
+namespace Pets;
+
+public partial class Foliage : Node3D
+{
+    [Export] public PackedScene GrassModel { get; set; } = null!;
+    [Export] public PackedScene BushModel { get; set; } = null!;
+    [Export] public Shader Wind { get; set; } = null!;
+
+    private static readonly StringName Seconds = "seconds", Shake = "shake", DewLoss = "dew_loss";
+    private readonly List<Plant> _plants = [];
+    private readonly List<ShaderMaterial> _materials = [];
+    private readonly List<Node3D> _feet = [];
+    private GrassPatch _grass = null!;
+    private BallBody _ball = null!;
+    private CpuParticles3D _drops = null!;
+    private AudioStreamPlayer3D _rustle = null!;
+    private float _time;
+
+    private sealed class Plant(Node3D root, MeshInstance3D mesh, bool flower)
+    {
+        public readonly Node3D Root = root;
+        public readonly MeshInstance3D Mesh = mesh;
+        public readonly bool Flower = flower;
+        private readonly Vector3 _rest = mesh.Rotation;
+        public readonly Vector2 Center = new(root.GlobalPosition.X, root.GlobalPosition.Z);
+        public float Amplitude, Age = 1;
+        public bool Contact, ShakingDew;
+        private bool _touching;
+
+        public void Nudge(float strength)
+        {
+            Age = 0;
+            Amplitude = strength;
+        }
+
+        public void Update(float delta)
+        {
+            if (Contact && !_touching && Age > 0.22f)
+                Nudge(Flower ? 0.26f : 0.095f);
+            _touching = Contact;
+            Contact = false;
+            if (Age >= 1)
+                return;
+
+            Age = Mathf.Min(Age + delta, 1);
+            float decay = (1 - Age) * (1 - Age);
+            // Rotate the flower itself so the pick ray follows the moving petals.
+            float angle = Amplitude * decay * Mathf.Sin(Age * (Flower ? 19 : 32));
+            if (Flower || Root == Mesh)
+                Mesh.Rotation = _rest + Vector3.Forward * angle;
+            else
+                Mesh.SetInstanceShaderParameter(Shake, angle);
+            if (ShakingDew)
+            {
+                Mesh.SetInstanceShaderParameter(DewLoss, Age < 0.8f ? 1f : 0f);
+                ShakingDew = Age < 1;
+            }
+        }
+    }
+
+    private ShaderMaterial Material(string? flag = null)
+    {
+        var material = new ShaderMaterial { Shader = Wind };
+        if (flag != null)
+            material.SetShaderParameter(flag, true);
+        _materials.Add(material);
+        return material;
+    }
+
+    private static Mesh ModelMesh(PackedScene source)
+    {
+        var model = source.Instantiate();
+        var mesh = ((MeshInstance3D)model.FindChild("*", true, false)).Mesh;
+        model.Free();
+        return mesh;
+    }
+
+    public override void _Ready()
+    {
+        var meadow = GetParent();
+        _ball = meadow.GetNode<BallBody>("Ball");
+        _drops = GetNode<CpuParticles3D>("Drops");
+        _rustle = GetNode<AudioStreamPlayer3D>("Rustle");
+        foreach (Node3D foot in meadow.GetNode("Target").FindChildren("Foot*", "MeshInstance3D", true, false))
+            _feet.Add(foot);
+
+        var patch = GetNode<MultiMeshInstance3D>("Blades");
+        _grass = new GrassPatch(patch, ModelMesh(GrassModel));
+        patch.MaterialOverride = Material("lawn");
+        var leaves = Material("canopy");
+        foreach (MeshInstance3D tree in meadow.GetNode("Scenery").FindChildren("MorningTree", "MeshInstance3D", true, false))
+            tree.MaterialOverride = leaves;
+
+        var breeze = Material();
+        foreach (Node3D flower in GetNode("Flowers").GetChildren())
+            Register(flower, flower.GetChild<MeshInstance3D>(0), true, breeze);
+        RegisterBorder(meadow, "blossoms", true);
+        var bush = meadow.GetNode<Node3D>("PlayArea/Obstacles/Bush");
+        var crown = bush.GetNode<MeshInstance3D>("Crown");
+        crown.Mesh = ModelMesh(BushModel);
+        Register(bush, crown, false, breeze);
+        foreach (Node3D shrub in GetNode("Shrubs").GetChildren())
+            Register(shrub, shrub.GetChild<MeshInstance3D>(0), false, breeze);
+        RegisterBorder(meadow, "hedge", false);
+    }
+
+    private void RegisterBorder(Node meadow, StringName group, bool flower)
+    {
+        foreach (MeshInstance3D mesh in GetTree().GetNodesInGroup(group))
+            if (meadow.IsAncestorOf(mesh))
+                _plants.Add(new(mesh, mesh, flower));
+    }
+
+    public override void _ExitTree() => _rustle.Stop();
+
+    private void Register(Node3D root, MeshInstance3D mesh, bool flower, ShaderMaterial material)
+    {
+        mesh.MaterialOverride = material;
+        _plants.Add(new(root, mesh, flower));
+    }
+
+    internal void RegisterTargets(WorldPicker picker)
+    {
+        foreach (var plant in _plants)
+            picker.Add(plant.Root, Rules.TargetKind.Decoration, 0.035f);
+    }
+
+    internal void Brush(ulong id)
+    {
+        foreach (var plant in _plants)
+            if (plant.Root.GetInstanceId() == id)
+                plant.Contact = true;
+    }
+
+    internal void Click(ulong id)
+    {
+        foreach (var plant in _plants)
+        {
+            if (plant.Root.GetInstanceId() != id)
+                continue;
+
+            plant.Nudge(plant.Flower ? 0.49f : 0.18f);
+            if (plant.Flower)
+            {
+                plant.ShakingDew = plant.Root != plant.Mesh;
+                _drops.GlobalPosition = plant.ShakingDew
+                    ? plant.Root.ToGlobal(Vector3.Up * 0.44f)
+                    : plant.Root.GlobalPosition;
+                _drops.Restart();
+            }
+            else
+            {
+                _rustle.GlobalPosition = plant.Root.GlobalPosition;
+                _rustle.Play();
+            }
+            return;
+        }
+    }
+
+    public void Touch(Vector3 point, float radius)
+    {
+        var center = new Vector2(point.X, point.Z);
+        _grass.Bend(center, radius, _time);
+        foreach (var plant in _plants)
+        {
+            float reach = radius + (plant.Flower ? 0.21f : 0.72f);
+            if (center.DistanceSquaredTo(plant.Center) < reach * reach)
+                plant.Contact = true;
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        _time += (float)delta;
+        foreach (var material in _materials)
+            material.SetShaderParameter(Seconds, _time);
+
+        foreach (var foot in _feet)
+        {
+            var point = foot.GlobalPosition;
+            if (point.Y <= 0.21f)
+                Touch(point, 0.29f);
+        }
+        if (!_ball.IsHeld && _ball.GlobalPosition.Y <= _ball.Radius + 0.065f)
+            Touch(_ball.GlobalPosition, _ball.Radius);
+        foreach (var plant in _plants)
+            plant.Update((float)delta);
+    }
+}

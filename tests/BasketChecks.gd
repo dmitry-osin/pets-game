@@ -95,6 +95,14 @@ func reserve() -> void:
     await frames(2)
     check(glow.get_aabb().size.x > 4, "landing guide on grass")
     click(cam.unproject_position(Vector3(-2.55, 0.45, -0.85)))
+    # The audio mixer runs in real time even when rendering fixed frames headlessly.
+    var rustle := pet.get_node("../Foliage/Rustle") as AudioStreamPlayer3D
+    check(rustle.playing, "the bush reacts without taking the apple")
+    var until := Time.get_ticks_msec() + 1500
+    while rustle.playing and Time.get_ticks_msec() < until:
+        OS.delay_msec(12)
+        await process_frame
+    check(not rustle.playing, "rustle ends")
     await frames(205)
     check(fruit(2).global_position.y > seat(1).y, "invalid target keeps selection")
     key(KEY_ESCAPE)

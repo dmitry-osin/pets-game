@@ -72,6 +72,7 @@ var checks = new (string Group, Action Run)[]
     ("19", HintTests.Rest),
     ("19", HintTests.CloseOrBusy),
     ("19", HintTests.LearnOnlyCompleted),
+    ("21", BasketTests.SelectedAppleHitsFlower),
 };
 
 if (args.Length != 1)
