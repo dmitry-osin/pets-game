@@ -31,13 +31,24 @@ public partial class LeafPalette : Node3D
         {
             var source = (StandardMaterial3D)part.Mesh.SurfaceGetMaterial(slot);
             string name = source.ResourceName;
-            if (ColorFor(name) is null)
+            if (name != "Glint" && ColorFor(name) is null)
                 continue;
 
             // Multiple parts share a tint within this pet, never across scene instances.
             if (!_materials.TryGetValue(name, out var local))
             {
                 local = (StandardMaterial3D)source.Duplicate();
+                if (name == "Glint")
+                {
+                    local.EmissionEnabled = true;
+                    local.Emission = new Color("fff7dc");
+                }
+                if (name is nameof(Body) or nameof(Belly) or nameof(Leaves))
+                {
+                    local.RimEnabled = true;
+                    local.Rim = 0.29f;
+                    local.RimTint = 0.45f;
+                }
                 _materials.Add(name, local);
             }
             part.SetSurfaceOverrideMaterial(slot, local);

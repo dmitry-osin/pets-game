@@ -46,12 +46,23 @@ internal sealed class CloseForeground
         _ball = meadow.GetNode<BallBody>("Ball");
         (_focus, _right, _toward) = (focus, right, toward);
 
-        foreach (MeshInstance3D prop in meadow.GetNode("Background").GetChildren())
+        CollectScenery(meadow.GetNode("Background"));
+        CollectScenery(meadow.GetNode("Scenery"));
+        CollectScenery(meadow.GetNode("House"));
+    }
+
+    private void CollectScenery(Node group)
+    {
+        foreach (MeshInstance3D part in group.FindChildren("*", "MeshInstance3D", true, false))
         {
-            var bounds = prop.GlobalTransform * prop.GetAabb();
-            if (bounds.Size.Y > 0.15f && bounds.End.Y > 0.2f &&
-                InFront(prop, Mathf.Max(bounds.Size.X, bounds.Size.Z) / 2))
-                _blockers.Add(prop);
+            var bounds = part.GlobalTransform * part.GetAabb();
+            if (bounds.End.Y <= 0.2f)
+                continue;
+
+            var offset = bounds.GetCenter() - _focus;
+            float radius = Mathf.Max(bounds.Size.X, bounds.Size.Z) / 2;
+            if (offset.Dot(_toward) > 0.18f && Mathf.Abs(offset.Dot(_right)) < 1.28f + radius)
+                _blockers.Add(part);
         }
     }
 

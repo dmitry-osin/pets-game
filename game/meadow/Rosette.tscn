@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Honey"]
+albedo_color = Color(1, 0.62, 0.035, 1)
+roughness = 0.91
+
+[sub_resource type="StandardMaterial3D" id="Milk"]
+albedo_color = Color(1, 0.94, 0.77, 1)
+roughness = 0.88
+
+[sub_resource type="SphereMesh" id="Pollen"]
+material = SubResource("Honey")
+radius = 0.108
+height = 0.216
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="Petal"]
+material = SubResource("Milk")
+radial_segments = 16
+rings = 8
+
+[node name="Rosette" type="MeshInstance3D"]
+mesh = SubResource("Pollen")
+
+[node name="Petal1" type="MeshInstance3D" parent="."]
+position = Vector3(0.000, 0.164, -0.052)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.175, 0.253, 0.138)
+mesh = SubResource("Petal")
+
+[node name="Petal2" type="MeshInstance3D" parent="."]
+position = Vector3(-0.142, 0.082, -0.052)
+rotation_degrees = Vector3(0, 0, 60)
+scale = Vector3(0.175, 0.253, 0.138)
+mesh = SubResource("Petal")
+
+[node name="Petal3" type="MeshInstance3D" parent="."]
+position = Vector3(-0.142, -0.082, -0.052)
+rotation_degrees = Vector3(0, 0, 120)
+scale = Vector3(0.175, 0.253, 0.138)
+mesh = SubResource("Petal")
+
+[node name="Petal4" type="MeshInstance3D" parent="."]
+position = Vector3(-0.000, -0.164, -0.052)
+rotation_degrees = Vector3(0, 0, 180)
+scale = Vector3(0.175, 0.253, 0.138)
+mesh = SubResource("Petal")
+
+[node name="Petal5" type="MeshInstance3D" parent="."]
+position = Vector3(0.142, -0.082, -0.052)
+rotation_degrees = Vector3(0, 0, 240)
+scale = Vector3(0.175, 0.253, 0.138)
+mesh = SubResource("Petal")
+
+[node name="Petal6" type="MeshInstance3D" parent="."]
+position = Vector3(0.142, 0.082, -0.052)
+rotation_degrees = Vector3(0, 0, 300)
+scale = Vector3(0.175, 0.253, 0.138)
+mesh = SubResource("Petal")

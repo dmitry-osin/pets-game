@@ -16,6 +16,15 @@
 
 [ext_resource type="PackedScene" path="res://ui/Wish.tscn" id="12_wish"]
 
+[ext_resource type="PackedScene" path="res://meadow/props/house.glb" id="prop_house"]
+[ext_resource type="PackedScene" path="res://meadow/props/tree.glb" id="prop_tree"]
+[ext_resource type="PackedScene" path="res://meadow/props/fence.glb" id="prop_fence"]
+[ext_resource type="PackedScene" path="res://meadow/props/rocks.glb" id="prop_rocks"]
+[ext_resource type="PackedScene" path="res://meadow/props/mushroom.glb" id="prop_mushroom"]
+[ext_resource type="PackedScene" path="res://meadow/Rosette.tscn" id="trim"]
+[ext_resource type="Environment" path="res://meadow/Morning.tres" id="morning"]
+[ext_resource type="PackedScene" path="res://meadow/Atmosphere.tscn" id="air"]
+
 [sub_resource type="StandardMaterial3D" id="Hearts"]
 shading_mode = 0
 vertex_color_use_as_albedo = true
@@ -38,25 +47,9 @@ shader = SubResource("SoftShadow")
 material = SubResource("LandingShade")
 size = Vector2(1.64, 1.04)
 
-[sub_resource type="Environment" id="Morning"]
-background_mode = 1
-background_color = Color(0.65, 0.88, 1, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.88, 0.93, 1, 1)
-ambient_light_energy = 0.5
-tonemap_mode = 3
-ssao_enabled = true
-ssao_radius = 0.4
-fog_enabled = true
-fog_light_color = Color(0.62, 0.86, 0.97, 1)
-fog_mode = 1
-fog_depth_begin = 13.0
-fog_depth_end = 37.0
-fog_density = 0.8
-
 [sub_resource type="CameraAttributesPractical" id="Focus"]
 dof_blur_far_enabled = true
-dof_blur_far_distance = 15.8
+dof_blur_far_distance = 19.0
 dof_blur_far_transition = 3.0
 dof_blur_near_enabled = true
 dof_blur_near_distance = 8.6
@@ -68,15 +61,15 @@ albedo_color = Color(0.58, 0.8, 0.32, 1)
 roughness = 0.78
 
 [sub_resource type="StandardMaterial3D" id="Fern"]
-albedo_color = Color(0.18, 0.59, 0.35, 1)
+albedo_color = Color(0.353, 0.63, 0.116, 1)
 roughness = 0.78
 
 [sub_resource type="StandardMaterial3D" id="Lime"]
-albedo_color = Color(0.48, 0.78, 0.23, 1)
+albedo_color = Color(0.59, 0.78, 0.17, 1)
 roughness = 0.78
 
 [sub_resource type="StandardMaterial3D" id="Mint"]
-albedo_color = Color(0.3, 0.73, 0.47, 1)
+albedo_color = Color(0.48, 0.71, 0.145, 1)
 roughness = 0.78
 
 [sub_resource type="StandardMaterial3D" id="Cream"]
@@ -87,30 +80,9 @@ roughness = 0.78
 albedo_color = Color(1, 0.64, 0.055, 1)
 roughness = 0.78
 
-[sub_resource type="StandardMaterial3D" id="Poppy"]
-albedo_color = Color(0.94, 0.18, 0.13, 1)
-roughness = 0.62
-
-[sub_resource type="StandardMaterial3D" id="Wood"]
-albedo_color = Color(0.79, 0.4, 0.14, 1)
-roughness = 0.62
-
-[sub_resource type="StandardMaterial3D" id="Willow"]
-albedo_color = Color(0.99, 0.69, 0.27, 1)
-roughness = 0.62
-
-[sub_resource type="StandardMaterial3D" id="Field"]
-albedo_color = Color(0.48, 0.73, 0.265, 1)
-roughness = 0.62
-
-[sub_resource type="StandardMaterial3D" id="Blush"]
-albedo_color = Color(1, 0.49, 0.5, 1)
-roughness = 0.62
-
-[sub_resource type="PlaneMesh" id="FieldPlane"]
-size = Vector2(100, 100)
-
 [sub_resource type="SphereMesh" id="Round"]
+radial_segments = 24
+rings = 12
 
 [sub_resource type="BoxShape3D" id="Ground"]
 size = Vector3(9, 0.3, 5.2)
@@ -148,15 +120,24 @@ region_min_size = 16.0
 script = ExtResource("1_meadow")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Morning")
+environment = ExtResource("morning")
+
+[node name="Atmosphere" parent="." instance=ExtResource("air")]
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-48, -42, 0)
-light_color = Color(1, 0.91, 0.74, 1)
-light_energy = 1.1
-light_angular_distance = 1.5
+rotation_degrees = Vector3(-46, -62, 0)
+light_color = Color(1, 0.875, 0.634, 1)
+light_energy = 0.83
+light_angular_distance = 1.15
+shadow_blur = 1.45
 shadow_enabled = true
 directional_shadow_max_distance = 30.0
+
+[node name="Bounce" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-24, 31, 0)
+light_color = Color(1, 0.96, 0.78, 1)
+light_energy = 0.19
+light_specular = 0.0
 
 [node name="Camera" type="Camera3D" parent="."]
 position = Vector3(0, 5.9, 11.4)
@@ -246,71 +227,6 @@ script = ExtResource("4_input")
 [node name="Background" type="Node3D" parent="."]
 position = Vector3(0, 0, 0)
 
-[node name="Grass" type="MeshInstance3D" parent="Background"]
-position = Vector3(0, -0.003, 0)
-mesh = SubResource("FieldPlane")
-material_override = SubResource("Field")
-
-[node name="Clearing" type="MeshInstance3D" parent="Background"]
-position = Vector3(0, -0.01, 0)
-scale = Vector3(16, 0.024, 12)
-mesh = SubResource("Round")
-material_override = SubResource("Grass")
-
-[node name="Hill" type="MeshInstance3D" parent="Background"]
-position = Vector3(0, -2, -10)
-scale = Vector3(18, 5, 11)
-mesh = SubResource("Round")
-material_override = SubResource("Grass")
-
-[node name="LeftHill" type="MeshInstance3D" parent="Background"]
-position = Vector3(-8, -1.5, -13)
-scale = Vector3(18, 7, 10)
-mesh = SubResource("Round")
-material_override = SubResource("Mint")
-
-[node name="RightHill" type="MeshInstance3D" parent="Background"]
-position = Vector3(9, -1.4, -12)
-scale = Vector3(19, 6, 9)
-mesh = SubResource("Round")
-material_override = SubResource("Lime")
-
-[node name="West" type="MeshInstance3D" parent="Background"]
-position = Vector3(-6.1, 1.1, -5.1)
-scale = Vector3(3.8, 4, 3.8)
-mesh = SubResource("Round")
-material_override = SubResource("Fern")
-
-[node name="WestLow" type="MeshInstance3D" parent="Background"]
-position = Vector3(-4.4, 0.74, -5.4)
-scale = Vector3(2.7, 2.4, 2.7)
-mesh = SubResource("Round")
-material_override = SubResource("Mint")
-
-[node name="East" type="MeshInstance3D" parent="Background"]
-position = Vector3(6.3, 1, -5.7)
-scale = Vector3(4.7, 4.3, 4.7)
-mesh = SubResource("Round")
-material_override = SubResource("Fern")
-
-[node name="EastLow" type="MeshInstance3D" parent="Background"]
-position = Vector3(4.2, 0.65, -5.3)
-scale = Vector3(2.4, 2.17, 2.4)
-mesh = SubResource("Round")
-material_override = SubResource("Lime")
-
-[node name="LeftBorder" type="MeshInstance3D" parent="Background"]
-position = Vector3(-6, 0, -0.8)
-scale = Vector3(2.5, 2.9, 2.5)
-mesh = SubResource("Round")
-material_override = SubResource("Lime")
-
-[node name="RightBorder" type="MeshInstance3D" parent="Background"]
-position = Vector3(6.25, 0, -1.2)
-scale = Vector3(2.8, 3.5, 2.8)
-mesh = SubResource("Round")
-material_override = SubResource("Mint")
-
 [node name="Step1" type="MeshInstance3D" parent="Background"]
 position = Vector3(0.6, 0.012, -3.3)
 scale = Vector3(0.85, 0.075, 0.46)
@@ -347,11 +263,10 @@ scale = Vector3(1.43, 0.95, 1.25)
 mesh = SubResource("Round")
 material_override = SubResource("Lime")
 
-[node name="LeftBud" type="MeshInstance3D" parent="Background"]
-position = Vector3(-3.55, 0.47, 4.25)
-scale = Vector3(0.28, 0.34, 0.28)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
+[node name="LeftBud" parent="Background" instance=ExtResource("trim")]
+position = Vector3(-3.43, 0.566, 4.69)
+rotation_degrees = Vector3(-56, -7, -8)
+scale = Vector3(1.35, 1.35, 1.35)
 
 [node name="RightFront" type="MeshInstance3D" parent="Background"]
 position = Vector3(4.28, 0.01, 3.95)
@@ -365,11 +280,10 @@ scale = Vector3(1.43, 0.95, 1.25)
 mesh = SubResource("Round")
 material_override = SubResource("Lime")
 
-[node name="RightBud" type="MeshInstance3D" parent="Background"]
-position = Vector3(3.55, 0.47, 4.25)
-scale = Vector3(0.28, 0.34, 0.28)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
+[node name="RightBud" parent="Background" instance=ExtResource("trim")]
+position = Vector3(3.45, 0.564, 4.69)
+rotation_degrees = Vector3(-55, 9, -8)
+scale = Vector3(1.25, 1.25, 1.25)
 
 [node name="Corners" type="Node3D" parent="."]
 position = Vector3(0, 0, 0)
@@ -422,66 +336,6 @@ scale = Vector3(0.14, 0.1, 0.15)
 mesh = SubResource("Round")
 material_override = SubResource("Honey")
 
-[node name="Walls" type="MeshInstance3D" parent="House"]
-position = Vector3(0, 0.7, 0)
-scale = Vector3(1.87, 2.22, 1.72)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
-[node name="Roof" type="MeshInstance3D" parent="House"]
-position = Vector3(0, 1.52, 0)
-scale = Vector3(2.65, 1.68, 2.42)
-mesh = SubResource("Round")
-material_override = SubResource("Poppy")
-
-[node name="Rim" type="MeshInstance3D" parent="House"]
-position = Vector3(0, 1.22, 0)
-scale = Vector3(2.46, 0.3, 2.25)
-mesh = SubResource("Round")
-material_override = SubResource("Willow")
-
-[node name="Door" type="MeshInstance3D" parent="House"]
-position = Vector3(0, 0.295, 0.82)
-scale = Vector3(0.68, 1.24, 0.23)
-mesh = SubResource("Round")
-material_override = SubResource("Wood")
-
-[node name="Knob" type="MeshInstance3D" parent="House"]
-position = Vector3(0.18, 0.37, 0.93)
-scale = Vector3(0.108, 0.108, 0.108)
-mesh = SubResource("Round")
-material_override = SubResource("Honey")
-
-[node name="Spot0" type="MeshInstance3D" parent="House"]
-position = Vector3(-0.69, 1.76, 0.956)
-scale = Vector3(0.305, 0.3, 0.2)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
-[node name="Spot1" type="MeshInstance3D" parent="House"]
-position = Vector3(0.36, 2.07, 0.842)
-scale = Vector3(0.305, 0.3, 0.2)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
-[node name="Spot2" type="MeshInstance3D" parent="House"]
-position = Vector3(0.87, 1.55, 0.903)
-scale = Vector3(0.305, 0.3, 0.2)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
-[node name="Spot3" type="MeshInstance3D" parent="House"]
-position = Vector3(-0.28, 2.318, 0.236)
-scale = Vector3(0.305, 0.3, 0.2)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
-[node name="Spot4" type="MeshInstance3D" parent="House"]
-position = Vector3(0, 1.54, 1.197)
-scale = Vector3(0.305, 0.3, 0.2)
-mesh = SubResource("Round")
-material_override = SubResource("Cream")
-
 [node name="Crown" type="MeshInstance3D" parent="PlayArea/Obstacles/Bush"]
 position = Vector3(0, 0.01, 0)
 scale = Vector3(1.24, 1.2, 1.18)
@@ -500,8 +354,484 @@ scale = Vector3(0.718, 0.9, 0.71)
 mesh = SubResource("Round")
 material_override = SubResource("Mint")
 
-[node name="Bud" type="MeshInstance3D" parent="PlayArea/Obstacles/Bush"]
-position = Vector3(-0.23, 0.17, 0.51)
-scale = Vector3(0.27, 0.28, 0.23)
+[node name="Bud" parent="PlayArea/Obstacles/Bush" instance=ExtResource("trim")]
+position = Vector3(-0.18, 0.22, 0.54)
+rotation_degrees = Vector3(-20, -18, -8)
+scale = Vector3(0.83, 0.83, 0.83)
+
+[node name="Cottage" parent="House" instance=ExtResource("prop_house")]
+
+[node name="Scenery" type="Node3D" parent="."]
+
+[node name="Hill" type="MeshInstance3D" parent="Background"]
+position = Vector3(0, -2.36, -11)
+scale = Vector3(15, 7.6, 10)
 mesh = SubResource("Round")
-material_override = SubResource("Blush")
+material_override = SubResource("Grass")
+
+[node name="WestDown" type="MeshInstance3D" parent="Background"]
+position = Vector3(-9, -1.65, -11)
+scale = Vector3(14, 7.1, 10)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="WestFar" type="MeshInstance3D" parent="Background"]
+position = Vector3(-18, -1.7, -13)
+scale = Vector3(15, 8.5, 12)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="WestOak" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(-6.28, 0, -0.2)
+rotation_degrees = Vector3(0, 165, 0)
+scale = Vector3(1.08, 1.08, 1.08)
+
+[node name="WestOrchard" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(-4.65, 0.17, -8)
+rotation_degrees = Vector3(0, 90, 0)
+scale = Vector3(0.65, 0.65, 0.65)
+
+[node name="WestSprout" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(-2.83, 0.68, -9.6)
+rotation_degrees = Vector3(0, 72, 0)
+scale = Vector3(0.37, 0.37, 0.37)
+
+[node name="WestGrove" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(-9.24, 0, -6)
+rotation_degrees = Vector3(0, 100, 0)
+scale = Vector3(0.87, 0.87, 0.87)
+
+[node name="WestWood" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(-12.7, 0.45, -8.5)
+rotation_degrees = Vector3(0, -21, 0)
+scale = Vector3(0.74, 0.74, 0.74)
+
+[node name="WestGate" parent="Scenery" instance=ExtResource("prop_fence")]
+position = Vector3(-4.46, 0, -3.78)
+rotation_degrees = Vector3(0, 21, 0)
+scale = Vector3(1.02, 1.02, 1.02)
+
+[node name="WestRail" parent="Scenery" instance=ExtResource("prop_fence")]
+position = Vector3(-6.65, 0, -2.73)
+rotation_degrees = Vector3(0, 31, 0)
+scale = Vector3(1.01, 1.01, 1.01)
+
+[node name="WestRidge" parent="Scenery" instance=ExtResource("prop_fence")]
+position = Vector3(-9, 0, -2.5)
+rotation_degrees = Vector3(0, -16, 0)
+scale = Vector3(1.01, 1.01, 1.01)
+
+[node name="WestStones" parent="Scenery" instance=ExtResource("prop_rocks")]
+position = Vector3(-4.99, 0, 1.24)
+rotation_degrees = Vector3(0, -25, 0)
+scale = Vector3(0.92, 0.92, 0.92)
+
+[node name="WestPebbles" parent="Scenery" instance=ExtResource("prop_rocks")]
+position = Vector3(-2.92, 0, -4.13)
+rotation_degrees = Vector3(0, -28, 0)
+scale = Vector3(0.77, 0.77, 0.77)
+
+[node name="WestCap" parent="Scenery" instance=ExtResource("prop_mushroom")]
+position = Vector3(-5.12, 0, 0.62)
+rotation_degrees = Vector3(0, 23, 0)
+scale = Vector3(1.04, 1.04, 1.04)
+
+[node name="WestButton" parent="Scenery" instance=ExtResource("prop_mushroom")]
+position = Vector3(-4.81, 0, 0.86)
+rotation_degrees = Vector3(0, 64, 0)
+scale = Vector3(0.61, 0.61, 0.61)
+
+[node name="WestBud" parent="Scenery" instance=ExtResource("prop_mushroom")]
+position = Vector3(-3.58, 0, -3.13)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.73, 0.73, 0.73)
+
+[node name="WestToadstool" parent="Scenery" instance=ExtResource("prop_mushroom")]
+position = Vector3(-3.89, 0, -3.04)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.45, 0.45, 0.45)
+
+[node name="WestTuft0" type="MeshInstance3D" parent="Background"]
+position = Vector3(-5.88, 0.18, 0.7)
+scale = Vector3(1.57, 1.33, 1.57)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="WestTuft1" type="MeshInstance3D" parent="Background"]
+position = Vector3(-5.41, 0.2, -0.53)
+scale = Vector3(1.35, 1.15, 1.35)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="WestTuft2" type="MeshInstance3D" parent="Background"]
+position = Vector3(-5.17, 0.1, -1.15)
+scale = Vector3(0.84, 0.71, 0.84)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="WestTuft3" type="MeshInstance3D" parent="Background"]
+position = Vector3(-6.84, 0.25, 1.2)
+scale = Vector3(1.35, 1.15, 1.35)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="WestTuft4" type="MeshInstance3D" parent="Background"]
+position = Vector3(-7.83, 0.17, 1.54)
+scale = Vector3(1.23, 1.05, 1.23)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="WestTuft5" type="MeshInstance3D" parent="Background"]
+position = Vector3(-4.75, 0.11, 3.54)
+scale = Vector3(1.45, 1.23, 1.45)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="WestTuft6" type="MeshInstance3D" parent="Background"]
+position = Vector3(-5.58, 0.04, 3.25)
+scale = Vector3(0.95, 0.81, 0.95)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="WestTuft7" type="MeshInstance3D" parent="Background"]
+position = Vector3(-6.29, 0.1, 3.53)
+scale = Vector3(1.45, 1.23, 1.45)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="WestTuft8" type="MeshInstance3D" parent="Background"]
+position = Vector3(-3, 0.22, -4.87)
+scale = Vector3(1.68, 1.43, 1.68)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="WestTuft9" type="MeshInstance3D" parent="Background"]
+position = Vector3(-2.46, 0.21, -4.69)
+scale = Vector3(1.02, 0.87, 1.02)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="WestTuft10" type="MeshInstance3D" parent="Background"]
+position = Vector3(-4.16, 0.33, -5.34)
+scale = Vector3(2.1, 1.78, 2.1)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="WestTuft11" type="MeshInstance3D" parent="Background"]
+position = Vector3(-5.88, 0.32, -5.47)
+scale = Vector3(2.7, 2.29, 2.7)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="WestTuft12" type="MeshInstance3D" parent="Background"]
+position = Vector3(-7.58, 0.25, -5.38)
+scale = Vector3(1.87, 1.59, 1.87)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="WestTuft13" type="MeshInstance3D" parent="Background"]
+position = Vector3(-8.46, 0.2, -5.16)
+scale = Vector3(1.64, 1.39, 1.64)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="WestTuft14" type="MeshInstance3D" parent="Background"]
+position = Vector3(-1.68, 0.22, -6.2)
+scale = Vector3(1.44, 1.22, 1.44)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="WestTuft15" type="MeshInstance3D" parent="Background"]
+position = Vector3(-1.22, 0.12, -5.64)
+scale = Vector3(0.77, 0.65, 0.77)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="WestTuft16" type="MeshInstance3D" parent="Background"]
+position = Vector3(-2.27, 0.39, -6.74)
+scale = Vector3(2.23, 1.9, 2.23)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="WestTuft17" type="MeshInstance3D" parent="Background"]
+position = Vector3(-10.23, 0.43, -4.76)
+scale = Vector3(3.4, 2.89, 3.4)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="WestTuft18" type="MeshInstance3D" parent="Background"]
+position = Vector3(-12.35, 0.21, -4.3)
+scale = Vector3(2.11, 1.79, 2.11)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="EastDown" type="MeshInstance3D" parent="Background"]
+position = Vector3(9, -1.65, -11)
+scale = Vector3(14, 7.1, 10)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="EastFar" type="MeshInstance3D" parent="Background"]
+position = Vector3(18, -1.7, -13)
+scale = Vector3(15, 8.5, 12)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="EastOak" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(6.28, 0, -0.72)
+rotation_degrees = Vector3(0, -14, 0)
+scale = Vector3(1.08, 1.08, 1.08)
+
+[node name="EastOrchard" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(4.65, 0.17, -8)
+rotation_degrees = Vector3(0, 32, 0)
+scale = Vector3(0.59, 0.59, 0.59)
+
+[node name="EastSprout" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(2.83, 0.68, -9.6)
+rotation_degrees = Vector3(0, 72, 0)
+scale = Vector3(0.37, 0.37, 0.37)
+
+[node name="EastGrove" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(9.24, 0, -6)
+rotation_degrees = Vector3(0, 100, 0)
+scale = Vector3(0.87, 0.87, 0.87)
+
+[node name="EastWood" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(12.7, 0.45, -8.5)
+rotation_degrees = Vector3(0, -21, 0)
+scale = Vector3(0.74, 0.74, 0.74)
+
+[node name="EastGate" parent="Scenery" instance=ExtResource("prop_fence")]
+position = Vector3(4.46, 0, -3.78)
+rotation_degrees = Vector3(0, -21, 0)
+scale = Vector3(1.02, 1.02, 1.02)
+
+[node name="EastRail" parent="Scenery" instance=ExtResource("prop_fence")]
+position = Vector3(6.65, 0, -2.73)
+rotation_degrees = Vector3(0, -31, 0)
+scale = Vector3(1.01, 1.01, 1.01)
+
+[node name="EastRidge" parent="Scenery" instance=ExtResource("prop_fence")]
+position = Vector3(9, 0, -2.5)
+rotation_degrees = Vector3(0, 16, 0)
+scale = Vector3(1.01, 1.01, 1.01)
+
+[node name="EastStones" parent="Scenery" instance=ExtResource("prop_rocks")]
+position = Vector3(4.86, 0, 1.24)
+rotation_degrees = Vector3(0, 25, 0)
+scale = Vector3(0.92, 0.92, 0.92)
+
+[node name="EastPebbles" parent="Scenery" instance=ExtResource("prop_rocks")]
+position = Vector3(2.92, 0, -4.13)
+rotation_degrees = Vector3(0, 28, 0)
+scale = Vector3(0.77, 0.77, 0.77)
+
+[node name="EastCap" parent="Scenery" instance=ExtResource("prop_mushroom")]
+position = Vector3(5.12, 0, 0.62)
+rotation_degrees = Vector3(0, 23, 0)
+scale = Vector3(1.32, 1.32, 1.32)
+
+[node name="EastButton" parent="Scenery" instance=ExtResource("prop_mushroom")]
+position = Vector3(4.81, 0, 0.86)
+rotation_degrees = Vector3(0, 64, 0)
+scale = Vector3(0.61, 0.61, 0.61)
+
+[node name="EastBud" parent="Scenery" instance=ExtResource("prop_mushroom")]
+position = Vector3(3.58, 0, -3.13)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.73, 0.73, 0.73)
+
+[node name="EastToadstool" parent="Scenery" instance=ExtResource("prop_mushroom")]
+position = Vector3(3.89, 0, -3.04)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.45, 0.45, 0.45)
+
+[node name="EastTuft0" type="MeshInstance3D" parent="Background"]
+position = Vector3(5.88, 0.18, 0.7)
+scale = Vector3(1.57, 1.33, 1.57)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="EastTuft1" type="MeshInstance3D" parent="Background"]
+position = Vector3(5.41, 0.2, -0.53)
+scale = Vector3(1.35, 1.15, 1.35)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="EastTuft2" type="MeshInstance3D" parent="Background"]
+position = Vector3(5.17, 0.1, -1.15)
+scale = Vector3(0.84, 0.71, 0.84)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="EastTuft3" type="MeshInstance3D" parent="Background"]
+position = Vector3(6.84, 0.25, 1.2)
+scale = Vector3(1.35, 1.15, 1.35)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="EastTuft4" type="MeshInstance3D" parent="Background"]
+position = Vector3(7.83, 0.17, 1.54)
+scale = Vector3(1.23, 1.05, 1.23)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="EastTuft5" type="MeshInstance3D" parent="Background"]
+position = Vector3(4.75, 0.11, 3.54)
+scale = Vector3(1.45, 1.23, 1.45)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="EastTuft6" type="MeshInstance3D" parent="Background"]
+position = Vector3(5.58, 0.04, 3.25)
+scale = Vector3(0.95, 0.81, 0.95)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="EastTuft7" type="MeshInstance3D" parent="Background"]
+position = Vector3(6.29, 0.1, 3.53)
+scale = Vector3(1.45, 1.23, 1.45)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="EastTuft8" type="MeshInstance3D" parent="Background"]
+position = Vector3(3, 0.22, -4.87)
+scale = Vector3(1.68, 1.43, 1.68)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="EastTuft9" type="MeshInstance3D" parent="Background"]
+position = Vector3(2.46, 0.21, -4.69)
+scale = Vector3(1.02, 0.87, 1.02)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="EastTuft10" type="MeshInstance3D" parent="Background"]
+position = Vector3(4.16, 0.33, -5.34)
+scale = Vector3(2.1, 1.78, 2.1)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="EastTuft11" type="MeshInstance3D" parent="Background"]
+position = Vector3(5.88, 0.32, -5.47)
+scale = Vector3(2.7, 2.29, 2.7)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="EastTuft12" type="MeshInstance3D" parent="Background"]
+position = Vector3(7.58, 0.25, -5.38)
+scale = Vector3(1.87, 1.59, 1.87)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="EastTuft13" type="MeshInstance3D" parent="Background"]
+position = Vector3(8.46, 0.2, -5.16)
+scale = Vector3(1.64, 1.39, 1.64)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="EastTuft14" type="MeshInstance3D" parent="Background"]
+position = Vector3(1.68, 0.22, -6.2)
+scale = Vector3(1.44, 1.22, 1.44)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="EastTuft15" type="MeshInstance3D" parent="Background"]
+position = Vector3(1.22, 0.12, -5.64)
+scale = Vector3(0.77, 0.65, 0.77)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="EastTuft16" type="MeshInstance3D" parent="Background"]
+position = Vector3(2.27, 0.39, -6.74)
+scale = Vector3(2.23, 1.9, 2.23)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+
+[node name="EastTuft17" type="MeshInstance3D" parent="Background"]
+position = Vector3(10.23, 0.43, -4.76)
+scale = Vector3(3.4, 2.89, 3.4)
+mesh = SubResource("Round")
+material_override = SubResource("Fern")
+
+[node name="EastTuft18" type="MeshInstance3D" parent="Background"]
+position = Vector3(12.35, 0.21, -4.3)
+scale = Vector3(2.11, 1.79, 2.11)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+
+[node name="Dawn" parent="Background" instance=ExtResource("trim")]
+position = Vector3(-5.67, 0.862, 1.24)
+rotation_degrees = Vector3(-52, 19, -8)
+scale = Vector3(1.13, 1.13, 1.13)
+
+[node name="Pearl" parent="Background" instance=ExtResource("trim")]
+position = Vector3(5.68, 0.85, 1.25)
+rotation_degrees = Vector3(-53, -20, -8)
+scale = Vector3(1, 1, 1)
+
+[node name="Butter" parent="Background" instance=ExtResource("trim")]
+position = Vector3(4.94, 0.51, 3.8)
+rotation_degrees = Vector3(-46, -9, -8)
+scale = Vector3(0.73, 0.73, 0.73)
+
+[node name="Daisy" parent="Background" instance=ExtResource("trim")]
+position = Vector3(2.73, 0.78, -4.37)
+rotation_degrees = Vector3(-34, -21, -8)
+scale = Vector3(1, 1, 1)
+
+[node name="Sunrise" parent="Background" instance=ExtResource("trim")]
+position = Vector3(-2.54, 0.48, -4.21)
+rotation_degrees = Vector3(-36, 10, -8)
+scale = Vector3(0.81, 0.81, 0.81)
+
+[node name="EastSlope" type="MeshInstance3D" parent="Background"]
+position = Vector3(15, -2.05, 1)
+scale = Vector3(11, 7, 17)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+cast_shadow = 0
+
+[node name="EastVale" type="MeshInstance3D" parent="Background"]
+position = Vector3(13.5, -2.05, 9)
+scale = Vector3(13, 6.3, 12)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+cast_shadow = 0
+
+[node name="EastBluff" type="MeshInstance3D" parent="Background"]
+position = Vector3(8, -2.05, 14)
+scale = Vector3(13, 7.8, 11)
+mesh = SubResource("Round")
+material_override = SubResource("Grass")
+cast_shadow = 0
+
+[node name="EastHorizon" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(11.7, 0.65, 6.05)
+scale = Vector3(0.52, 0.52, 0.52)
+
+[node name="WestSlope" type="MeshInstance3D" parent="Background"]
+position = Vector3(-15, -2.05, 1)
+scale = Vector3(11, 7, 17)
+mesh = SubResource("Round")
+material_override = SubResource("Mint")
+cast_shadow = 0
+
+[node name="WestVale" type="MeshInstance3D" parent="Background"]
+position = Vector3(-13.5, -2.05, 9)
+scale = Vector3(13, 6.3, 12)
+mesh = SubResource("Round")
+material_override = SubResource("Lime")
+cast_shadow = 0
+
+[node name="WestBluff" type="MeshInstance3D" parent="Background"]
+position = Vector3(-8, -2.05, 14)
+scale = Vector3(13, 7.8, 11)
+mesh = SubResource("Round")
+material_override = SubResource("Grass")
+cast_shadow = 0
+
+[node name="WestHorizon" parent="Scenery" instance=ExtResource("prop_tree")]
+position = Vector3(-11.7, 0.65, 6.05)
+scale = Vector3(0.52, 0.52, 0.52)
