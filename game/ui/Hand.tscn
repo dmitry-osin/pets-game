@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/HandView.cs" id="1"]
+[ext_resource type="Texture2D" path="res://ui/hand.svg" id="2"]
+
+[node name="Hand" type="CanvasLayer"]
+process_mode = 3
+process_priority = 100
+layer = 100
+script = ExtResource("1")
+Sheet = ExtResource("2")
+
+[node name="Previous" type="TextureRect" parent="."]
+visible = false
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Glove" type="TextureRect" parent="."]
+mouse_filter = 2
+expand_mode = 1

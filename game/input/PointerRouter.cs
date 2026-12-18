@@ -75,12 +75,44 @@ public partial class PointerRouter : Node
         SetProcess(false);
     }
 
+    private Target Pick(Vector2 point, out Vector3 ground)
+    {
+        var fruit = _camera.View.Close ? default : _basket.Pick(point);
+        return _picker.Pick(point, Selected, out ground, fruit);
+    }
+
+    private bool Blocked(Target target) => !_camera.View.Allows(target.Kind) || _camera.Transitioning
+        || (target.Kind == TargetKind.Leaf && _carry.Landing)
+        || (target == _cup.Target && !_cup.Available);
+
+    // Re-evaluate idle hits as objects move. A captured gesture always keeps its owner.
+    internal Target Preview(Vector2 point)
+    {
+        if (_gesture.Active) return VisibleTarget(_gesture.Owner);
+        if (GetViewport().GuiGetHoveredControl() is BaseButton button && !button.Disabled)
+            return new(TargetKind.Panel, button.GetInstanceId());
+        if (GetTree().Paused) return default;
+        var hit = Pick(point, out _);
+        return Blocked(hit) ? default : VisibleTarget(hit);
+    }
+
+    private Target VisibleTarget(Target hit)
+    {
+        if (hit.Kind == TargetKind.Object && hit.Id != _ball.GetInstanceId() &&
+            hit != _cup.Target && _basket.Identify(hit) == 0)
+            return default;
+        return hit;
+    }
+
+    internal Zone PreviewZone(Vector2 point) =>
+        _gesture.Active ? _touch.ContactZone : _touch.Preview(_camera, point);
+
     // Only the first press waits for the UI to decline it.
     public override void _UnhandledInput(InputEvent input)
     {
         if (input is InputEventMouseMotion motion && WideView && !_gesture.Active)
         {
-            var hit = _picker.Pick(motion.Position, Selected, out var point, _basket.Pick(motion.Position));
+            var hit = Pick(motion.Position, out var point);
             if (hit.Kind == TargetKind.Ground)
                 _foliage.Touch(point, 0.34f);
             else if (hit.Kind == TargetKind.Decoration)
@@ -91,9 +123,8 @@ public partial class PointerRouter : Node
             return;
 
         long now = (long)Time.GetTicksMsec();
-        var fruit = _camera.View.Close ? default : _basket.Pick(mouse.Position);
-        var target = _picker.Pick(mouse.Position, Selected, out _ground, fruit);
-        if (!_camera.View.Allows(target.Kind) || _camera.Transitioning || (target.Kind == TargetKind.Leaf && _carry.Landing))
+        var target = Pick(mouse.Position, out _ground);
+        if (Blocked(target))
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -107,11 +138,6 @@ public partial class PointerRouter : Node
         _speed.Reset(now);
         _apple = _basket.Identify(target);
         _holdingCup = target == _cup.Target;
-        if (_holdingCup && !_cup.Available)
-        {
-            GetViewport().SetInputAsHandled();
-            return;
-        }
         CapturingVisitor = _visitors.Owns(target.Id);
         if (!CapturingVisitor && _feeding.Serving)
         {

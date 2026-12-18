@@ -2,10 +2,12 @@
 
 [ext_resource type="Script" uid="uid://duixq5ew5rtoa" path="res://ui/HintView.cs" id="1_view"]
 [ext_resource type="Texture2D" uid="uid://bntpy7fup5acb" path="res://ui/wishes.svg" id="2_sheet"]
+[ext_resource type="Texture2D" path="res://ui/icons.svg" id="3_icons"]
+[ext_resource type="Texture2D" path="res://ui/hand.svg" id="4_hand"]
 
 [sub_resource type="AtlasTexture" id="Cloud"]
-atlas = ExtResource("2_sheet")
-region = Rect2(0, 0, 256, 256)
+atlas = ExtResource("3_icons")
+region = Rect2(512, 0, 256, 256)
 
 [sub_resource type="AtlasTexture" id="Icon"]
 resource_local_to_scene = true
@@ -13,8 +15,9 @@ atlas = ExtResource("2_sheet")
 region = Rect2(256, 0, 256, 256)
 
 [sub_resource type="AtlasTexture" id="Glove"]
-atlas = ExtResource("2_sheet")
-region = Rect2(1536, 0, 256, 256)
+resource_local_to_scene = true
+atlas = ExtResource("4_hand")
+region = Rect2(256, 0, 256, 256)
 
 [node name="Wish" type="CanvasLayer"]
 layer = 6

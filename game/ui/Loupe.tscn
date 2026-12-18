@@ -1,7 +1,11 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" uid="uid://bgnfrbpx08yjr" path="res://ui/Loupe.cs" id="1_loupe"]
-[ext_resource type="Texture2D" uid="uid://d0vi6qhf8ujcq" path="res://ui/loupe.svg" id="2_lens"]
+[ext_resource type="Texture2D" path="res://ui/icons.svg" id="2_lens"]
+
+[sub_resource type="AtlasTexture" id="Glass"]
+atlas = ExtResource("2_lens")
+region = Rect2(256, 0, 256, 256)
 
 [sub_resource type="StyleBoxFlat" id="Minus"]
 bg_color = Color(0.055, 0.31, 0.32, 1)
@@ -23,7 +27,7 @@ script = ExtResource("1_loupe")
 visible = false
 focus_mode = 0
 mouse_default_cursor_shape = 2
-texture_normal = ExtResource("2_lens")
+texture_normal = SubResource("Glass")
 ignore_texture_size = true
 stretch_mode = 0
 

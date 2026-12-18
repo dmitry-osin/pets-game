@@ -1,0 +1,172 @@
+using Godot;
+using Pets.Rules;
+
+namespace Pets;
+
+public partial class HandView : CanvasLayer
+{
+    internal enum Shape { Relax, Point, Stroke, Tickle, Reach, Grip, Support }
+    [Export] public Texture2D Sheet { get; set; } = null!;
+
+    private PointerRouter _router = null!;
+    private Camera3D _camera = null!;
+    private Node3D _head = null!;
+    private TextureRect _glove = null!, _previous = null!;
+    private readonly AtlasTexture[] _frames = new AtlasTexture[7];
+    private Vector2 _point;
+    private Shape _shape;
+    private bool _focused, _inside;
+    private float _blend = 1, _beat;
+
+    public string Pose => _shape.ToString();
+
+    public override void _Ready()
+    {
+        _router = GetNode<PointerRouter>("../Meadow/PointerRouter");
+        _camera = GetNode<Camera3D>("../Meadow/Camera");
+        _head = (Node3D)GetNode("../Meadow/Target/Model").FindChild("Head", true, false);
+        _glove = GetNode<TextureRect>("Glove");
+        _previous = GetNode<TextureRect>("Previous");
+        for (int i = 0; i < _frames.Length; i++)
+            _frames[i] = new AtlasTexture { Atlas = Sheet, Region = Tile((Shape)i) };
+        _shape = Shape.Relax;
+        _blend = 1;
+        _previous.Hide();
+        _glove.Texture = _frames[0];
+
+        var window = GetWindow();
+        window.FocusEntered += Focus;
+        window.FocusExited += Blur;
+        window.MouseEntered += Enter;
+        window.MouseExited += Leave;
+        _focused = window.HasFocus() || DisplayServer.GetName() == "headless";
+        Enter();
+    }
+
+    public override void _ExitTree()
+    {
+        var window = GetWindow();
+        window.FocusEntered -= Focus;
+        window.FocusExited -= Blur;
+        window.MouseEntered -= Enter;
+        window.MouseExited -= Leave;
+        Leave();
+        RequestReady();
+    }
+
+    private void Focus()
+    {
+        _focused = true;
+        Enter();
+    }
+
+    private void Blur()
+    {
+        _focused = false;
+        Leave();
+    }
+
+    private void Enter() => Locate(GetViewport().GetMousePosition());
+    private void Leave()
+    {
+        _inside = false;
+        Hide();
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+    }
+
+    private void Locate(Vector2 point)
+    {
+        _point = point;
+        bool inside = _focused && GetViewport().GetVisibleRect().HasPoint(point);
+        if (!inside)
+        {
+            Leave();
+            return;
+        }
+        if (_inside) return;
+        _inside = true;
+        Show();
+        Input.MouseMode = Input.MouseModeEnum.Hidden;
+    }
+
+    public override void _Input(InputEvent input)
+    {
+        if (input is InputEventMouse mouse) Locate(mouse.Position);
+    }
+
+    // Only the router knows which object owns a press, even over a button.
+    internal void ShowGesture(Intent intent, Target target)
+    {
+        var next = target.Kind switch
+        {
+            TargetKind.Ground or TargetKind.Decoration or TargetKind.Panel => Shape.Point,
+            TargetKind.Object when intent is Intent.Drag or Intent.Held => Shape.Grip,
+            TargetKind.Object => Shape.Reach,
+            TargetKind.Leaf when intent == Intent.Held => Shape.Support,
+            TargetKind.Leaf when _router.Selected.Kind != TargetKind.None && intent != Intent.Drag => Shape.Point,
+            TargetKind.Leaf => TouchShape(intent),
+            _ => Shape.Relax
+        };
+        if (next == _shape) return;
+        _previous.Texture = _glove.Texture;
+        _shape = next;
+        _glove.Texture = _frames[(int)next];
+        _blend = 0;
+    }
+
+    private Shape TouchShape(Intent intent) => _router.PreviewZone(_point) switch
+    {
+        Zone.Nose or Zone.Antenna when intent != Intent.Drag => Shape.Point,
+        Zone.Belly or Zone.Side => Shape.Tickle,
+        _ => Shape.Stroke
+    };
+
+    internal static Rect2 Tile(Shape shape) => new(256 * (int)shape, 0, 256, 256);
+
+    internal static void Place(TextureRect glove, Vector2 point, float side, bool left, bool up)
+    {
+        glove.Size = Vector2.One * side;
+        glove.FlipH = left;
+        glove.FlipV = up;
+        glove.PivotOffset = new Vector2(left ? 0.85f : 0.15f, up ? 0.85f : 0.15f) * side;
+        glove.Position = point - glove.PivotOffset;
+    }
+
+    // Keep the cuff on its side during a stroke and around the moving face centre.
+    private static bool Mirror(float point, float extent, float side, bool near, float offset, bool stroke, bool previous)
+    {
+        if (point < side) return false;
+        if (point > extent - side) return true;
+        if (stroke) return previous;
+        if (!near) return false;
+        return Mathf.Abs(offset) < side * 0.13f ? previous : offset < 0;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_inside || !_router.IsInsideTree()) return;
+        var intent = _router.CapturedId == 0 ? Intent.None : _router.CurrentIntent;
+        var target = _router.Preview(_point);
+        ShowGesture(intent, target);
+
+        var size = GetViewport().GetVisibleRect().Size;
+        float side = Mathf.Clamp(size.Y * 0.078f, 50, 124);
+        var offset = _point - _camera.UnprojectPosition(_head.GlobalPosition);
+        bool near = target.Kind != TargetKind.Panel && !GetTree().Paused && offset.LengthSquared() < side * side * 2.25f;
+        bool stroke = intent == Intent.Drag && _shape is Shape.Stroke or Shape.Tickle;
+        bool left = Mirror(_point.X, size.X, side, near, offset.X, stroke, _glove.FlipH);
+        bool up = Mirror(_point.Y, size.Y, side, near, offset.Y, stroke, _glove.FlipV);
+        Place(_glove, _point, side, left, up);
+
+        _beat += (float)delta;
+        _glove.Rotation = stroke ? 0.105f * Mathf.Sin(_beat * (_shape == Shape.Tickle ? 23 : 10)) : 0;
+        _blend = Mathf.Min(1, _blend + (float)delta * 12);
+        _glove.Modulate = new Color(1, 1, 1, _blend);
+        _previous.Visible = _blend < 1;
+        if (_previous.Visible)
+        {
+            Place(_previous, _point, side, left, up);
+            _previous.Modulate = new Color(1, 1, 1, 1 - _blend);
+        }
+    }
+}

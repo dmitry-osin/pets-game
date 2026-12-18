@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://dnfmit56ylxhd" path="res://app/Main.cs" id="1_main"]
 [ext_resource type="PackedScene" path="res://meadow/Meadow.tscn" id="2_meadow"]
 [ext_resource type="PackedScene" path="res://ui/Pause.tscn" id="3_pause"]
+[ext_resource type="PackedScene" path="res://ui/Hand.tscn" id="4_hand"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -10,3 +11,5 @@ script = ExtResource("1_main")
 [node name="Meadow" parent="." instance=ExtResource("2_meadow")]
 
 [node name="Pause" parent="." instance=ExtResource("3_pause")]
+
+[node name="Hand" parent="." instance=ExtResource("4_hand")]

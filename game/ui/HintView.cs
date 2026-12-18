@@ -204,11 +204,15 @@ public partial class HintView : Control
             point.Y -= Mathf.Sin(slide * Mathf.Pi) * _side * 0.46f;
         }
         _tip = point + approach * _side;
-        _hand.Size = Vector2.One * (_side * 0.68f * scale);
-        _hand.FlipH = serving && _target.X < head.X;
-        _hand.FlipV = _state.Wish == Activity.Belly;
-        var finger = new Vector2(_hand.FlipH ? 0.85f : 0.15f, _hand.FlipV ? 0.85f : 0.15f);
-        _hand.Position = _tip - _hand.Size * finger;
+        var pose = _state.Wish switch
+        {
+            Activity.Belly => HandView.Shape.Stroke,
+            Activity.Invite => HandView.Shape.Reach,
+            _ => reach < 1 ? HandView.Shape.Reach : HandView.Shape.Grip
+        };
+        ((AtlasTexture)_hand.Texture).Region = HandView.Tile(pose);
+        HandView.Place(_hand, _tip, _side * 0.68f * scale, serving && _target.X < head.X,
+            _state.Wish == Activity.Belly);
         float fade = Mathf.SmoothStep(0, 0.13f, t) * (1 - Mathf.SmoothStep(0.86f, 1, t));
         _hand.Modulate = new Color(1, 1, 1, 0.78f * fade);
     }

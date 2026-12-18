@@ -52,11 +52,13 @@ public partial class TouchZones : Node
     }
 
     // Project the pointer at each moving attachment's depth. Margins are in metres.
-    private Vector2 Offset(Node3D part)
+    private Vector2 Offset(Node3D part) => Offset(part, _camera, _point);
+
+    private static Vector2 Offset(Node3D part, Camera3D camera, Vector2 cursor)
     {
         var world = part.GlobalPosition;
-        var point = _camera.ProjectPosition(_point, -_camera.ToLocal(world).Z);
-        var delta = _camera.GlobalBasis.Inverse() * (point - world);
+        var point = camera.ProjectPosition(cursor, -camera.ToLocal(world).Z);
+        var delta = camera.GlobalBasis.Inverse() * (point - world);
         return new(delta.X, delta.Y);
     }
 
@@ -64,38 +66,43 @@ public partial class TouchZones : Node
     {
         _camera = camera;
         _point = point;
-        _zone = PickZone();
+        _zone = PickZone(camera, point, out _side, out _nearest);
     }
 
-    private Zone PickZone()
+    internal Zone ContactZone => _stroking && _giggle > 0 ? Zone.Belly : _zone;
+
+    internal Zone Preview(Camera3D camera, Vector2 point) => PickZone(camera, point, out _, out _);
+
+    private Zone PickZone(Camera3D camera, Vector2 point, out int side, out int segment)
     {
-        var left = Offset(_left);
-        var right = Offset(_right);
-        var head = Offset(_head);
-        _side = left.LengthSquared() < right.LengthSquared() ? 1 : -1;
-        var tip = _side > 0 ? left : right;
+        segment = 0;
+        var left = Offset(_left, camera, point);
+        var right = Offset(_right, camera, point);
+        var head = Offset(_head, camera, point);
+        side = left.LengthSquared() < right.LengthSquared() ? 1 : -1;
+        var tip = side > 0 ? left : right;
         if (tip.Length() < 0.23f || (head.Y > 0.40f && tip.Length() < 0.42f))
             return Zone.Antenna;
-        if (Offset(_nose).Length() < 0.13f && _nose.GlobalBasis.Z.Dot(_camera.GlobalBasis.Z) > 0)
+        if (Offset(_nose, camera, point).Length() < 0.13f && _nose.GlobalBasis.Z.Dot(camera.GlobalBasis.Z) > 0)
             return Zone.Nose;
         if ((head / new Vector2(0.56f, 0.47f)).LengthSquared() <= 1)
             return Zone.Head;
-        var body = NearestSegment();
+        var body = NearestSegment(camera, point, out segment);
         if (_roll > 0.5f)
             return Zone.Belly;
         return body.Y > 0.12f ? Zone.Back : Zone.Side;
     }
 
-    private Vector2 NearestSegment()
+    private Vector2 NearestSegment(Camera3D camera, Vector2 point, out int segment)
     {
-        _nearest = 0;
-        var nearest = Offset(_segments[0]);
+        segment = 0;
+        var nearest = Offset(_segments[0], camera, point);
         for (int i = 1; i < _segments.Length; i++)
         {
-            var next = Offset(_segments[i]);
+            var next = Offset(_segments[i], camera, point);
             if (next.LengthSquared() < nearest.LengthSquared())
             {
-                _nearest = i;
+                segment = i;
                 nearest = next;
             }
         }
@@ -149,7 +156,7 @@ public partial class TouchZones : Node
         if (!_stroking)
             return default;
 
-        var body = NearestSegment();
+        var body = NearestSegment(_camera, _point, out _nearest);
         var head = Offset(_head);
         if (body.Length() > 0.62f && head.Length() > 0.76f)
             return default;
