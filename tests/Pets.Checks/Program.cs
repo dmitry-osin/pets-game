@@ -40,6 +40,18 @@ var checks = new (string Group, Action Run)[]
     ("14", CupTests.Partial),
     ("14", CupTests.Empty),
     ("14", CupTests.PauseFill),
+    ("15", BallGestureTests.Click),
+    ("15", BallGestureTests.Hold500),
+    ("15", BallGestureTests.DragWait900),
+    ("15", BallGestureTests.HoldThenMove),
+    ("15", BallGestureTests.FastRelease),
+    ("15", BallGestureTests.LostCapture),
+    ("15", BallGestureTests.EqualFinish),
+    ("15", BallGestureTests.SparseMotion),
+    ("15", BallGestureTests.LastDirection),
+    ("15", BallGestureTests.ReverseAtRelease),
+    ("15", BallGestureTests.SmallReleaseNoise),
+    ("15", BallGestureTests.FlickWithSlowLastPixel),
 };
 
 if (args.Length != 1)

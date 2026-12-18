@@ -12,6 +12,8 @@
 [ext_resource type="PackedScene" path="res://care/Cup.tscn" id="10_cup"]
 [ext_resource type="Script" uid="uid://mfjxd8g2imud" path="res://care/FeedingView.cs" id="9_feeding"]
 
+[ext_resource type="PackedScene" path="res://ball/Ball.tscn" id="11_ball"]
+
 [sub_resource type="StandardMaterial3D" id="Hearts"]
 shading_mode = 0
 vertex_color_use_as_albedo = true
@@ -213,7 +215,7 @@ mesh = SubResource("ShadowPlane")
 
 [node name="Destination" parent="." instance=ExtResource("6_destination")]
 
-[node name="Ball" type="Marker3D" parent="."]
+[node name="Ball" parent="." instance=ExtResource("11_ball")]
 position = Vector3(2.2, 0.43, 1.2)
 
 [node name="House" type="Marker3D" parent="."]
@@ -495,9 +497,3 @@ position = Vector3(-0.23, 0.17, 0.51)
 scale = Vector3(0.27, 0.28, 0.23)
 mesh = SubResource("Round")
 material_override = SubResource("Blush")
-
-[node name="RedBall" type="MeshInstance3D" parent="Ball"]
-position = Vector3(0, 0, 0)
-scale = Vector3(0.86, 0.86, 0.86)
-mesh = SubResource("Round")
-material_override = SubResource("Poppy")

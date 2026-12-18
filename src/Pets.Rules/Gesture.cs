@@ -1,23 +1,77 @@
+using System.Collections.Generic;
+using System.Numerics;
+
 namespace Pets.Rules;
 
 public enum Intent { None, Pending, Click, Held, Drag }
 
-public struct PointerSpeed(long startMs)
+public sealed class PointerSpeed
 {
-    private const long TimeoutMs = 100;
-    private long _segmentStart = startMs;
+    private const int WindowMs = 60;
+    private readonly record struct Reading(long Time, Vector2 Point);
+    private readonly List<Reading> _recent = new(WindowMs + 2);
+    private Reading _last;
 
-    public float Value { get; private set; }
+    public Vector2 Velocity { get; private set; }
+    public float Value => Velocity.Length();
 
-    public void Sample(long ms, float step)
+    public PointerSpeed(long startMs) => Reset(startMs);
+
+    public void Reset(long startMs)
     {
-        long elapsed = ms - _segmentStart;
-        // Keep the release speed briefly, then start the next flick at the last idle sample.
-        if (step == 0 && Value > 0 && elapsed < TimeoutMs)
-            return;
+        _recent.Clear();
+        Velocity = default;
+        _last = new(startMs, Vector2.Zero);
+        _recent.Add(_last);
+    }
 
-        Value = step * 1000 / System.Math.Max(1, elapsed);
-        _segmentStart = ms;
+    public void Sample(long ms, float step, float vertical = 0)
+    {
+        if (ms - _last.Time >= WindowMs && step == 0 && vertical == 0)
+        {
+            Reset(ms);
+            return;
+        }
+
+        if (ms > _last.Time && _last.Time > _recent[^1].Time)
+            _recent.Add(_last);
+        _last = new(ms, _last.Point + new Vector2(step, vertical));
+        Trim(ms - WindowMs);
+        var start = LastStroke();
+        // Multiple input events can arrive together on the same frame.
+        Velocity = (_last.Point - start.Point) * (1000f / System.Math.Max(16, ms - start.Time));
+    }
+
+    private void Trim(long cutoff)
+    {
+        int first = 0;
+        while (first + 1 < _recent.Count && _recent[first + 1].Time <= cutoff)
+            first++;
+        _recent.RemoveRange(0, first);
+
+        var oldest = _recent[0];
+        if (oldest.Time >= cutoff)
+            return;
+        // Interpolate across the window boundary even at low input rates.
+        var next = _recent.Count == 1 ? _last : _recent[1];
+        float t = (float)(cutoff - oldest.Time) / (next.Time - oldest.Time);
+        _recent[0] = new(cutoff, Vector2.Lerp(oldest.Point, next.Point, t));
+    }
+
+    private Reading LastStroke()
+    {
+        // Walk back to the last turn, ignoring sub-tolerance hand tremor.
+        var turn = _last;
+        for (int i = _recent.Count - 1; i >= 0; i--)
+        {
+            var step = turn.Point - _recent[i].Point;
+            if (step.LengthSquared() <= Gesture.MoveTolerance * Gesture.MoveTolerance)
+                continue;
+            if (turn != _last && Vector2.Dot(step, _last.Point - turn.Point) <= 0)
+                return turn;
+            turn = _recent[i];
+        }
+        return _recent[0];
     }
 }
 
