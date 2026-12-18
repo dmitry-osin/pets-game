@@ -47,10 +47,10 @@ public partial class PlayArea : NavigationRegion3D
 
     internal Vector3? DroppedCup { get; set; }
 
-    private Obstacle[] TravelObstacles(Vector3 ball)
+    private Obstacle[] TravelObstacles(Vector3 ball, float clearance = 0)
     {
         var center = ToLocal(ball);
-        Obstacle toy = new(new(center.X, center.Z), 0.43f);
+        Obstacle toy = new(new(center.X, center.Z), 0.43f + clearance);
         if (DroppedCup is not Vector3 point)
             return [.. _obstacles, toy];
 
@@ -63,13 +63,19 @@ public partial class PlayArea : NavigationRegion3D
         if (!requested.IsFinite())
             return [];
 
-        _routeObstacles = TravelObstacles(ball);
+        // Leave room for the head's idle sway at the end of a route.
+        var gap = (requested - ball) with { Y = 0 };
+        _routeObstacles = TravelObstacles(ball, gap.Length() < HeadRadius + 0.43f ? 0.035f : 0);
         var destination = FindFree(requested, HeadRadius, Edge, _routeObstacles);
-        var from = ToLocal(start);
+        // A rolling ball may have entered the route margin since the last step.
+        // Leave its footprint before searching for a clear path across the lawn.
+        var entry = FindFree(start, HeadRadius, Edge, _routeObstacles);
+        var from = ToLocal(entry);
         var to = ToLocal(destination);
         var path = MeadowPath.Find(new(from.X, from.Z), new(to.X, to.Z),
             HalfSize - Vector2.One * Edge, _routeObstacles, HeadRadius);
-        return Array.ConvertAll(path, p => ToGlobal(new Vector3(p.X, 0, p.Y)));
+        var route = Array.ConvertAll(path, p => ToGlobal(new Vector3(p.X, 0, p.Y)));
+        return start.DistanceSquaredTo(entry) > 0.0001f ? [entry, .. route] : route;
     }
 
     // At an edge, guide the tail along the wall towards open grass so a

@@ -8,6 +8,7 @@ public partial class PointerRouter : Node
     private readonly Gesture _gesture = new();
     private MeadowCamera _camera = null!;
     private PlayArea _area = null!;
+    internal event System.Action<ulong>? Pressed;
     public event System.Action<Vector3>? GroundClicked;
     private WorldPicker _picker = null!;
     private TouchZones _touch = null!;
@@ -103,6 +104,7 @@ public partial class PointerRouter : Node
             if (!grabbedItem)
                 CancelChoice(target.Kind is TargetKind.Ground or TargetKind.Decoration);
         }
+        Pressed?.Invoke(target.Id);
         _gesture.Begin(target, now, _camera.View);
         if (target.Id == _ball.GetInstanceId())
         {

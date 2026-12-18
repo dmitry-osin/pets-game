@@ -8,6 +8,15 @@
 [ext_resource type="Script" uid="uid://bi003eq7avhsv" path="res://leaf/LeafTravel.cs" id="6_travel"]
 [ext_resource type="Script" uid="uid://bvhk4oxtcqupj" path="res://leaf/TouchZones.cs" id="7_touch"]
 [ext_resource type="Script" uid="uid://ciy7nwdvy54os" path="res://leaf/LeafCarry.cs" id="8_carry"]
+[ext_resource type="Script" uid="uid://dkapkb6ifde1p" path="res://leaf/LeafBall.cs" id="9_ball"]
+
+[sub_resource type="AnimationNodeAnimation" id="BallClip"]
+resource_local_to_scene = true
+animation = &"BallNose"
+
+[sub_resource type="AnimationNodeOneShot" id="BallShot"]
+fadein_time = 0.075
+fadeout_time = 0.12
 
 [sub_resource type="AnimationNodeAnimation" id="Carry"]
 animation = &"Carry"
@@ -63,7 +72,12 @@ fadein_time = 0.15
 fadeout_time = 0.2
 
 [sub_resource type="AnimationNodeBlendTree" id="LeafCycles"]
-nodes/output/position = Vector2(1060, -40)
+resource_local_to_scene = true
+nodes/output/position = Vector2(1310, -40)
+nodes/BallClip/node = SubResource("BallClip")
+nodes/BallClip/position = Vector2(820, 200)
+nodes/BallShot/node = SubResource("BallShot")
+nodes/BallShot/position = Vector2(1060, -40)
 nodes/Carry/node = SubResource("Carry")
 nodes/Carry/position = Vector2(580, 180)
 nodes/Suspend/node = SubResource("Suspend")
@@ -88,7 +102,7 @@ nodes/Move/node = SubResource("AnimationNodeBlend2_y88jw")
 nodes/Move/position = Vector2(-180, -100)
 nodes/Stop/node = SubResource("AnimationNodeOneShot_0jrcn")
 nodes/Stop/position = Vector2(70, -40)
-node_connections = [&"output", 0, &"Suspend", &"Suspend", 0, &"Tickle", &"Suspend", 1, &"Carry", &"Tickle", 0, &"Pet", &"Tickle", 1, &"Giggle", &"Pet", 0, &"Stop", &"Pet", 1, &"Nuzzle", &"Cadence", 0, &"Pace", &"Move", 0, &"Idle", &"Move", 1, &"Cadence", &"Stop", 0, &"Move", &"Stop", 1, &"Settle"]
+node_connections = [&"output", 0, &"BallShot", &"BallShot", 0, &"Suspend", &"BallShot", 1, &"BallClip", &"Suspend", 0, &"Tickle", &"Suspend", 1, &"Carry", &"Tickle", 0, &"Pet", &"Tickle", 1, &"Giggle", &"Pet", 0, &"Stop", &"Pet", 1, &"Nuzzle", &"Cadence", 0, &"Pace", &"Move", 0, &"Idle", &"Move", 1, &"Cadence", &"Stop", 0, &"Move", &"Stop", 1, &"Settle"]
 
 [node name="Leaf" type="Node3D"]
 script = ExtResource("2_palette")
@@ -117,3 +131,6 @@ script = ExtResource("7_touch")
 
 [node name="Carry" type="Node" parent="."]
 script = ExtResource("8_carry")
+
+[node name="BallPlay" type="Node" parent="."]
+script = ExtResource("9_ball")

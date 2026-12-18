@@ -16,6 +16,7 @@ public partial class Meadow : Node3D
         _travel.Bind(area, GetNode<BallBody>("Ball"), GetNode<Destination>("Destination"));
         _pointer = GetNode<PointerRouter>("PointerRouter");
         _pointer.GroundClicked += _travel.GoTo;
+        leaf.GetNode<LeafBall>("BallPlay").Bind(GetNode<BallBody>("Ball"), _pointer, GetNode<FeedingView>("Feeding"));
     }
 
     public override void _ExitTree()

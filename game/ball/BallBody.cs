@@ -207,7 +207,7 @@ public partial class BallBody : CharacterBody3D
 
     private void ClearGrass()
     {
-        var safe = _space.Landing(GlobalPosition) with { Y = GlobalPosition.Y };
+        var safe = _space.Landing(GlobalPosition, rolling: true) with { Y = GlobalPosition.Y };
         var correction = safe - GlobalPosition;
         if (correction.LengthSquared() < 0.000001f)
             return;

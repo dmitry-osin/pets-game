@@ -55,6 +55,11 @@ var checks = new (string Group, Action Run)[]
     ("16", BallStateTests.HeldInterrupt),
     ("16", BallStateTests.FlyingInterrupt),
     ("16", BallStateTests.ReleaseAfterCancel),
+    ("17", BallResponseTests.HeldBeatsChase),
+    ("17", BallResponseTests.Airborne),
+    ("17", BallResponseTests.RollingAway),
+    ("17", BallResponseTests.Approach),
+    ("17", BallResponseTests.ContactAfterCatch),
 };
 
 if (args.Length != 1)

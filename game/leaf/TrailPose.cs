@@ -135,9 +135,19 @@ internal partial class TrailPose : SkeletonModifier3D
         _neckYaw = Mathf.MoveToward(_neckYaw, Mathf.Clamp(target, -NeckLimit, NeckLimit), 2.5f * dt);
     }
 
+    public Vector3? PlayTarget { get; set; }
+
     public void FaceViewer(float dt)
     {
         _travelling = false;
+        if (PlayTarget is Vector3 ball)
+        {
+            var axis = _links[0].Point - _links[1].Point;
+            var direction = ball - Front;
+            direction.Y = 0;
+            TurnNeck(axis.SignedAngleTo(direction, Vector3.Up), dt);
+            return;
+        }
         TurnNeck(_focusYaw ?? _restYaw, dt);
     }
 

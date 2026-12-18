@@ -15,6 +15,7 @@ public partial class LeafGaze : Node
     private bool _sniffed;
     private Vector2 _eyeTarget;
 
+    internal Vector3? BallTarget { get; set; }
     internal Vector2? FruitAim { get; set; }
     internal float Shake { get; set; }
     internal float DrinkLift { get; set; }
@@ -103,14 +104,14 @@ public partial class LeafGaze : Node
         float distance = offset?.Length() ?? float.PositiveInfinity;
         float interest = (1 - Mathf.SmoothStep(1.35f, 2.45f, distance))
             * (1 - Mathf.SmoothStep(1.2f, 2.8f, _still));
-        if (FruitAim.HasValue)
+        if (FruitAim.HasValue || BallTarget.HasValue)
             interest = 1;
         else
             UpdateCues(distance, interest, dt);
 
         // A route glance is a local direction, not a nearby object to sniff.
         // Leave the pointer in control until its attention fades.
-        var aim = FruitAim ?? AimAt(offset.GetValueOrDefault()) * interest;
+        var aim = FruitAim ?? (BallTarget is Vector3 ball ? Track(ball) : AimAt(offset.GetValueOrDefault()) * interest);
         if (CarryAim != Vector2.Zero)
         {
             var right = GetViewport().GetCamera3D().GlobalBasis.X;
@@ -131,6 +132,14 @@ public partial class LeafGaze : Node
         _pose.Shake = Shake;
         _pose.DrinkLift = Mathf.Lerp(_pose.DrinkLift, DrinkLift, quick);
         _pose.Reach = Mathf.Lerp(_pose.Reach, Reach, quick);
+    }
+
+    private Vector2 Track(Vector3 ball)
+    {
+        var offset = ball - _nose.GlobalPosition;
+        float side = offset.Dot(_nose.GlobalBasis.X.Normalized());
+        float depth = Mathf.Max(0.65f, offset.Length() * 0.58f);
+        return new Vector2(side, offset.Y).LimitLength(depth) / depth;
     }
 
     private Vector2 AimAt(Vector3 direction)

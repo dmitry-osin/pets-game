@@ -54,7 +54,7 @@ internal sealed class BallSpace
         return point;
     }
 
-    internal Vector3 Landing(Vector3 point)
+    internal Vector3 Landing(Vector3 point, bool rolling = false)
     {
         int count = 0;
         void Exclude(Vector3 world, float size)
@@ -62,8 +62,10 @@ internal sealed class BallSpace
             var p = _area.ToLocal(world);
             _avoid[count++] = new(new(p.X, p.Z), size);
         }
-        for (int i = 0; i < _segments.Length; i++)
-            Exclude(_segments[i].GlobalPosition, i == 0 ? 0.62f : 0.38f);
+        // A rolling ball can touch the face. Keep the extra pick margin for drops.
+        Exclude(Head, rolling ? 0.44f : 0.62f);
+        for (int i = 1; i < _segments.Length; i++)
+            Exclude(_segments[i].GlobalPosition, 0.38f);
         if (_area.DroppedCup is Vector3 cup)
             Exclude(cup, CupView.Radius);
         foreach (var apple in _basket.Outside)

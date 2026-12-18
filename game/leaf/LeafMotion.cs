@@ -15,6 +15,7 @@ public partial class LeafMotion : AnimationTree
     private static readonly StringName Nuzzle = "parameters/Pet/blend_amount";
     private static readonly StringName Giggle = "parameters/Tickle/blend_amount";
 
+    private static readonly StringName BallShot = "parameters/BallShot/request";
     private readonly TurnPose _pose = new();
     private float _speed;
     private float _targetSpeed;
@@ -47,7 +48,15 @@ public partial class LeafMotion : AnimationTree
     {
         if (clip == "Settle")
             Set(Reaction, (int)AnimationNodeOneShot.OneShotRequest.Fire);
+        else if (clip.StartsWith("Ball", System.StringComparison.Ordinal))
+        {
+            var graph = (AnimationNodeBlendTree)TreeRoot;
+            ((AnimationNodeAnimation)graph.GetNode("BallClip")).Animation = clip;
+            Set(BallShot, (int)AnimationNodeOneShot.OneShotRequest.Fire);
+        }
     }
+
+    internal void EndPlay() => Set(BallShot, (int)AnimationNodeOneShot.OneShotRequest.FadeOut);
 
     public override void _PhysicsProcess(double delta)
     {
