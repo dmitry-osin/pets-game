@@ -7,6 +7,22 @@
 [ext_resource type="PackedScene" path="res://leaf/Leaf.tscn" id="5_leaf"]
 [ext_resource type="PackedScene" path="res://meadow/Destination.tscn" id="6_destination"]
 
+[sub_resource type="Shader" id="SoftShadow"]
+code = "shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+void fragment() {
+    float radius = length((UV - vec2(0.5)) * 2.0);
+    ALBEDO = vec3(0.045, 0.105, 0.028);
+    ALPHA = 0.66 * (1.0 - smoothstep(0.35, 1.0, radius));
+}"
+
+[sub_resource type="ShaderMaterial" id="LandingShade"]
+shader = SubResource("SoftShadow")
+
+[sub_resource type="PlaneMesh" id="ShadowPlane"]
+material = SubResource("LandingShade")
+size = Vector2(1.64, 1.04)
+
 [sub_resource type="Environment" id="Morning"]
 background_mode = 1
 background_color = Color(0.65, 0.88, 1, 1)
@@ -192,6 +208,11 @@ position = Vector3(0, 2, 2.7)
 shape = SubResource("End")
 
 [node name="Target" parent="." instance=ExtResource("5_leaf")]
+
+[node name="LandingShadow" type="MeshInstance3D" parent="."]
+visible = false
+cast_shadow = 0
+mesh = SubResource("ShadowPlane")
 
 [node name="Destination" parent="." instance=ExtResource("6_destination")]
 

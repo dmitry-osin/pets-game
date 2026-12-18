@@ -7,6 +7,12 @@
 [ext_resource type="Script" uid="uid://coolpym43nfyf" path="res://leaf/LeafGaze.cs" id="5_gaze"]
 [ext_resource type="Script" uid="uid://bi003eq7avhsv" path="res://leaf/LeafTravel.cs" id="6_travel"]
 [ext_resource type="Script" uid="uid://bvhk4oxtcqupj" path="res://leaf/TouchZones.cs" id="7_touch"]
+[ext_resource type="Script" uid="uid://ciy7nwdvy54os" path="res://leaf/LeafCarry.cs" id="8_carry"]
+
+[sub_resource type="AnimationNodeAnimation" id="Carry"]
+animation = &"Carry"
+
+[sub_resource type="AnimationNodeBlend2" id="Suspend"]
 
 [sub_resource type="AnimationNodeAnimation" id="Nuzzle"]
 animation = &"Nuzzle"
@@ -57,7 +63,11 @@ fadein_time = 0.15
 fadeout_time = 0.2
 
 [sub_resource type="AnimationNodeBlendTree" id="LeafCycles"]
-nodes/output/position = Vector2(820, -40)
+nodes/output/position = Vector2(1060, -40)
+nodes/Carry/node = SubResource("Carry")
+nodes/Carry/position = Vector2(580, 180)
+nodes/Suspend/node = SubResource("Suspend")
+nodes/Suspend/position = Vector2(820, -40)
 nodes/Nuzzle/node = SubResource("Nuzzle")
 nodes/Nuzzle/position = Vector2(70, 180)
 nodes/Pet/node = SubResource("Pet")
@@ -78,7 +88,7 @@ nodes/Move/node = SubResource("AnimationNodeBlend2_y88jw")
 nodes/Move/position = Vector2(-180, -100)
 nodes/Stop/node = SubResource("AnimationNodeOneShot_0jrcn")
 nodes/Stop/position = Vector2(70, -40)
-node_connections = [&"output", 0, &"Tickle", &"Tickle", 0, &"Pet", &"Tickle", 1, &"Giggle", &"Pet", 0, &"Stop", &"Pet", 1, &"Nuzzle", &"Cadence", 0, &"Pace", &"Move", 0, &"Idle", &"Move", 1, &"Cadence", &"Stop", 0, &"Move", &"Stop", 1, &"Settle"]
+node_connections = [&"output", 0, &"Suspend", &"Suspend", 0, &"Tickle", &"Suspend", 1, &"Carry", &"Tickle", 0, &"Pet", &"Tickle", 1, &"Giggle", &"Pet", 0, &"Stop", &"Pet", 1, &"Nuzzle", &"Cadence", 0, &"Pace", &"Move", 0, &"Idle", &"Move", 1, &"Cadence", &"Stop", 0, &"Move", &"Stop", 1, &"Settle"]
 
 [node name="Leaf" type="Node3D"]
 script = ExtResource("2_palette")
@@ -104,3 +114,6 @@ script = ExtResource("6_travel")
 
 [node name="Touch" type="Node" parent="."]
 script = ExtResource("7_touch")
+
+[node name="Carry" type="Node" parent="."]
+script = ExtResource("8_carry")

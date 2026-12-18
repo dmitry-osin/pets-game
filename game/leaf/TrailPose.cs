@@ -44,6 +44,19 @@ internal partial class TrailPose : SkeletonModifier3D
     }
 
     public Vector3 Front => GlobalPosition + _links[0].Rest + _links[0].Offset;
+    public bool Suspended { get; set; }
+
+    internal PlayArea.Landing LandingFor(PlayArea area, Vector3 ball)
+    {
+        System.Span<PlayArea.Obstacle> footprint = stackalloc PlayArea.Obstacle[_links.Length];
+        for (int i = 0; i < _links.Length; i++)
+        {
+            var offset = _links[i].Rest + _links[i].Offset;
+            footprint[i] = new(new(offset.X, offset.Z), SegmentRadii[i]);
+        }
+        return area.LandingFor(footprint, ball);
+    }
+
     public bool Resting => Mathf.IsEqualApprox(_neckYaw, _restYaw);
 
     public override void _Ready()
@@ -261,7 +274,13 @@ internal partial class TrailPose : SkeletonModifier3D
     {
         var pose = rig.GetBoneGlobalPose(foot.Bone);
         var point = GlobalPosition + link.Rest + link.Offset + rotation * (pose.Origin - link.Rest);
-        bool supported = point.Y <= foot.Rest.Y + 0.0001f;
+        // A planted foot must never stay behind when the whole pet is moved.
+        if (Suspended)
+        {
+            foot.Step = 0;
+            foot.Grounded = false;
+        }
+        bool supported = !Suspended && point.Y <= foot.Rest.Y + 0.0001f;
         // Lock each supporting foot in world space. On the outside of a
         // tight turn a short extra step keeps it within reach of its segment.
         if (foot.Step <= 0 && foot.Grounded && (!supported || foot.Plant.DistanceTo(point) > 0.105f))

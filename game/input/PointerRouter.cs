@@ -11,6 +11,9 @@ public partial class PointerRouter : Node
     public event System.Action<Vector3>? GroundClicked;
     private WorldPicker _picker = null!;
     private TouchZones _touch = null!;
+    private LeafCarry _carry = null!;
+    private Vector3 _pickup;
+    private float _reach;
     private Vector3 _ground;
     private Vector2 _press;
     private Vector2 _lastPoint;
@@ -29,6 +32,8 @@ public partial class PointerRouter : Node
         _area = meadow.GetNode<PlayArea>("PlayArea");
         var leaf = meadow.GetNode<Node3D>("Target");
         _touch = leaf.GetNode<TouchZones>("Touch");
+        _carry = leaf.GetNode<LeafCarry>("Carry");
+        _carry.Bind(_area, meadow.GetNode<Node3D>("LandingShadow"));
         var ball = meadow.GetNode<Node3D>("Ball");
         _picker = new WorldPicker(_camera, _area);
         _picker.Add(leaf, TargetKind.Leaf);
@@ -47,6 +52,11 @@ public partial class PointerRouter : Node
 
         long now = (long)Time.GetTicksMsec();
         var target = _picker.Pick(mouse.Position, Selected, out _ground);
+        if (target.Kind == TargetKind.Leaf && _carry.Landing)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (target.Kind == TargetKind.None)
             return;
 
@@ -95,8 +105,11 @@ public partial class PointerRouter : Node
         _speed.Sample(now, _lastPoint.DistanceTo(point) * _scale);
         _lastPoint = point;
         var owner = _gesture.Owner;
+        bool carrying = _gesture.Carrying;
         CurrentIntent = _gesture.Advance(now, _press.DistanceTo(point) * _scale, released);
-        if (owner.Kind == TargetKind.Leaf)
+        if (carrying || _gesture.Carrying)
+            Carry(point, carrying, released);
+        else if (owner.Kind == TargetKind.Leaf)
             _touch.UpdateContact(CurrentIntent, point);
         if (!released)
             return;
@@ -107,11 +120,37 @@ public partial class PointerRouter : Node
         EndCapture();
     }
 
+    private void Carry(Vector2 point, bool alreadyHeld, bool released)
+    {
+        if (!alreadyHeld)
+        {
+            _reach = 0;
+            _pickup = _carry.GetParent<Node3D>().GlobalPosition;
+            _carry.Lift();
+        }
+
+        // Keep a still pickup over the starting spot, then guide the landing
+        // shadow under the pointer as the child moves away.
+        var screen = point.Clamp(Vector2.Zero, GetViewport().GetVisibleRect().Size);
+        var floor = new Plane(_area.GlobalBasis.Y, _area.GlobalPosition);
+        var hit = floor.IntersectsRay(_camera.ProjectRayOrigin(screen), _camera.ProjectRayNormal(screen));
+        if (hit.HasValue)
+        {
+            float reach = Mathf.SmoothStep(Gesture.MoveTolerance, 0.1f, point.DistanceTo(_press) * _scale);
+            _reach = Mathf.Max(_reach, reach);
+            _carry.Follow(_pickup.Lerp(hit.Value, _reach));
+        }
+        if (released)
+            _carry.Land();
+    }
+
     private void Cancel()
     {
         if (!_gesture.Active)
             return;
 
+        if (_gesture.Carrying)
+            _carry.Land();
         _gesture.Cancel();
         CurrentIntent = Intent.None;
         _speed = default;

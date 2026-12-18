@@ -15,6 +15,7 @@ public partial class LeafGaze : Node
     private bool _sniffed;
     private Vector2 _eyeTarget;
 
+    internal Vector2 CarryAim { get; set; }
     internal float Glance { get; set; }
 
     public override void _Ready()
@@ -103,6 +104,11 @@ public partial class LeafGaze : Node
         // A route glance is a local direction, not a nearby object to sniff.
         // Leave the pointer in control until its attention fades.
         var aim = AimAt(offset.GetValueOrDefault()) * interest;
+        if (CarryAim != Vector2.Zero)
+        {
+            var right = GetViewport().GetCamera3D().GlobalBasis.X;
+            aim += new Vector2(CarryAim.X * right.Dot(_nose.GlobalBasis.X.Normalized()), CarryAim.Y);
+        }
         aim.X += Glance * (1 - interest);
         float quick = 1 - Mathf.Exp(-15 * dt);
         _eyeTarget = _eyeTarget.MoveToward(aim, 7 * dt);

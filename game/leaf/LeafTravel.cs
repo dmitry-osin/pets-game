@@ -39,8 +39,25 @@ public partial class LeafTravel : Node
         _marker = marker;
     }
 
+    internal PlayArea.Landing Lift()
+    {
+        Stop();
+        _trail.Suspended = true;
+        return _trail.LandingFor(_area, _ball.GlobalPosition);
+    }
+
+    internal void Land(bool lookAround)
+    {
+        _trail.Suspended = false;
+        _survey = lookAround ? 1.35f : 0;
+        SetPhysicsProcess(true);
+    }
+
     public void GoTo(Vector3 point)
     {
+        if (_trail.Suspended)
+            return;
+
         var path = _area.Route(_trail.Front, point, _ball.GlobalPosition);
         if (path.Length == 0)
             return;

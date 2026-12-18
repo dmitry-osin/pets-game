@@ -61,6 +61,39 @@ internal static class TouchTests
             Expect(touch.Apply(Zone.Head, intent, 5000) == default, "Unconfirmed or reserved gesture");
     }
 
+    public static void HoldThenMove()
+    {
+        var gesture = new Gesture();
+        gesture.Begin(new(TargetKind.Leaf, 1), 0);
+        gesture.Advance(499, 0.006f, false);
+        Expect(!gesture.Carrying, "Wait for a deliberate hold");
+        gesture.Advance(500, 0.006f, false);
+        Expect(gesture.Carrying, "Lift on a still hold");
+        gesture.Advance(600, 0.75f, false);
+        Expect(gesture.Carrying, "Fast motion keeps the same owner");
+        gesture.Advance(601, 0.91f, true);
+        Expect(!gesture.Carrying && !gesture.Active, "Land on release");
+    }
+
+    public static void InterruptedCarry()
+    {
+        var gesture = new Gesture();
+        gesture.Begin(new(TargetKind.Leaf, 1), 0);
+        gesture.Advance(550, 0, false);
+        Expect(gesture.Carrying, "Lift before cancellation");
+        gesture.Cancel();
+        Expect(!gesture.Carrying, "Cancellation releases the pet");
+        Expect(gesture.Advance(600, 0.2f, true) == Intent.None, "No second landing");
+        gesture.Begin(new(TargetKind.Leaf, 1), 700);
+        gesture.Advance(800, 0.03f, false);
+        gesture.Advance(1900, 0.03f, false);
+        Expect(!gesture.Carrying, "A still hand during a stroke cannot lift");
+        gesture.Cancel();
+        gesture.Begin(new(TargetKind.Object, 2), 2000);
+        gesture.Advance(2700, 0, false);
+        Expect(!gesture.Carrying, "Other holds do not lift the pet");
+    }
+
     private static void Expect(bool condition, string message)
     {
         if (!condition)

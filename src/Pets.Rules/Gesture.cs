@@ -31,6 +31,7 @@ public sealed class Gesture
 
     public Target Owner { get; private set; }
     public bool Moved { get; private set; }
+    public bool Carrying => Owner.Kind == TargetKind.Leaf && _intent == Intent.Held;
     public bool Active => Owner.Kind != TargetKind.None;
 
     public void Begin(Target target, long ms)

@@ -20,6 +20,8 @@ var checks = new (string Group, Action Run)[]
     ("09", TouchTests.NoseTap),
     ("09", TouchTests.FreshStroke),
     ("09", TouchTests.HoldIsReserved),
+    ("10", TouchTests.HoldThenMove),
+    ("10", TouchTests.InterruptedCarry),
 };
 
 if (args.Length != 1)

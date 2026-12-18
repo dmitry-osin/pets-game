@@ -65,6 +65,42 @@ public partial class PlayArea : NavigationRegion3D
     internal Vector3 ConstrainSegment(Vector3 point, float radius) =>
         FindFree(point, radius, Edge, _routeObstacles);
 
+    internal readonly record struct Landing(Vector2 Center, Vector2 Limits, Obstacle[] Exclusions);
+
+    // Each segment limits the same root translation. Intersect the permitted
+    // rectangles and expand the obstacles in root space once per pickup.
+    internal Landing LandingFor(ReadOnlySpan<Obstacle> segments, Vector3 ball)
+    {
+        var min = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+        var max = -min;
+        var local = ToLocal(ball);
+        var exclusions = new Obstacle[segments.Length * (_obstacles.Length + 1)];
+        int index = 0;
+        foreach (var (offset, radius) in segments)
+        {
+            var limit = HalfSize - Vector2.One * radius;
+            min = min.Max(-limit - offset);
+            max = max.Min(limit - offset);
+            foreach (var obstacle in _obstacles)
+                exclusions[index++] = new(obstacle.Center - offset, obstacle.Radius + radius);
+            exclusions[index++] = new(new Vector2(local.X, local.Z) - offset, 0.43f + radius);
+        }
+
+        // Recenter asymmetric bounds for the same clipped-circle solver used by walking.
+        var center = (min + max) / 2;
+        for (int i = 0; i < exclusions.Length; i++)
+            exclusions[i] = exclusions[i] with { Center = exclusions[i].Center - center };
+        return new(center, (max - min) / 2, exclusions);
+    }
+
+    internal Vector3 NearestFree(Vector3 point, Landing landing)
+    {
+        var local = ToLocal(point);
+        var desired = new Vector2(local.X, local.Z) - landing.Center;
+        var p = Closest(desired, landing.Limits, 0, landing.Exclusions) + landing.Center;
+        return ToGlobal(new Vector3(p.X, 0, p.Y));
+    }
+
     private Vector3 FindFree(Vector3 point, float radius, float margin, Obstacle[] obstacles)
     {
         var limits = HalfSize - Vector2.One * margin;
@@ -73,11 +109,14 @@ public partial class PlayArea : NavigationRegion3D
 
         var local = ToLocal(point);
         var desired = new Vector2(local.X, local.Z);
-        var best = desired.Clamp(-limits, limits);
-        if (!IsClear(best, radius, obstacles))
-            best = NearestBoundary(desired, limits, radius, obstacles);
-
+        var best = Closest(desired, limits, radius, obstacles);
         return ToGlobal(new Vector3(best.X, 0, best.Y));
+    }
+
+    private static Vector2 Closest(Vector2 desired, Vector2 limits, float radius, Obstacle[] obstacles)
+    {
+        var best = desired.Clamp(-limits, limits);
+        return IsClear(best, radius, obstacles) ? best : NearestBoundary(desired, limits, radius, obstacles);
     }
 
     private static bool IsClear(Vector2 point, float radius, Obstacle[] obstacles)
