@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://leaf/Leaf.tscn" id="5_leaf"]
 [ext_resource type="PackedScene" path="res://meadow/Destination.tscn" id="6_destination"]
 [ext_resource type="PackedScene" path="res://ui/Loupe.tscn" id="7_loupe"]
+[ext_resource type="PackedScene" path="res://care/Basket.tscn" id="8_basket"]
 
 [sub_resource type="Shader" id="SoftShadow"]
 code = "shader_type spatial;
@@ -222,6 +223,8 @@ position = Vector3(2.2, 0.43, 1.2)
 
 [node name="House" type="Marker3D" parent="."]
 position = Vector3(0.36, 0, -6.4)
+
+[node name="Basket" parent="." instance=ExtResource("8_basket")]
 
 [node name="PointerRouter" type="Node" parent="."]
 script = ExtResource("4_input")
@@ -490,64 +493,6 @@ position = Vector3(-0.23, 0.17, 0.51)
 scale = Vector3(0.27, 0.28, 0.23)
 mesh = SubResource("Round")
 material_override = SubResource("Blush")
-
-[node name="Bowl" type="MeshInstance3D" parent="PlayArea/Obstacles/Basket"]
-position = Vector3(0, -0.046, 0)
-scale = Vector3(1.14, 0.82, 1.14)
-mesh = SubResource("Round")
-material_override = SubResource("Wood")
-
-[node name="Rim" type="MeshInstance3D" parent="PlayArea/Obstacles/Basket"]
-position = Vector3(0, 0.135, 0)
-scale = Vector3(1.14, 0.77, 1.14)
-mesh = SubResource("Ring")
-material_override = SubResource("Willow")
-
-[node name="Handle" type="MeshInstance3D" parent="PlayArea/Obstacles/Basket"]
-position = Vector3(0, 0.15, -0.045)
-rotation_degrees = Vector3(90, 0, 0)
-scale = Vector3(1.12, 0.85, 1.2)
-mesh = SubResource("Ring")
-material_override = SubResource("Willow")
-
-[node name="One" type="MeshInstance3D" parent="PlayArea/Obstacles/Basket"]
-position = Vector3(-0.245, 0.259, 0.1)
-scale = Vector3(0.485, 0.46, 0.48)
-mesh = SubResource("Round")
-material_override = SubResource("Poppy")
-
-[node name="OneLeaf" type="MeshInstance3D" parent="PlayArea/Obstacles/Basket"]
-position = Vector3(-0.185, 0.475, 0.1)
-rotation_degrees = Vector3(0, 0, 30)
-scale = Vector3(0.23, 0.083, 0.15)
-mesh = SubResource("Round")
-material_override = SubResource("Fern")
-
-[node name="Two" type="MeshInstance3D" parent="PlayArea/Obstacles/Basket"]
-position = Vector3(0.25, 0.259, 0.126)
-scale = Vector3(0.485, 0.46, 0.48)
-mesh = SubResource("Round")
-material_override = SubResource("Poppy")
-
-[node name="TwoLeaf" type="MeshInstance3D" parent="PlayArea/Obstacles/Basket"]
-position = Vector3(0.31, 0.475, 0.126)
-rotation_degrees = Vector3(0, 0, 30)
-scale = Vector3(0.23, 0.083, 0.15)
-mesh = SubResource("Round")
-material_override = SubResource("Fern")
-
-[node name="Three" type="MeshInstance3D" parent="PlayArea/Obstacles/Basket"]
-position = Vector3(0.03, 0.259, -0.254)
-scale = Vector3(0.485, 0.46, 0.48)
-mesh = SubResource("Round")
-material_override = SubResource("Poppy")
-
-[node name="ThreeLeaf" type="MeshInstance3D" parent="PlayArea/Obstacles/Basket"]
-position = Vector3(0.09, 0.475, -0.254)
-rotation_degrees = Vector3(0, 0, 30)
-scale = Vector3(0.23, 0.083, 0.15)
-mesh = SubResource("Round")
-material_override = SubResource("Fern")
 
 [node name="Cup" type="MeshInstance3D" parent="PlayArea/Obstacles/Cup"]
 position = Vector3(-0.06, -0.05, 0)

@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bdnob0obd43wq" path="res://care/BasketView.cs" id="1_view"]
+[ext_resource type="PackedScene" uid="uid://cyjm6ueynjqmc" path="res://care/basket.glb" id="2_basket"]
+[ext_resource type="PackedScene" uid="uid://dk6wrw0druj2p" path="res://care/apple.glb" id="3_apple"]
+
+[sub_resource type="StandardMaterial3D" id="Glow"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+cull_mode = 2
+
+[node name="Basket" type="Node3D"]
+script = ExtResource("1_view")
+AppleScene = ExtResource("3_apple")
+
+[node name="Willow" parent="." instance=ExtResource("2_basket")]
+
+[node name="Glow" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+material_override = SubResource("Glow")

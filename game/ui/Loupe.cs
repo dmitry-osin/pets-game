@@ -9,6 +9,7 @@ public partial class Loupe : CanvasLayer
     private TextureButton _button = null!;
     private Control _minus = null!;
     private Control? _clock;
+    private BasketView _basket = null!;
     private float _rest;
     private float _opacity;
     private bool _afterStroke;
@@ -16,6 +17,7 @@ public partial class Loupe : CanvasLayer
     public override void _Ready()
     {
         _camera = GetNode<MeadowCamera>("../Camera");
+        _basket = GetNode<BasketView>("../Basket");
         _pet = GetNode<Node3D>("../Target");
         _button = GetNode<TextureButton>("Button");
         _minus = _button.GetNode<Control>("Minus");
@@ -37,7 +39,7 @@ public partial class Loupe : CanvasLayer
         bool close = _camera.View.Close;
         if (_camera.Stroking)
             _afterStroke = true;
-        if (!_camera.Available)
+        if (!_camera.Available || _basket.Choosing)
             _rest = 0;
         else
         {

@@ -25,6 +25,11 @@ var checks = new (string Group, Action Run)[]
     ("11", ViewModeTests.CloseAllows),
     ("11", ViewModeTests.CloseRejects),
     ("11", ViewModeTests.BellyHold),
+    ("12", BasketTests.ReserveCancel),
+    ("12", BasketTests.OldestWhole),
+    ("12", BasketTests.AllBitten),
+    ("12", BasketTests.StaleRefill),
+    ("12", BasketTests.ProtectedFruit),
 };
 
 if (args.Length != 1)

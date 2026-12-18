@@ -9,6 +9,8 @@ internal sealed class CloseForeground
 {
     private readonly List<MeshInstance3D> _blockers = [];
 
+    private BasketView? _hiddenBasket;
+
     public void Select(Node meadow, Vector3 focus, float yaw)
     {
         _blockers.Clear();
@@ -26,6 +28,14 @@ internal sealed class CloseForeground
             if (InFront(prop, ((CylinderShape3D)prop.Shape).Radius))
                 Add(prop);
         }
+
+        var basket = meadow.GetNode<BasketView>("Basket");
+        _hiddenBasket = InFront(basket, 0.6f) ? basket : null;
+        if (_hiddenBasket != null)
+            Add(basket.GetNode<Node3D>("Willow"));
+        foreach (var apple in basket.Outside)
+            if (InFront(apple, 0.25f))
+                Add(apple);
 
         var ball = meadow.GetNode<Node3D>("Ball");
         if (InFront(ball, 0.43f))
@@ -49,6 +59,7 @@ internal sealed class CloseForeground
     public void Fade(float blend)
     {
         float fade = Mathf.SmoothStep(0.12f, 0.72f, blend);
+        _hiddenBasket?.FadeContents(fade);
         foreach (var mesh in _blockers)
             mesh.Transparency = fade;
         if (blend == 0)

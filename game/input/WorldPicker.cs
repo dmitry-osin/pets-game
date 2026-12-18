@@ -12,11 +12,13 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
 
     private readonly Dictionary<MeshInstance3D, (Node3D Attachment, Transform3D Bind)> _skinned = [];
     private readonly List<Region> _regions = [];
+    private Target[] _hits = [];
 
     public void Add(Node3D node, TargetKind kind)
     {
         var parts = node.FindChildren("*", "MeshInstance3D", true, false);
         _regions.Add(new(node, kind, [.. parts]));
+        _hits = new Target[_regions.Count + 2]; // Include the floor and a moving fruit.
         if (kind != TargetKind.Leaf)
             return;
 
@@ -63,12 +65,15 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         return closest.LengthSquared() <= 1;
     }
 
-    public Target Pick(Vector2 screen, Target selected, out Vector3 ground)
+    public Target Pick(Vector2 screen, Target selected, out Vector3 ground, Target fruit = default)
     {
         var origin = camera.ProjectRayOrigin(screen);
         var direction = camera.ProjectRayNormal(screen);
         var end = origin + direction * camera.Far;
-        var hits = new List<Target>();
+        System.Array.Clear(_hits);
+        int count = 0;
+        if (fruit.Kind != TargetKind.None)
+            _hits[count++] = fruit;
         foreach (var region in _regions)
         {
             foreach (MeshInstance3D mesh in region.Parts)
@@ -76,7 +81,7 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
                 if (!Hit(mesh, region.Kind, origin, end))
                     continue;
 
-                hits.Add(new Target(region.Kind, region.Node.GetInstanceId()));
+                _hits[count++] = new Target(region.Kind, region.Node.GetInstanceId());
                 break;
             }
         }
@@ -85,9 +90,9 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         var point = floor.IntersectsRay(origin, direction);
         ground = point ?? Vector3.Zero;
         if (point.HasValue && OnSurface(ground))
-            hits.Add(new Target(TargetKind.Ground, area.GetInstanceId()));
+            _hits[count] = new Target(TargetKind.Ground, area.GetInstanceId());
 
-        return TargetOrder.Pick(hits.ToArray(), selected);
+        return TargetOrder.Pick(_hits, selected);
     }
 
     private bool OnSurface(Vector3 point)

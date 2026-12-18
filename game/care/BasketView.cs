@@ -1,0 +1,250 @@
+using Godot;
+using Pets.Rules;
+using System.Collections.Generic;
+
+namespace Pets;
+
+public partial class BasketView : Node3D
+{
+    private const float RefillSeconds = 3;
+    private const float RestHeight = 0.19f;
+    private readonly Basket _basket = new();
+    private readonly Dictionary<int, Node3D> _fruit = [];
+    private readonly Vector3[] _seats = new Vector3[3];
+    private readonly float[] _delay = new float[3];
+    private readonly int[] _ticket = new int[3];
+    private readonly FruitGlow _glow = new();
+    private readonly Node3D[] _body = new Node3D[6];
+    private PlayArea.Obstacle[] _avoid = [];
+    private PlayArea _area = null!;
+    private MeadowCamera _camera = null!;
+    private Node3D _ball = null!;
+    private Vector3 _home, _drop;
+    private int _chosen;
+    private bool _dragging;
+    private bool _preview;
+
+    [Export] public PackedScene AppleScene { get; set; } = null!;
+    internal bool Choosing => _chosen != 0;
+    internal Target Selected => Choosing ? TargetFor(_fruit[_chosen]) : default;
+    internal bool Dragging => _dragging;
+    private readonly List<MeshInstance3D>[] _contents = [[], [], []];
+    private float _fade;
+
+    internal IEnumerable<Node3D> Outside
+    {
+        get
+        {
+            foreach (var apple in _basket.Outside)
+                yield return _fruit[apple.Id];
+        }
+    }
+
+    internal void FadeContents(float fade)
+    {
+        _fade = fade;
+        foreach (var parts in _contents)
+            foreach (var part in parts)
+                part.Transparency = fade;
+    }
+
+    public override void _Ready()
+    {
+        var meadow = GetParent<Meadow>();
+        _camera = meadow.GetNode<MeadowCamera>("Camera");
+        _ball = meadow.GetNode<Node3D>("Ball");
+        _area = meadow.GetNode<PlayArea>("PlayArea");
+        var prop = _area.GetNode<CollisionShape3D>("Obstacles/Basket");
+        GlobalPosition = prop.GlobalPosition - Vector3.Up * (((CylinderShape3D)prop.Shape).Height / 2);
+        var pet = meadow.GetNode("Target");
+        for (int i = 0; i < _body.Length; i++)
+            _body[i] = (Node3D)pet.FindChild(i == 0 ? "Head" : $"Body{i:00}", true, false);
+        _avoid = _area.PlacementBuffer(_body.Length + 4);
+        GetNode<MeshInstance3D>("Glow").Mesh = _glow.Mesh;
+        for (int i = 0; i < _seats.Length; i++)
+        {
+            _seats[i] = GetNode<Node3D>($"Willow/Seat{i}").GlobalPosition;
+            Fill(i, false);
+        }
+    }
+
+    private void Fill(int slot, bool burst)
+    {
+        var apple = _basket.At(slot)!;
+        if (!_fruit.TryGetValue(apple.Id, out var model))
+        {
+            model = AppleScene.Instantiate<Node3D>();
+            model.Name = $"Apple{apple.Id}";
+            _fruit.Add(apple.Id, model);
+            AddChild(model);
+        }
+        int bites = Basket.Portions - apple.Remaining;
+        model.GetNode<Node3D>("Whole").Visible = bites == 0;
+        for (int i = 1; i < Basket.Portions; i++)
+            model.GetNode<Node3D>($"Bite{i}").Visible = bites == i;
+        model.GlobalPosition = _seats[slot];
+        foreach (MeshInstance3D part in model.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            _contents[slot].Add(part);
+            part.Transparency = _fade;
+        }
+        if (burst)
+            _glow.Burst(slot, model.Position);
+    }
+
+    private static Target TargetFor(Node3D apple) => new(TargetKind.Object, apple.GetInstanceId());
+
+    // A stable picking radius also covers missing bites. Pick the nearest centre
+    // on screen when the margins of two neighbouring apples overlap.
+    internal Target Pick(Vector2 point)
+    {
+        float nearest = 0.26f;
+        Target result = default;
+        foreach (var (id, model) in _fruit)
+        {
+            float depth = -_camera.ToLocal(model.GlobalPosition).Z;
+            float offset = _camera.ProjectPosition(point, depth).DistanceTo(model.GlobalPosition);
+            if (id == _chosen && offset <= 0.26f)
+                return Selected;
+            if (offset > nearest)
+                continue;
+            nearest = offset;
+            result = TargetFor(model);
+        }
+        return result;
+    }
+
+    internal int Identify(Target target)
+    {
+        if (target.Kind == TargetKind.Object)
+            foreach (var (id, model) in _fruit)
+                if (model.GetInstanceId() == target.Id)
+                    return id;
+        return 0;
+    }
+
+    internal void Click(int id)
+    {
+        if (id == _chosen)
+            Cancel();
+        else
+            Choose(id);
+    }
+
+    private void Choose(int id)
+    {
+        Cancel();
+        _chosen = id;
+        _home = _fruit[id].GlobalPosition;
+        for (int i = 0; i < _seats.Length; i++)
+            if (_basket.At(i)?.Id == id)
+                _basket.Select(i);
+        _fruit[id].GlobalPosition = _home + Vector3.Up * 0.10f;
+    }
+
+    private void Extract()
+    {
+        if (_basket.Selected is not int slot)
+            return;
+        _basket.Take();
+        _contents[slot].Clear();
+        if (_basket.At(slot) != null)
+            Fill(slot, true);
+        else
+        {
+            _ticket[slot] = _basket.Generation(slot);
+            _delay[slot] = RefillSeconds;
+        }
+    }
+
+    internal void Drag(int id, Vector2 point)
+    {
+        if (!_dragging)
+        {
+            if (_chosen != id)
+                Choose(id);
+            Extract();
+            _dragging = true;
+        }
+        // Carry in front of the scenery. Near the bottom of the viewport
+        // shorten the ray so that the fruit never passes through the ground.
+        var screen = point.Clamp(Vector2.Zero, GetViewport().GetVisibleRect().Size);
+        var ray = _camera.ProjectRayNormal(screen);
+        var origin = _camera.ProjectRayOrigin(screen);
+        var floor = new Plane(Vector3.Up, _area.GlobalPosition.Y);
+        var aim = floor.IntersectsRay(origin, ray) ?? origin + ray * 30;
+        _drop = Landing(aim);
+        _preview = true;
+        var lift = new Plane(Vector3.Up, _area.GlobalPosition.Y + 0.52f);
+        var hand = lift.IntersectsRay(origin, ray);
+        float depth = hand.HasValue ? Mathf.Min(9.4f, -_camera.ToLocal(hand.Value).Z) : 9.4f;
+        _fruit[id].GlobalPosition = _camera.ProjectPosition(screen, depth);
+    }
+
+    internal void Preview(Vector3? floor)
+    {
+        _preview = floor.HasValue;
+        if (floor.HasValue)
+            _drop = Landing(floor.Value);
+    }
+
+    private Vector3 Landing(Vector3 point)
+    {
+        int n = 0;
+        void Exclude(Vector3 world, float radius)
+        {
+            var p = _area.ToLocal(world);
+            _avoid[n++] = new(new(p.X, p.Z), radius);
+        }
+        Exclude(_ball.GlobalPosition, 0.43f);
+        for (int i = 0; i < _body.Length; i++)
+            Exclude(_body[i].GlobalPosition, i == 0 ? 0.53f : 0.36f);
+        for (int i = 0; i < _basket.Outside.Count; i++)
+        {
+            int id = _basket.Outside[i].Id;
+            if (id != _chosen)
+                Exclude(_fruit[id].GlobalPosition, 0.25f);
+        }
+        while (n < _body.Length + 4)
+            _avoid[n++] = _avoid[0];
+        return _area.NearestFree(point, 0.24f, _avoid);
+    }
+
+    internal void Place(Vector3 point)
+    {
+        Extract();
+        _home = Landing(point) + Vector3.Up * RestHeight;
+        Cancel();
+    }
+
+    internal void Release() => Cancel();
+
+    internal void Cancel(bool retain = false)
+    {
+        if (!Choosing)
+            return;
+        if (_dragging)
+            _home = _drop + Vector3.Up * RestHeight;
+        _dragging = _preview = false;
+        _fruit[_chosen].GlobalPosition = _home + Vector3.Up * (retain ? 0.10f : 0);
+        if (retain)
+            return;
+        _basket.Cancel();
+        _chosen = 0;
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        for (int i = 0; i < _seats.Length; i++)
+        {
+            if (_delay[i] <= 0)
+                continue;
+            _delay[i] -= dt;
+            if (_delay[i] <= 0 && _basket.Refill(i, _ticket[i]))
+                Fill(i, true);
+        }
+        _glow.Draw(dt, Choosing ? _fruit[_chosen].Position : null, _preview ? ToLocal(_drop) : null,
+            _camera.GlobalBasis, _camera.View.Close || _camera.Transitioning);
+    }
+}

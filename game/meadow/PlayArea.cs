@@ -28,6 +28,17 @@ public partial class PlayArea : NavigationRegion3D
     public Vector3 NearestFree(Vector3 point, float radius) =>
         FindFree(point, radius, radius, _obstacles);
 
+    // Temporary obstacles share the same floor-space solver as fixed props.
+    internal Obstacle[] PlacementBuffer(int extra)
+    {
+        var buffer = new Obstacle[_obstacles.Length + extra];
+        _obstacles.CopyTo(buffer, extra);
+        return buffer;
+    }
+
+    internal Vector3 NearestFree(Vector3 point, float radius, Obstacle[] obstacles) =>
+        FindFree(point, radius, radius, obstacles);
+
     // The baked region describes the small navigation agent. The pet also needs
     // clearance for its head and for the ball, which is not part of that bake.
     private const float HeadRadius = 0.69f;
