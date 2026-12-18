@@ -12,6 +12,9 @@ public partial class LeafMotion : AnimationTree
     private static readonly StringName Cadence = "parameters/Cadence/scale";
     private static readonly StringName Reaction = "parameters/Stop/request";
 
+    private static readonly StringName Nuzzle = "parameters/Pet/blend_amount";
+    private static readonly StringName Giggle = "parameters/Tickle/blend_amount";
+
     private readonly TurnPose _pose = new();
     private float _speed;
     private float _targetSpeed;
@@ -32,6 +35,12 @@ public partial class LeafMotion : AnimationTree
 
         _targetSpeed = Mathf.Max(0, speed);
         _turn = Mathf.Clamp(turn, -1, 1);
+    }
+
+    internal void BlendTouch(float nuzzle, float giggle)
+    {
+        Set(Nuzzle, nuzzle);
+        Set(Giggle, giggle);
     }
 
     public void PlayReaction(string clip)

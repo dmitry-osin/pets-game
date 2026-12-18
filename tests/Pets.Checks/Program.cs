@@ -15,6 +15,11 @@ var checks = new (string Group, Action Run)[]
     ("04", GestureTests.FirstPress),
     ("04", GestureTests.FlickAfterRest),
     ("04", GestureTests.Overlap),
+    ("09", TouchTests.StrokePause),
+    ("09", TouchTests.RollKeepsTouch),
+    ("09", TouchTests.NoseTap),
+    ("09", TouchTests.FreshStroke),
+    ("09", TouchTests.HoldIsReserved),
 };
 
 if (args.Length != 1)

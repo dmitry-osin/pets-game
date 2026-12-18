@@ -6,13 +6,16 @@ namespace Pets;
 public partial class LeafFace : Node
 {
     // One expression may span several meshes, including the highlights on both eyes.
-    private sealed class Shape(string name)
+    private sealed class Shape(string name, bool? leftEye = null)
     {
         private readonly List<(MeshInstance3D Mesh, int Index)> _parts = [];
         private float _weight;
 
         public void Bind(MeshInstance3D part)
         {
+            // Catchlights have a numeric suffix after the eye side.
+            if (leftEye.HasValue && ((string)part.Name).TrimEnd('0', '1').EndsWith('L') != leftEye.Value)
+                return;
             int index = part.FindBlendShapeByName(name);
             if (index >= 0)
                 _parts.Add((part, index));
@@ -28,8 +31,10 @@ public partial class LeafFace : Node
         }
     }
 
-    private readonly Shape _right = new("LookRight");
-    private readonly Shape _left = new("LookLeft");
+    private readonly Shape _leftOut = new("LookRight", true);
+    private readonly Shape _leftIn = new("LookLeft", true);
+    private readonly Shape _rightIn = new("LookRight", false);
+    private readonly Shape _rightOut = new("LookLeft", false);
     private readonly Shape _up = new("LookUp");
     private readonly Shape _down = new("LookDown");
     private readonly Shape _lids = new("Blink");
@@ -43,6 +48,8 @@ public partial class LeafFace : Node
     private float _happy = 2;
     private float _sniff = 1;
 
+    internal float Contentment, Laugh, Squint, Wrinkle;
+    internal Vector2 TipLook;
     internal Vector2 Look { get; set; }
     internal float Interest { get; set; }
     internal float Sniff { get; private set; }
@@ -52,7 +59,7 @@ public partial class LeafFace : Node
         var model = GetNode("../Model");
         _nose = (Node3D)model.FindChild("ButtonNose", true, false);
         _rest = _nose.Position;
-        Shape[] shapes = [_right, _left, _up, _down, _lids, _brows, _smile, _surprise];
+        Shape[] shapes = [_leftOut, _leftIn, _rightIn, _rightOut, _up, _down, _lids, _brows, _smile, _surprise];
         foreach (MeshInstance3D part in model.FindChildren("*", "MeshInstance3D", true, false))
             foreach (var shape in shapes)
                 shape.Bind(part);
@@ -77,23 +84,32 @@ public partial class LeafFace : Node
             _blinkIn = (float)GD.RandRange(2.6, 4.8);
 
         float closed = Pulse(-_blinkIn, 0.09f, 0.13f);
+        closed = Mathf.Max(closed, Mathf.Max(Squint, Contentment));
         _lids.Set(closed);
         // Keep lateral fixation while the lids lower. Only the vertical
         // offset must collapse with the height of the iris.
-        var gaze = new Vector2(Look.X, Look.Y * (1 - closed));
-        _right.Set(Mathf.Max(gaze.X, 0));
-        _left.Set(Mathf.Max(-gaze.X, 0));
+        var gaze = Look.Lerp(TipLook, Mathf.Abs(TipLook.Y)) * (1 - Wrinkle);
+        gaze.Y *= 1 - closed;
+        float left = gaze.X - Wrinkle;
+        float right = gaze.X + Wrinkle;
+        _leftOut.Set(Mathf.Max(left, 0));
+        _leftIn.Set(Mathf.Max(-left, 0));
+        _rightIn.Set(Mathf.Max(right, 0));
+        _rightOut.Set(Mathf.Max(-right, 0));
         _up.Set(Mathf.Max(gaze.Y, 0));
         _down.Set(Mathf.Max(-gaze.Y, 0));
 
         float surprise = Pulse(_surprised += dt, 0.18f, 0.33f);
         float smile = Pulse(_happy += dt, 0.24f, 0.88f);
+        smile = Mathf.Max(smile, Mathf.Max(Contentment, Laugh));
+        surprise *= 1 - smile;
         _surprise.Set(surprise);
         _smile.Set(smile * (1 - surprise));
-        _brows.Set(Mathf.Max(surprise, Interest * 0.52f));
+        _brows.Set(Mathf.Max(surprise, Mathf.Max(Interest * 0.52f, Laugh * 0.7f)));
         _sniff += dt;
         Sniff = Pulse(_sniff, 0.11f, 0.15f) + Pulse(_sniff - 0.28f, 0.11f, 0.18f);
-        _nose.Position = _rest + new Vector3(0, -0.016f, 0.012f) * Sniff;
+        _nose.Position = _rest + new Vector3(0, -0.016f, 0.012f) * Sniff
+            + new Vector3(0, 0.012f, 0.026f) * Wrinkle;
     }
 
     private static float Pulse(float time, float peak, float decay) =>

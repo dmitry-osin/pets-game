@@ -10,6 +10,7 @@ public partial class PointerRouter : Node
     private PlayArea _area = null!;
     public event System.Action<Vector3>? GroundClicked;
     private WorldPicker _picker = null!;
+    private TouchZones _touch = null!;
     private Vector3 _ground;
     private Vector2 _press;
     private Vector2 _lastPoint;
@@ -27,6 +28,7 @@ public partial class PointerRouter : Node
         _camera = meadow.GetNode<MeadowCamera>("Camera");
         _area = meadow.GetNode<PlayArea>("PlayArea");
         var leaf = meadow.GetNode<Node3D>("Target");
+        _touch = leaf.GetNode<TouchZones>("Touch");
         var ball = meadow.GetNode<Node3D>("Ball");
         _picker = new WorldPicker(_camera, _area);
         _picker.Add(leaf, TargetKind.Leaf);
@@ -53,6 +55,8 @@ public partial class PointerRouter : Node
         _press = _lastPoint = mouse.Position;
         _speed = new PointerSpeed(now);
         _gesture.Begin(target, now);
+        if (target.Kind == TargetKind.Leaf)
+            _touch.Begin(_camera, _press);
         CurrentIntent = Intent.Pending;
         _camera.SetInteraction(true);
         SetProcess(true);
@@ -92,6 +96,8 @@ public partial class PointerRouter : Node
         _lastPoint = point;
         var owner = _gesture.Owner;
         CurrentIntent = _gesture.Advance(now, _press.DistanceTo(point) * _scale, released);
+        if (owner.Kind == TargetKind.Leaf)
+            _touch.UpdateContact(CurrentIntent, point);
         if (!released)
             return;
 
@@ -114,6 +120,7 @@ public partial class PointerRouter : Node
 
     private void EndCapture()
     {
+        _touch.End();
         _camera.SetInteraction(false);
         SetProcess(false);
     }

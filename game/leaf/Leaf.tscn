@@ -6,6 +6,17 @@
 [ext_resource type="Script" uid="uid://bjo1l1m6ljopu" path="res://leaf/LeafFace.cs" id="4_face"]
 [ext_resource type="Script" uid="uid://coolpym43nfyf" path="res://leaf/LeafGaze.cs" id="5_gaze"]
 [ext_resource type="Script" uid="uid://bi003eq7avhsv" path="res://leaf/LeafTravel.cs" id="6_travel"]
+[ext_resource type="Script" uid="uid://bvhk4oxtcqupj" path="res://leaf/TouchZones.cs" id="7_touch"]
+
+[sub_resource type="AnimationNodeAnimation" id="Nuzzle"]
+animation = &"Nuzzle"
+
+[sub_resource type="AnimationNodeAnimation" id="Giggle"]
+animation = &"Giggle"
+
+[sub_resource type="AnimationNodeBlend2" id="Pet"]
+
+[sub_resource type="AnimationNodeBlend2" id="Tickle"]
 
 [sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_jojdx"]
 
@@ -46,7 +57,15 @@ fadein_time = 0.15
 fadeout_time = 0.2
 
 [sub_resource type="AnimationNodeBlendTree" id="LeafCycles"]
-nodes/output/position = Vector2(360, 0)
+nodes/output/position = Vector2(820, -40)
+nodes/Nuzzle/node = SubResource("Nuzzle")
+nodes/Nuzzle/position = Vector2(70, 180)
+nodes/Pet/node = SubResource("Pet")
+nodes/Pet/position = Vector2(330, -40)
+nodes/Giggle/node = SubResource("Giggle")
+nodes/Giggle/position = Vector2(330, 180)
+nodes/Tickle/node = SubResource("Tickle")
+nodes/Tickle/position = Vector2(580, -40)
 nodes/Idle/node = SubResource("AnimationNodeAnimation_qe7pb")
 nodes/Idle/position = Vector2(-440, -120)
 nodes/Settle/node = SubResource("AnimationNodeAnimation_6c840")
@@ -59,7 +78,7 @@ nodes/Move/node = SubResource("AnimationNodeBlend2_y88jw")
 nodes/Move/position = Vector2(-180, -100)
 nodes/Stop/node = SubResource("AnimationNodeOneShot_0jrcn")
 nodes/Stop/position = Vector2(70, -40)
-node_connections = [&"output", 0, &"Stop", &"Cadence", 0, &"Pace", &"Move", 0, &"Idle", &"Move", 1, &"Cadence", &"Stop", 0, &"Move", &"Stop", 1, &"Settle"]
+node_connections = [&"output", 0, &"Tickle", &"Tickle", 0, &"Pet", &"Tickle", 1, &"Giggle", &"Pet", 0, &"Stop", &"Pet", 1, &"Nuzzle", &"Cadence", 0, &"Pace", &"Move", 0, &"Idle", &"Move", 1, &"Cadence", &"Stop", 0, &"Move", &"Stop", 1, &"Settle"]
 
 [node name="Leaf" type="Node3D"]
 script = ExtResource("2_palette")
@@ -82,3 +101,6 @@ script = ExtResource("5_gaze")
 
 [node name="Travel" type="Node" parent="."]
 script = ExtResource("6_travel")
+
+[node name="Touch" type="Node" parent="."]
+script = ExtResource("7_touch")

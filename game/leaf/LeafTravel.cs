@@ -10,6 +10,7 @@ public partial class LeafTravel : Node
     private const float Acceleration = 2.4f;
     private readonly TrailPose _trail = new();
     private Node3D _pet = null!;
+    private TouchZones _touch = null!;
     private LeafMotion _motion = null!;
     private LeafGaze _gaze = null!;
     private PlayArea _area = null!;
@@ -23,6 +24,7 @@ public partial class LeafTravel : Node
     public override void _Ready()
     {
         _pet = GetParent<Node3D>();
+        _touch = _pet.GetNode<TouchZones>("Touch");
         _motion = _pet.GetNode<LeafMotion>("Motion");
         _gaze = _pet.GetNode<LeafGaze>("Gaze");
         var rig = (Skeleton3D)_pet.GetNode("Model").FindChild("Skeleton3D", true, false);
@@ -69,6 +71,9 @@ public partial class LeafTravel : Node
             LookAround(dt);
             return;
         }
+
+        if (!_touch.ReadyToWalk())
+            return;
 
         var front = _trail.Front;
         var point = _path[_next];
