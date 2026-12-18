@@ -46,16 +46,17 @@ internal partial class TouchPose : SkeletonModifier3D
         var axis = (front.Basis * LocalFront) with { Y = 0 };
         axis = axis.Normalized();
         // Choose the camera-facing side once, even on a curved route.
+        var right = GetViewport().GetCamera3D()?.GlobalBasis.X ?? Vector3.Right;
         if (!_rolling && Roll > 0)
         {
             var middle = rig.GetBoneGlobalPose(_links[2].Body).Basis * LocalFront;
-            _direction = middle.X > 0 ? -1 : 1;
+            _direction = middle.Dot(right) > 0 ? -1 : 1;
         }
         _rolling = Roll > 0;
         for (int i = 0; i < _links.Length; i++)
             Twist(rig, i);
 
-        head.Origin += Vector3.Right * (Nuzzle * Lean * 0.21f);
+        head.Origin += right * (Nuzzle * Lean * 0.21f);
         head.Origin += axis * (0.10f * Stretch + 0.31f * Roll);
         head.Origin.Y += 0.055f * Stretch - 0.35f * Roll - 0.065f * Sneeze;
         float tilt = -0.72f * Roll * _direction + 0.18f * Tilt * Side + 0.09f * Stretch * Variation;

@@ -52,7 +52,7 @@ public partial class PointerRouter : Node
 
         long now = (long)Time.GetTicksMsec();
         var target = _picker.Pick(mouse.Position, Selected, out _ground);
-        if (target.Kind == TargetKind.Leaf && _carry.Landing)
+        if (!_camera.View.Allows(target.Kind) || _camera.Transitioning || (target.Kind == TargetKind.Leaf && _carry.Landing))
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -64,7 +64,7 @@ public partial class PointerRouter : Node
         _scale = 1f / Mathf.Min(size.X, size.Y);
         _press = _lastPoint = mouse.Position;
         _speed = new PointerSpeed(now);
-        _gesture.Begin(target, now);
+        _gesture.Begin(target, now, _camera.View);
         if (target.Kind == TargetKind.Leaf)
             _touch.Begin(_camera, _press);
         CurrentIntent = Intent.Pending;
@@ -77,7 +77,15 @@ public partial class PointerRouter : Node
     public override void _Input(InputEvent input)
     {
         if (!_gesture.Active)
+        {
+            // Esc must leave the nested view before the pause menu handles it.
+            if (_camera.View.Close && (input.IsActionPressed("back") || input.IsActionPressed("cancel")))
+            {
+                _camera.SetClose(false);
+                GetViewport().SetInputAsHandled();
+            }
             return;
+        }
 
         if (input.IsCanceled() || input.IsActionPressed("cancel") || input.IsActionPressed("back"))
             Cancel();

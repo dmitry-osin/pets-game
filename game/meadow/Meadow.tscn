@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://bxi7remnibaec" path="res://input/PointerRouter.cs" id="4_input"]
 [ext_resource type="PackedScene" path="res://leaf/Leaf.tscn" id="5_leaf"]
 [ext_resource type="PackedScene" path="res://meadow/Destination.tscn" id="6_destination"]
+[ext_resource type="PackedScene" path="res://ui/Loupe.tscn" id="7_loupe"]
 
 [sub_resource type="Shader" id="SoftShadow"]
 code = "shader_type spatial;
@@ -224,6 +225,8 @@ position = Vector3(0.36, 0, -6.4)
 
 [node name="PointerRouter" type="Node" parent="."]
 script = ExtResource("4_input")
+
+[node name="Loupe" parent="." instance=ExtResource("7_loupe")]
 
 [node name="Background" type="Node3D" parent="."]
 position = Vector3(0, 0, 0)

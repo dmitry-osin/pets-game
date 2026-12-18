@@ -20,6 +20,18 @@ public partial class LeafTravel : Node
     private int _next;
     private float _speed;
     private float _survey;
+    private bool _close;
+
+    internal bool Resting => !_trail.Suspended && _path.Length == 0;
+
+    internal float FramePet(bool close)
+    {
+        _close = close;
+        Stop();
+        _gaze.Observe(null);
+        SetPhysicsProcess(true);
+        return _trail.FramePet(close);
+    }
 
     public override void _Ready()
     {
@@ -55,7 +67,7 @@ public partial class LeafTravel : Node
 
     public void GoTo(Vector3 point)
     {
-        if (_trail.Suspended)
+        if (_close || _trail.Suspended)
             return;
 
         var path = _area.Route(_trail.Front, point, _ball.GlobalPosition);

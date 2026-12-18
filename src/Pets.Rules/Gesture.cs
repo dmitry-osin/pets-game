@@ -28,17 +28,19 @@ public sealed class Gesture
     private const long HoldMs = 500;
     private long _start;
     private Intent _intent;
+    private ViewMode _view;
 
     public Target Owner { get; private set; }
     public bool Moved { get; private set; }
     public bool Carrying => Owner.Kind == TargetKind.Leaf && _intent == Intent.Held;
     public bool Active => Owner.Kind != TargetKind.None;
 
-    public void Begin(Target target, long ms)
+    public void Begin(Target target, long ms, ViewMode view = default)
     {
         if (Active || target.Kind == TargetKind.None)
             return;
 
+        _view = view;
         Owner = target;
         _start = ms;
         _intent = Intent.Pending;
@@ -68,7 +70,7 @@ public sealed class Gesture
 
     private Intent Recognize(long elapsed, bool released)
     {
-        if (elapsed >= HoldMs)
+        if (elapsed >= HoldMs && _view.Allows(Intent.Held))
             return Intent.Held;
         if (Moved)
             return Intent.Drag;

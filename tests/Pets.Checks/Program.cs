@@ -22,6 +22,9 @@ var checks = new (string Group, Action Run)[]
     ("09", TouchTests.HoldIsReserved),
     ("10", TouchTests.HoldThenMove),
     ("10", TouchTests.InterruptedCarry),
+    ("11", ViewModeTests.CloseAllows),
+    ("11", ViewModeTests.CloseRejects),
+    ("11", ViewModeTests.BellyHold),
 };
 
 if (args.Length != 1)

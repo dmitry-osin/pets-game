@@ -1,4 +1,5 @@
 using Godot;
+using Pets.Rules;
 
 namespace Pets;
 
@@ -6,23 +7,45 @@ public partial class MeadowCamera : Camera3D
 {
     private const float ReferenceAspect = 16f / 10f;
     private const float FollowRate = 6f;
+    private readonly CloseForeground _foreground = new();
     private Node3D _target = null!;
     private Vector2 _halfSize;
     private Vector3 _home;
     private float _halfFovTangent;
     private bool _interacting;
+    private const float Distance = 10.7f;
+    private const float CloseTangent = 0.118f;
+    private LeafTravel _travel = null!;
+    private TouchZones _touch = null!;
+    private Basis _homeBasis;
+    private Vector3 _wide, _focus, _correction;
+    private float _yaw, _zoom, _roll, _nuzzle;
+    private float _aspectScale = 1;
+    private float _farFocus;
+    private CameraAttributesPractical _lens = null!;
+
+    internal ViewMode View { get; private set; }
+    internal bool Transitioning => _zoom != (View.Close ? 1 : 0);
+    internal bool Available => !_interacting && _travel.Resting;
+    internal bool Stroking => _touch.Stroking;
 
     public void Follow(Node3D target, Vector2 halfSize)
     {
         _target = target;
         _halfSize = halfSize;
+        _travel = target.GetNode<LeafTravel>("Travel");
+        _touch = target.GetNode<TouchZones>("Touch");
     }
 
     public override void _EnterTree()
     {
         if (_halfFovTangent == 0)
         {
-            _home = Position;
+            _home = _wide = Position;
+            _homeBasis = Basis;
+            _lens = (CameraAttributesPractical)Attributes.Duplicate();
+            Attributes = _lens;
+            _farFocus = _lens.DofBlurFarDistance;
             _halfFovTangent = Mathf.Tan(Mathf.DegToRad(Fov / 2));
         }
         GetViewport().SizeChanged += FitView;
@@ -33,16 +56,92 @@ public partial class MeadowCamera : Camera3D
 
     public void SetInteraction(bool active) => _interacting = active;
 
+    public void SetClose(bool close)
+    {
+        if (View.Close == close || (close && (!Available || Transitioning)))
+            return;
+
+        View = new(close);
+        float angle = _travel.FramePet(close);
+        if (!close)
+            return;
+
+        _wide = Position;
+        _yaw = angle;
+        var front = (Node3D)_target.FindChild("Body01", true, false);
+        var tail = (Node3D)_target.FindChild("Body05", true, false);
+        var center = front.GlobalPosition.Lerp(tail.GlobalPosition, 0.40f);
+        _focus = GetParent<Node3D>().ToLocal(center) with { Y = _target.Position.Y + 0.91f };
+        _foreground.Select(GetParent(), center, _yaw);
+    }
+
     public override void _Process(double delta)
     {
+        float dt = (float)delta;
+        if (View.Close || _zoom > 0)
+        {
+            Compose(dt);
+            return;
+        }
         if (_interacting)
             return;
 
-        // The target marker and camera share the meadow coordinate system.
         var point = _target.Position;
         var offset = new Vector3(Edge(point.X / _halfSize.X) * 0.22f, 0,
             Edge(point.Z / _halfSize.Y) * 0.16f);
-        Position = Position.Lerp(_home + offset, 1 - Mathf.Exp(-FollowRate * (float)delta));
+        Position = Position.Lerp(_home + offset, 1 - Mathf.Exp(-FollowRate * dt));
+    }
+
+    private void Compose(float dt)
+    {
+        bool moving = Transitioning;
+        _zoom = Mathf.MoveToward(_zoom, View.Close ? 1 : 0, dt / 0.82f);
+        float blend = Mathf.SmoothStep(0, 1, _zoom);
+        float ease = 1 - Mathf.Exp(-9 * dt);
+        float roll = Mathf.Lerp(_roll, _touch.Roll, ease);
+        float nuzzle = Mathf.Lerp(_nuzzle, _touch.PettingHead ? 1 - roll : 0, ease);
+        float pitch = Mathf.Lerp(0.13f, 0.56f, roll);
+        var closeBasis = Basis.FromEuler(new Vector3(-pitch, _yaw, 0));
+        var orientation = _homeBasis.Slerp(closeBasis, blend);
+
+        // Orbit the framing centre instead of cutting through the pet on a reverse angle.
+        float distance = _wide.DistanceTo(_focus);
+        var start = _wide - _homeBasis.Z * distance;
+        var pivot = start.Lerp(_focus - Vector3.Up * (0.16f * roll), blend);
+        var origin = pivot + orientation.Z * Mathf.Lerp(distance, Distance - 0.46f * nuzzle, blend);
+        var next = new Transform3D(orientation, origin);
+        if (_interacting && View.Close)
+        {
+            if (!PinContact(next))
+                return;
+        }
+        else
+            _correction = _correction.Lerp(Vector3.Zero, ease);
+
+        _roll = roll;
+        _nuzzle = nuzzle;
+        next.Origin += _correction * blend;
+        Transform = next;
+        if (moving)
+        {
+            _foreground.Fade(blend);
+            UpdateLens(blend);
+        }
+    }
+
+    // Preserve the pixel under the hand at the touched part's depth. Defer a
+    // change that would need a large correction until the child releases.
+    private bool PinContact(Transform3D next)
+    {
+        float depth = -ToLocal(_touch.Contact).Z;
+        var contact = GetParent<Node3D>().ToLocal(ProjectPosition(_touch.Pointer, depth));
+        var ray = Basis.Inverse() * (contact - Position);
+        float nextDepth = (next.Origin - contact).Dot(next.Basis.Z);
+        var shift = contact - next * (ray * (nextDepth / depth));
+        if (shift.LengthSquared() > 0.32f * 0.32f)
+            return false;
+        _correction = shift;
+        return true;
     }
 
     private static float Edge(float value) =>
@@ -54,8 +153,14 @@ public partial class MeadowCamera : Camera3D
         if (size.X <= 0 || size.Y <= 0)
             return;
 
-        // Keep the 16:10 composition on narrow screens. Wider screens reveal more scenery.
-        float scale = Mathf.Max(1, ReferenceAspect * size.Y / size.X);
-        Fov = Mathf.RadToDeg(2 * Mathf.Atan(_halfFovTangent * scale));
+        _aspectScale = Mathf.Max(1, ReferenceAspect * size.Y / size.X);
+        UpdateLens(Mathf.SmoothStep(0, 1, _zoom));
+    }
+
+    private void UpdateLens(float blend)
+    {
+        float tangent = Mathf.Lerp(_halfFovTangent, CloseTangent, blend);
+        Fov = Mathf.RadToDeg(2 * Mathf.Atan(tangent * _aspectScale));
+        _lens.DofBlurFarDistance = Mathf.Lerp(_farFocus, Distance + 1.25f, blend);
     }
 }

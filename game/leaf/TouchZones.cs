@@ -15,6 +15,7 @@ public partial class TouchZones : Node
     private Camera3D _camera = null!;
     private Zone _zone;
     private Vector2 _point;
+    private int _nearest;
     private bool _stroking;
     private float _duration;
     private float _linger;
@@ -25,6 +26,12 @@ public partial class TouchZones : Node
     private float _nuzzle;
     private float _giggle;
     private float _stretch;
+
+    internal float Roll => _pose.Roll;
+    internal bool Stroking => _stroking;
+    internal bool PettingHead => _stroking && _zone == Zone.Head;
+    internal Vector2 Pointer => _point;
+    internal Vector3 Contact => (_zone is Zone.Head or Zone.Nose or Zone.Antenna ? _head : _segments[_nearest]).GlobalPosition;
 
     public override void _Ready()
     {
@@ -72,19 +79,24 @@ public partial class TouchZones : Node
             return Zone.Nose;
         if ((head / new Vector2(0.56f, 0.47f)).LengthSquared() <= 1)
             return Zone.Head;
+        var body = NearestSegment();
         if (_roll > 0.5f)
             return Zone.Belly;
-        return NearestSegment().Y > 0.12f ? Zone.Back : Zone.Side;
+        return body.Y > 0.12f ? Zone.Back : Zone.Side;
     }
 
     private Vector2 NearestSegment()
     {
+        _nearest = 0;
         var nearest = Offset(_segments[0]);
         for (int i = 1; i < _segments.Length; i++)
         {
             var next = Offset(_segments[i]);
             if (next.LengthSquared() < nearest.LengthSquared())
+            {
+                _nearest = i;
                 nearest = next;
+            }
         }
         return nearest;
     }
