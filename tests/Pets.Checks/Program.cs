@@ -78,6 +78,9 @@ var checks = new (string Group, Action Run)[]
     ("22", ActivityTests.ExpiredVisitor),
     ("26", GreetingTests.Beats),
     ("26", GreetingTests.SkipAtEachBeat),
+    ("27", MenuTests.Gear),
+    ("27", MenuTests.RejectRestart),
+    ("27", MenuTests.WindowClose),
 };
 
 if (args.Length != 1)

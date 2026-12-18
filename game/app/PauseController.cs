@@ -9,19 +9,20 @@ public partial class PauseController : CanvasLayer
     private readonly PauseState _state = new();
     private WindowEvents _events = null!;
     private BaseButton _clock = null!;
-    private BaseButton _resume = null!;
-    private Control _panel = null!;
+    private PauseMenu _panel = null!;
+    private Control _shade = null!;
     private bool _away;
     private bool _discardRelease;
 
     public override void _Ready()
     {
         _clock = GetNode<BaseButton>("Clock");
-        _panel = GetNode<Control>("Panel");
-        _resume = _panel.GetNode<BaseButton>("Resume");
+        _panel = GetNode<PauseMenu>("Panel");
+        _shade = GetNode<Control>("Shade");
         _clock.Pressed += Pause;
-        _resume.Pressed += Resume;
-        _events = new WindowEvents();
+        _panel.Continue += Resume;
+        _panel.Decided += Decide;
+        _events = new WindowEvents(GetWindow(), AskExit);
         GetWindow().FocusExited += LoseFocus;
         GetWindow().FocusEntered += ReturnToWindow;
         if (DisplayServer.GetName() != "headless" && !GetWindow().HasFocus())
@@ -34,7 +35,11 @@ public partial class PauseController : CanvasLayer
     {
         GetWindow().FocusExited -= LoseFocus;
         GetWindow().FocusEntered -= ReturnToWindow;
+        _clock.Pressed -= Pause;
+        _panel.Continue -= Resume;
+        _panel.Decided -= Decide;
         _events.Dispose();
+        RequestReady();
     }
 
     // A power notification can arrive without losing focus, before input or either frame loop.
@@ -47,6 +52,13 @@ public partial class PauseController : CanvasLayer
         if (_away || CheckInterruption())
         {
             GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (GetTree().Paused && input.IsActionPressed("cancel"))
+        {
+            GetViewport().SetInputAsHandled();
+            _panel.Back();
             return;
         }
 
@@ -68,14 +80,36 @@ public partial class PauseController : CanvasLayer
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (_away || (!input.IsActionPressed("pause") && !input.IsActionPressed("back")))
-            return;
+        if (_away) return;
+        bool space = input.IsActionPressed("pause");
+        bool back = input.IsActionPressed("back");
+        if (!space && !back) return;
 
         GetViewport().SetInputAsHandled();
-        if (!_state.IsPaused)
-            Pause();
-        else if (input.IsActionPressed("pause"))
-            Resume();
+        if (!GetTree().Paused) Pause();
+        else if (!space) _panel.Back();
+        else if (_panel.OnMainPage) Resume();
+    }
+
+    private void AskExit()
+    {
+        _panel.Ask(MenuAction.Exit);
+        Apply();
+    }
+
+    private void Decide(MenuAction action)
+    {
+        if (action == MenuAction.Exit)
+        {
+            GetTree().Quit();
+            return;
+        }
+        if (action == MenuAction.Restart)
+        {
+            GetParent<Main>().RestartMeeting();
+            _state.Resume();
+        }
+        Apply();
     }
 
     private void Pause()
@@ -105,8 +139,7 @@ public partial class PauseController : CanvasLayer
     private void Restore(bool interrupted)
     {
         // Disabling also cancels a held press. Only a fresh click may resume after waking.
-        if (interrupted)
-            _resume.Disabled = true;
+        if (interrupted) _panel.Interrupt();
 
         _away = false;
         _state.Return((long)Time.GetTicksMsec(), interrupted);
@@ -115,12 +148,12 @@ public partial class PauseController : CanvasLayer
 
     private void Apply()
     {
-        if (_state.IsPaused)
-            _discardRelease = true;
-        GetTree().Paused = _state.IsPaused;
+        bool paused = _state.IsPaused || _panel.Confirming;
+        if (paused) _discardRelease = true;
+        if (_away || !paused) _panel.Interrupt();
+        GetTree().Paused = paused;
         _clock.Disabled = _away;
-        _resume.Disabled = _away;
-        _clock.Visible = !_state.IsPaused;
-        _panel.Visible = _state.IsPaused;
+        _clock.Visible = !paused;
+        _shade.Visible = _panel.Visible = paused;
     }
 }

@@ -5,6 +5,18 @@ namespace Pets;
 
 public partial class Main : Node3D
 {
+    public void RestartMeeting()
+    {
+        var old = GetNode<Meadow>("Meadow");
+        var fresh = GD.Load<PackedScene>(old.SceneFilePath).Instantiate<Meadow>();
+        RemoveChild(old);
+        old.QueueFree();
+        AddChild(fresh);
+        MoveChild(fresh, 0);
+        GetNode<HandView>("Hand").Bind(fresh);
+        fresh.GetNode<GreetingDirector>("Greeting").Begin();
+    }
+
     public override void _Ready()
     {
         // A directly mounted meadow stays playable. The launched scene owns the introduction.

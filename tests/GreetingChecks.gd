@@ -111,7 +111,13 @@ func uninterrupted() -> void:
     var time: float = greeting.Elapsed
     var pose := paw.global_transform
     var shot := camera.transform
-    click(point)
+    # The former backdrop point now belongs to the circular restart arrow.
+    click(Vector2(50, 325))
+    var panel := current_scene.get_node("Pause/Panel")
+    check(paused and not panel.get_node("Confirm").visible, "backdrop cannot skip or open a dialog")
+    click(panel.get_node("Restart").get_global_rect().get_center())
+    check(panel.get_node("Confirm").visible, "restart during greeting requires consent")
+    click(panel.get_node("Confirm/Cancel").get_global_rect().get_center())
     await frames(36)
     check(paused and voice.stream_paused and greeting.Elapsed == time, "menu pauses time and greeting")
     check(paw.global_transform.is_equal_approx(pose) and camera.transform == shot, "pose and camera frozen")

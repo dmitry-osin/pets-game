@@ -20,11 +20,16 @@ public partial class HandView : CanvasLayer
 
     public string Pose => _shape.ToString();
 
+    internal void Bind(Meadow meadow)
+    {
+        _router = meadow.GetNode<PointerRouter>("PointerRouter");
+        _camera = meadow.GetNode<Camera3D>("Camera");
+        _head = (Node3D)meadow.GetNode("Target/Model").FindChild("Head", true, false);
+    }
+
     public override void _Ready()
     {
-        _router = GetNode<PointerRouter>("../Meadow/PointerRouter");
-        _camera = GetNode<Camera3D>("../Meadow/Camera");
-        _head = (Node3D)GetNode("../Meadow/Target/Model").FindChild("Head", true, false);
+        Bind(GetNode<Meadow>("../Meadow"));
         _glove = GetNode<TextureRect>("Glove");
         _previous = GetNode<TextureRect>("Previous");
         for (int i = 0; i < _frames.Length; i++)

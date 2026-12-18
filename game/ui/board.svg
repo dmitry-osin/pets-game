@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1000" viewBox="0 0 720 500">
+  <defs>
+    <linearGradient id="oak" x2="0" y2="1">
+      <stop stop-color="#ffe4a3"/><stop offset=".48" stop-color="#f8ae51"/><stop offset="1" stop-color="#cb622e"/>
+    </linearGradient>
+    <linearGradient id="cream" x2="0" y2="1">
+      <stop stop-color="#fffef0"/><stop offset="1" stop-color="#ffe4a0"/>
+    </linearGradient>
+    <linearGradient id="leaf" x2=".6" y2="1">
+      <stop stop-color="#dcf561"/><stop offset="1" stop-color="#62b442"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <rect x="22" y="106" width="676" height="326" rx="110" fill="#132f2a" opacity=".45"/>
+    <rect x="22" y="93" width="676" height="324" rx="110" fill="#a65328" stroke="#6b3d25" stroke-width="5"/>
+    <rect x="22" y="81" width="676" height="324" rx="110" fill="url(#oak)" stroke="#8e5025" stroke-width="4"/>
+    <rect x="29" y="88" width="662" height="306" rx="104" fill="none" stroke="#ffdc8d" stroke-width="4"/>
+    <rect x="45" y="104" width="630" height="275" rx="88" fill="url(#cream)" stroke="#b36129" stroke-width="4"/>
+    <rect x="57" y="116" width="606" height="251" rx="77" fill="none" stroke="#e9b869" stroke-width="3.5" stroke-dasharray="8 10"/>
+    <g transform="translate(0 0)">
+      <g fill="url(#leaf)" stroke="#487435" stroke-width="4">
+        <path d="M318 95Q252 100 250 21Q313 20 318 95Z"/>
+        <path d="M305 90Q250 54 210 86Q250 137 305 90Z"/>
+        <path d="M309 89L272 48M295 91L241 91" fill="none"/>
+        <path d="M58 350Q6 353 9 301Q56 305 58 350ZM54 354Q16 370 39 403Q79 394 54 354Z"/>
+      </g>
+      <g fill="#fffdf3" stroke="#e8a656" stroke-width="2">
+        <ellipse cx="64" cy="333" rx="11" ry="17" transform="rotate(0 64 351)"/>
+        <ellipse cx="64" cy="333" rx="11" ry="17" transform="rotate(72 64 351)"/>
+        <ellipse cx="64" cy="333" rx="11" ry="17" transform="rotate(144 64 351)"/>
+        <ellipse cx="64" cy="333" rx="11" ry="17" transform="rotate(216 64 351)"/>
+        <ellipse cx="64" cy="333" rx="11" ry="17" transform="rotate(288 64 351)"/>
+        <circle cx="64" cy="351" r="11" fill="url(#oak)"/>
+      </g>
+      <path d="M123 51Q120 66 108 68Q120 71 123 85Q126 71 138 68Q126 66 123 51" fill="#ffe986"/>
+      <circle cx="93" cy="80" r="4" fill="#fffabc"/>
+    </g>
+    <g transform="translate(720 0) scale(-1 1)">
+      <g fill="url(#leaf)" stroke="#487435" stroke-width="4">
+        <path d="M318 95Q252 100 250 21Q313 20 318 95Z"/>
+        <path d="M305 90Q250 54 210 86Q250 137 305 90Z"/>
+        <path d="M309 89L272 48M295 91L241 91" fill="none"/>
+        <path d="M58 350Q6 353 9 301Q56 305 58 350ZM54 354Q16 370 39 403Q79 394 54 354Z"/>
+      </g>
+      <g fill="#fffdf3" stroke="#e8a656" stroke-width="2">
+        <ellipse cx="64" cy="333" rx="11" ry="17" transform="rotate(0 64 351)"/>
+        <ellipse cx="64" cy="333" rx="11" ry="17" transform="rotate(72 64 351)"/>
+        <ellipse cx="64" cy="333" rx="11" ry="17" transform="rotate(144 64 351)"/>
+        <ellipse cx="64" cy="333" rx="11" ry="17" transform="rotate(216 64 351)"/>
+        <ellipse cx="64" cy="333" rx="11" ry="17" transform="rotate(288 64 351)"/>
+        <circle cx="64" cy="351" r="11" fill="url(#oak)"/>
+      </g>
+      <path d="M123 51Q120 66 108 68Q120 71 123 85Q126 71 138 68Q126 66 123 51" fill="#ffe986"/>
+      <circle cx="93" cy="80" r="4" fill="#fffabc"/>
+    </g>
+  </g>
+</svg>

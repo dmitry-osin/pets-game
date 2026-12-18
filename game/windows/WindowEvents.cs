@@ -21,8 +21,18 @@ internal sealed class WindowEvents : IDisposable
     private bool _registered;
     private bool _interrupted;
 
-    public WindowEvents()
+    private readonly Window _window;
+    private readonly Action _askExit;
+    private readonly bool _autoQuit;
+
+    public WindowEvents(Window window, Action askExit)
     {
+        _window = window;
+        _askExit = askExit;
+        // Godot routes the window close button and Alt+F4 through the same signal.
+        _autoQuit = window.GetTree().AutoAcceptQuit;
+        window.GetTree().AutoAcceptQuit = false;
+        window.CloseRequested += askExit;
         _callback = Observe;
         if (!OperatingSystem.IsWindows() || DisplayServer.GetName() == "headless")
             return;
@@ -63,6 +73,8 @@ internal sealed class WindowEvents : IDisposable
 
     public void Dispose()
     {
+        _window.CloseRequested -= _askExit;
+        _window.GetTree().AutoAcceptQuit = _autoQuit;
         if (_handle == 0)
             return;
 
