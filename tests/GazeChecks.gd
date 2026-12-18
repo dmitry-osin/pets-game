@@ -87,6 +87,7 @@ func exercise(router: Node, gaze: Node) -> void:
     await check_exit(gaze)
     check(pet.transform == start and router.CurrentIntent == intent and router.CapturedId == 0, "passive hover")
     await check_capture(router)
+    await check_steady_eyes()
 
 func check_sniff(mouth: MeshInstance3D) -> void:
     var button := nose.get_parent() as Node3D
@@ -152,3 +153,23 @@ func check_capture(router: Node) -> void:
     press.pressed = false
     press.position = drag.position
     root.push_input(press, true)
+
+# Keep attention on the same side through a complete blink, then reverse.
+func check_steady_eyes() -> void:
+    var previous := 0.0
+    var jump := 0.0
+    var blink := false
+    var held := true
+    for i in 360:
+        var side := 1 if i < 320 else -1
+        hover(cam.unproject_position(nose.global_position) + Vector2(100 * side, 0))
+        await process_frame
+        var x := weight(iris, "LookRight") - weight(iris, "LookLeft")
+        jump = maxf(jump, absf(x - previous))
+        previous = x
+        if i > 24 and i < 320 and weight(iris, "Blink") > 0.9:
+            blink = true
+            held = held and x > 0.6
+    print("07/eye step=", jump)
+    check(blink and held, "blink does not recenter a held gaze")
+    check(jump < 0.13 and previous < -0.6, "smooth reversal still follows the pointer")

@@ -37,10 +37,11 @@ func check_details(pet: Node3D) -> void:
     var surface := plush.get_active_material(0) as StandardMaterial3D
     check(surface.normal_enabled and surface.normal_texture != null, "packed velour texture")
 
-func check_placement(pet: Node3D, camera: Camera3D, vertices: PackedVector3Array) -> void:
-    var radius := 0.0
-    for v in vertices:
-        radius = maxf(radius, Vector2(v.x, v.z).length())
+func check_placement(pet: Node3D, camera: Camera3D) -> void:
+    # The target now marks the front pair of feet, not the static pose's bounding disc.
+    var destination := pet.get_node("../Destination") as Node3D
+    var travel := pet.get_node("Travel")
+    var radius := 0.69
     var cup := Vector3(-1.85, 0, 1.55)
     var ball := Vector3(2.2, 0, 1.2)
     for goal in [Vector3(-1.24, 0, 1.55), Vector3(2.98, 0, 1.2)]:
@@ -51,9 +52,10 @@ func check_placement(pet: Node3D, camera: Camera3D, vertices: PackedVector3Array
             event.pressed = down
             event.position = camera.unproject_position(goal)
             root.push_input(event, true)
-        check(not pet.position.is_zero_approx(), "accepted clear grass " + str(goal))
-        check(pet.position.distance_to(cup) >= radius + 0.30, "clear of cup")
-        check(pet.position.distance_to(ball) >= radius + 0.43, "clear of ball")
+        check(destination.visible and pet.position.is_zero_approx(), "accepted clear grass " + str(goal))
+        check(destination.position.distance_to(cup) >= radius + 0.30 - 0.00001, "clear of cup")
+        check(destination.position.distance_to(ball) >= radius + 0.43 - 0.00001, "clear of ball")
+        travel.Stop()
     pet.position = Vector3.ZERO
 
 func check_view() -> void:
@@ -74,7 +76,7 @@ func check_view() -> void:
         root.size = size
         await process_frame
         camera.position = home
-        check_placement(pet, camera, vertices)
+        check_placement(pet, camera)
         var frame := Rect2(Vector2.ZERO, size).grow(-4)
         for x in [-1, 1]:
             for z in [-1, 1]:

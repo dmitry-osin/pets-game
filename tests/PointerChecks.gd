@@ -4,6 +4,8 @@ extends SceneTree
 var failures := 0
 var camera: Camera3D
 var marker: Node3D
+var destination: Node3D
+var travel: Node
 var router: Node
 var clock: BaseButton
 var resume: BaseButton
@@ -46,6 +48,8 @@ func run() -> void:
     camera = main.get_node("Meadow/Camera")
     router = main.get_node("Meadow/PointerRouter")
     marker = main.get_node("Meadow/Target")
+    destination = main.get_node("Meadow/Destination")
+    travel = marker.get_node("Travel")
     clock = main.get_node("Pause/Clock")
     resume = main.get_node("Pause/Panel/Resume")
     for size in [Vector2i(1280, 800), Vector2i(1280, 720), Vector2i(1024, 768)]:
@@ -53,8 +57,10 @@ func run() -> void:
         await process_frame
         print("04/Viewport ", root.get_visible_rect().size)
         check_selection()
+        travel.Stop()
         check_capture()
         check_cancel()
+        travel.Stop()
     print("04/Pointer failures=", failures)
     quit(1 if failures else 0)
 
@@ -63,14 +69,14 @@ func check_selection() -> void:
     var goal := Vector3(1.2, 0, -0.5)
     var point := camera.unproject_position(goal)
     button(point, true)
-    check(marker.position == Vector3.ZERO, "no action on press")
+    check(not destination.visible and marker.position == Vector3.ZERO, "no action on press")
     button(point + Vector2(1, 0), false)
-    check(marker.position.distance_to(goal) < 0.001, "click uses original point")
-    var before := marker.position
-    for target in [goal + Vector3.UP, Vector3(2.2, 0.43, 1.2), Vector3(-3.15, 0.4, 1.3),
+    check(destination.visible and destination.position.distance_to(goal) < 0.001, "click uses original point")
+    var before := destination.position
+    for target in [marker.position + Vector3.UP, Vector3(2.2, 0.43, 1.2), Vector3(-3.15, 0.4, 1.3),
             Vector3(-1.85, 0.3, 1.55), Vector3(-2.55, 0.5, -0.85), Vector3(0, 0, -5)]:
         click(camera.unproject_position(target))
-        check(marker.position == before, "no ground click through " + str(target))
+        check(destination.position == before and marker.position == Vector3.ZERO, "no ground click through " + str(target))
     var ball := marker.get_node("../Ball") as Node3D
     marker.global_position = ball.global_position - Vector3.UP * 0.43
     var overlap := camera.unproject_position(ball.global_position)
@@ -83,9 +89,9 @@ func check_selection() -> void:
     button(overlap, false)
     var beside_ball := Vector3(3.1, 0, -1)
     click(camera.unproject_position(beside_ball))
-    check(marker.position.distance_to(beside_ball) < 0.001, "clear grass beside ball")
+    check(destination.position.distance_to(beside_ball) < 0.001, "clear grass beside ball")
     click(camera.unproject_position(Vector3(4.45, 0, 2.55)))
-    check(marker.position.distance_to(Vector3(4.2, 0, 2.3)) < 0.001, "safe corner")
+    check(destination.position.distance_to(Vector3(4.2, 0, 2.3)) < 0.001, "safe corner")
 
 func check_capture() -> void:
     marker.position = Vector3.ZERO
@@ -98,18 +104,18 @@ func check_capture() -> void:
     check(router.CapturedId == floor_id, "gesture stays captured over UI")
     button(hours, false)
     check(router.CapturedId == 0, "release over UI finishes capture")
-    check(not paused and marker.position == Vector3.ZERO, "crossing clock cannot activate it")
+    check(not paused and marker.position == Vector3.ZERO and not destination.visible, "crossing clock cannot activate it")
     button(point, false)
-    check(marker.position == Vector3.ZERO, "no duplicate release")
+    check(marker.position == Vector3.ZERO and not destination.visible, "no duplicate release")
     click(hours)
     check(paused, "fresh clock press")
     click(resume.get_global_rect().get_center())
-    check(not paused and marker.position == Vector3.ZERO, "resume consumed")
+    check(not paused and marker.position == Vector3.ZERO and not destination.visible, "resume consumed")
     button(point, true)
     move(point + Vector2(22, 0))
     move(point)
     button(point, false)
-    check(marker.position == Vector3.ZERO, "drag returning to start cannot click")
+    check(marker.position == Vector3.ZERO and not destination.visible, "drag returning to start cannot click")
 
 func check_cancel() -> void:
     marker.position = Vector3.ZERO
@@ -123,7 +129,7 @@ func check_cancel() -> void:
     button(point, true, MOUSE_BUTTON_RIGHT)
     button(point, false, MOUSE_BUTTON_RIGHT)
     button(point, false)
-    check(marker.position == Vector3.ZERO, "secondary cancels")
+    check(marker.position == Vector3.ZERO and not destination.visible, "secondary cancels")
     button(point, true)
     root.focus_exited.emit()
     check(router.CapturedId == 0, "focus loss clears owner immediately")
@@ -137,4 +143,4 @@ func check_cancel() -> void:
     button(point, false)
     check(not paused and marker.position == Vector3.ZERO, "manual pause drops capture")
     click(point)
-    check(marker.position.distance_to(goal) < 0.001, "fresh click after cancel")
+    check(destination.visible and destination.position.distance_to(goal) < 0.001, "fresh click after cancel")

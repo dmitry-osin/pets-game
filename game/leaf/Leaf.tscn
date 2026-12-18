@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://jgic0hyisoam" path="res://leaf/LeafMotion.cs" id="3_motion"]
 [ext_resource type="Script" uid="uid://bjo1l1m6ljopu" path="res://leaf/LeafFace.cs" id="4_face"]
 [ext_resource type="Script" uid="uid://coolpym43nfyf" path="res://leaf/LeafGaze.cs" id="5_gaze"]
+[ext_resource type="Script" uid="uid://bi003eq7avhsv" path="res://leaf/LeafTravel.cs" id="6_travel"]
 
 [sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_jojdx"]
 
@@ -78,3 +79,6 @@ script = ExtResource("4_face")
 
 [node name="Gaze" type="Node" parent="."]
 script = ExtResource("5_gaze")
+
+[node name="Travel" type="Node" parent="."]
+script = ExtResource("6_travel")

@@ -1,0 +1,109 @@
+using Godot;
+
+namespace Pets;
+
+public partial class LeafTravel : Node
+{
+    [Signal] public delegate void ArrivedEventHandler();
+
+    private const float Speed = 0.68f;
+    private const float Acceleration = 2.4f;
+    private readonly TrailPose _trail = new();
+    private Node3D _pet = null!;
+    private LeafMotion _motion = null!;
+    private LeafGaze _gaze = null!;
+    private PlayArea _area = null!;
+    private Node3D _ball = null!;
+    private Destination _marker = null!;
+    private Vector3[] _path = [];
+    private int _next;
+    private float _speed;
+    private float _survey;
+
+    public override void _Ready()
+    {
+        _pet = GetParent<Node3D>();
+        _motion = _pet.GetNode<LeafMotion>("Motion");
+        _gaze = _pet.GetNode<LeafGaze>("Gaze");
+        var rig = (Skeleton3D)_pet.GetNode("Model").FindChild("Skeleton3D", true, false);
+        rig.AddChild(_trail);
+        SetPhysicsProcess(false);
+    }
+
+    internal void Bind(PlayArea area, Node3D ball, Destination marker)
+    {
+        _area = area;
+        _ball = ball;
+        _marker = marker;
+    }
+
+    public void GoTo(Vector3 point)
+    {
+        var path = _area.Route(_trail.Front, point, _ball.GlobalPosition);
+        if (path.Length == 0)
+            return;
+
+        _path = path;
+        _next = 0;
+        _survey = 0;
+        _marker.ShowAt(path[^1]);
+        _gaze.Observe(null);
+        SetPhysicsProcess(true);
+    }
+
+    public void Stop()
+    {
+        _path = [];
+        _speed = 0;
+        _marker.Hide();
+        _motion.SetPace(0, 0);
+        _gaze.Glance = 0;
+        _survey = 0;
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        float dt = (float)delta;
+        if (_path.Length == 0)
+        {
+            LookAround(dt);
+            return;
+        }
+
+        var front = _trail.Front;
+        var point = _path[_next];
+        var direction = front.DirectionTo(point);
+        float distance = front.DistanceTo(point);
+        float turn = _trail.Steer(direction, dt);
+        _gaze.Glance = Mathf.Clamp(turn, -0.44f, 0.44f);
+        float limit = Speed * (1 - Mathf.SmoothStep(0.30f, 1.15f, Mathf.Abs(turn)));
+        if (_next == _path.Length - 1)
+            limit = Mathf.Min(limit, Mathf.Sqrt(2 * Acceleration * distance));
+
+        _speed = Mathf.Min(limit, _speed + Acceleration * dt);
+        _motion.SetPace(Mathf.Max(_speed, 0.52f * Mathf.Min(1, Mathf.Abs(turn))), -turn);
+        _trail.Follow(front.MoveToward(point, _speed * dt), _area, _pet, dt);
+        if (distance > _speed * dt)
+            return;
+        _next++;
+        if (_next < _path.Length)
+            return;
+
+        Stop();
+        _survey = 1.35f;
+        EmitSignal(SignalName.Arrived);
+    }
+
+    private void LookAround(float dt)
+    {
+        _trail.FaceViewer(dt);
+        if (_survey > 0)
+        {
+            _survey = Mathf.Max(0, _survey - dt);
+            float side = Mathf.Sin(_survey * Mathf.Tau / 1.35f);
+            _gaze.Glance = side * 0.40f;
+        }
+        if (_survey == 0 && _trail.Resting)
+            SetPhysicsProcess(false);
+    }
+}

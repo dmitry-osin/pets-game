@@ -5,7 +5,7 @@ namespace Pets;
 
 public partial class PlayArea : NavigationRegion3D
 {
-    private readonly record struct Obstacle(Vector2 Center, float Radius);
+    internal readonly record struct Obstacle(Vector2 Center, float Radius);
 
     private Obstacle[] _obstacles = [];
     public Vector2 HalfSize { get; private set; }
@@ -28,12 +28,42 @@ public partial class PlayArea : NavigationRegion3D
     public Vector3 NearestFree(Vector3 point, float radius) =>
         FindFree(point, radius, radius, _obstacles);
 
-    // The static pose can overhang the lawn, but must clear the props and the resting ball.
-    internal Vector3 PlacePreview(Vector3 point, Vector3 ball)
+    // The baked region describes the small navigation agent. The pet also needs
+    // clearance for its head and for the ball, which is not part of that bake.
+    private const float HeadRadius = 0.69f;
+    private const float Edge = 0.30f;
+    private Obstacle[] _routeObstacles = [];
+
+    internal Vector3[] Route(Vector3 start, Vector3 requested, Vector3 ball)
     {
-        var local = ToLocal(ball);
-        return FindFree(point, 1.30f, 0.30f, [.. _obstacles, new(new(local.X, local.Z), 0.43f)]);
+        if (!requested.IsFinite())
+            return [];
+
+        var center = ToLocal(ball);
+        _routeObstacles = [.. _obstacles, new(new(center.X, center.Z), 0.43f)];
+        var destination = FindFree(requested, HeadRadius, Edge, _routeObstacles);
+        var from = ToLocal(start);
+        var to = ToLocal(destination);
+        var path = MeadowPath.Find(new(from.X, from.Z), new(to.X, to.Z),
+            HalfSize - Vector2.One * Edge, _routeObstacles, HeadRadius);
+        return Array.ConvertAll(path, p => ToGlobal(new Vector3(p.X, 0, p.Y)));
     }
+
+    // At an edge, guide the tail along the wall towards open grass so a
+    // U-turn does not compress the final segment into the corner.
+    internal Vector3 GuideTail(Vector3 point, float spacing)
+    {
+        var local = ToLocal(point);
+        var limit = HalfSize - Vector2.One * Edge;
+        if (Mathf.Abs(local.Z) > limit.Y)
+            local.X = Mathf.MoveToward(local.X, 0, spacing);
+        if (Mathf.Abs(local.X) > limit.X)
+            local.Z = Mathf.MoveToward(local.Z, 0, spacing);
+        return ToGlobal(local);
+    }
+
+    internal Vector3 ConstrainSegment(Vector3 point, float radius) =>
+        FindFree(point, radius, Edge, _routeObstacles);
 
     private Vector3 FindFree(Vector3 point, float radius, float margin, Obstacle[] obstacles)
     {

@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://cxihwgsvppu1p" path="res://meadow/MeadowCamera.cs" id="3_camera"]
 [ext_resource type="Script" uid="uid://bxi7remnibaec" path="res://input/PointerRouter.cs" id="4_input"]
 [ext_resource type="PackedScene" path="res://leaf/Leaf.tscn" id="5_leaf"]
+[ext_resource type="PackedScene" path="res://meadow/Destination.tscn" id="6_destination"]
 
 [sub_resource type="Environment" id="Morning"]
 background_mode = 1
@@ -191,6 +192,8 @@ position = Vector3(0, 2, 2.7)
 shape = SubResource("End")
 
 [node name="Target" parent="." instance=ExtResource("5_leaf")]
+
+[node name="Destination" parent="." instance=ExtResource("6_destination")]
 
 [node name="Ball" type="Marker3D" parent="."]
 position = Vector3(2.2, 0.43, 1.2)

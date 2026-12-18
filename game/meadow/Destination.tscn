@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://1xlp67ini76e" path="res://meadow/Destination.cs" id="1_marker"]
+
+[sub_resource type="StandardMaterial3D" id="Sun"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+cull_mode = 2
+
+[node name="Destination" type="MeshInstance3D"]
+visible = false
+cast_shadow = 0
+material_override = SubResource("Sun")
+script = ExtResource("1_marker")

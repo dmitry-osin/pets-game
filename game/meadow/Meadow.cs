@@ -4,9 +4,23 @@ namespace Pets;
 
 public partial class Meadow : Node3D
 {
+    private PointerRouter _pointer = null!;
+    private LeafTravel _travel = null!;
+
     public override void _Ready()
     {
         var area = GetNode<PlayArea>("PlayArea");
-        GetNode<MeadowCamera>("Camera").Follow(GetNode<Node3D>("Target"), area.HalfSize);
+        var leaf = GetNode<Node3D>("Target");
+        GetNode<MeadowCamera>("Camera").Follow(leaf, area.HalfSize);
+        _travel = leaf.GetNode<LeafTravel>("Travel");
+        _travel.Bind(area, GetNode<Node3D>("Ball"), GetNode<Destination>("Destination"));
+        _pointer = GetNode<PointerRouter>("PointerRouter");
+        _pointer.GroundClicked += _travel.GoTo;
+    }
+
+    public override void _ExitTree()
+    {
+        _pointer.GroundClicked -= _travel.GoTo;
+        RequestReady();
     }
 }

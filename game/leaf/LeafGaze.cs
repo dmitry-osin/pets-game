@@ -13,6 +13,9 @@ public partial class LeafGaze : Node
     private float _attending;
     private float _near;
     private bool _sniffed;
+    private Vector2 _eyeTarget;
+
+    internal float Glance { get; set; }
 
     public override void _Ready()
     {
@@ -97,18 +100,35 @@ public partial class LeafGaze : Node
             * (1 - Mathf.SmoothStep(1.2f, 2.8f, _still));
         UpdateCues(distance, interest, dt);
 
-        var direction = offset.GetValueOrDefault();
-        var aim = (new Vector2(direction.X, direction.Y) / 0.82f).LimitLength() * interest;
+        // A route glance is a local direction, not a nearby object to sniff.
+        // Leave the pointer in control until its attention fades.
+        var aim = AimAt(offset.GetValueOrDefault()) * interest;
+        aim.X += Glance * (1 - interest);
         float quick = 1 - Mathf.Exp(-15 * dt);
-        _face.Look = _face.Look.Lerp(aim, quick);
+        _eyeTarget = _eyeTarget.MoveToward(aim, 7 * dt);
+        _face.Look = _face.Look.Lerp(_eyeTarget, quick);
         _face.Interest = Mathf.Lerp(_face.Interest, interest, quick);
         _pose.Feelers = _face.Look;
         _pose.Alert = _face.Interest;
         float follow = 1 - Mathf.Exp(-5 * dt);
         float lead = Mathf.SmoothStep(0.08f, 0.23f, _attending);
-        _pose.Aim = _pose.Aim.Lerp(aim * lead, follow);
+        _pose.Aim = _pose.Aim.Lerp(aim * Mathf.Lerp(1, lead, interest), follow);
         _pose.Lift = Mathf.Lerp(_pose.Lift, interest * lead, follow);
         _pose.Sniff = _face.Sniff;
+    }
+
+    private Vector2 AimAt(Vector3 direction)
+    {
+        if (direction.IsZeroApprox())
+            return Vector2.Zero;
+
+        var aim = (new Vector2(direction.X, direction.Y) / 0.82f).LimitLength();
+        // Screen right becomes the pet's left when it faces away.
+        var right = _pointer.HasValue ? GetViewport().GetCamera3D()?.GlobalBasis.X
+            : GetParent<Node3D>().GlobalBasis.X;
+        if (right.HasValue)
+            aim.X *= right.Value.Dot(_nose.GlobalBasis.X.Normalized());
+        return aim;
     }
 
     private void ResetAttention()

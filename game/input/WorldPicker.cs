@@ -10,23 +10,42 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
     private const float Margin = 0.05f;
     private readonly record struct Region(Node3D Node, TargetKind Kind, Node[] Parts);
 
+    private readonly Dictionary<MeshInstance3D, (Node3D Attachment, Transform3D Bind)> _skinned = [];
     private readonly List<Region> _regions = [];
 
     public void Add(Node3D node, TargetKind kind)
     {
         var parts = node.FindChildren("*", "MeshInstance3D", true, false);
         _regions.Add(new(node, kind, [.. parts]));
+        if (kind != TargetKind.Leaf)
+            return;
+
+        // Skinned mesh nodes stay at the skeleton origin. Follow the visible
+        // bone attachments, which include changes made by pose modifiers.
+        foreach (MeshInstance3D part in parts)
+        {
+            if (part.GetParent() is not Skeleton3D rig)
+                continue;
+            string name = part.Name;
+            string bone = name.StartsWith("Plush") ? "Body" + name[5..] : "Skull";
+            var attachment = rig.GetNode<BoneAttachment3D>(bone);
+            _skinned[part] = (attachment, rig.GetBoneGlobalRest(attachment.BoneIdx).AffineInverse());
+        }
     }
 
-    private static bool Hit(MeshInstance3D mesh, TargetKind kind, Vector3 start, Vector3 end)
+    private bool Hit(MeshInstance3D mesh, TargetKind kind, Vector3 start, Vector3 end)
     {
         if (!mesh.IsVisibleInTree())
             return false;
 
         var bounds = mesh.GetAabb();
         var padding = Vector3.One * Margin / mesh.GlobalBasis.Scale.Abs();
-        var localStart = mesh.ToLocal(start);
-        var localEnd = mesh.ToLocal(end);
+        var transform = _skinned.TryGetValue(mesh, out var skin)
+            ? skin.Attachment.GlobalTransform * skin.Bind
+            : mesh.GlobalTransform;
+        var inverse = transform.AffineInverse();
+        var localStart = inverse * start;
+        var localEnd = inverse * end;
         // The GLB stores the rounded body and paws as triangle meshes.
         // Keep boxes for thin details such as curved antennae.
         var size = bounds.Size;

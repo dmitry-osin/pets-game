@@ -1,0 +1,287 @@
+using Godot;
+
+namespace Pets;
+
+// Work in the horizontal plane. The imported rig faces diagonally across it.
+internal partial class TrailPose : SkeletonModifier3D
+{
+    private static readonly Vector3 Forward = new Vector3(-0.875f, 0, 0.484f).Normalized();
+    // Mesh radii plus the longitudinal wave. The narrow gap between
+    // the basket and shrub is 0.94 m across.
+    private static readonly float[] SegmentRadii = [0.69f, 0.46f, 0.47f, 0.45f, 0.41f];
+    private readonly Link[] _links = new Link[5];
+    private float _heading;
+    private const float NeckLimit = 1.13f;
+    private float _neckYaw;
+    private float _restYaw;
+    private float _headYaw;
+    private float _headSpeed;
+    private float _anchorYaw;
+    private bool _hasHeading;
+    private int _skull;
+    private bool _started;
+    private bool _travelling;
+
+    private sealed class Link
+    {
+        public required int Bone;
+        public required Vector3 Rest;
+        public required Foot Left;
+        public required Foot Right;
+        public Vector3 Offset;
+        public Vector3 Point;
+        public float Yaw;
+        public float Spacing;
+    }
+
+    private sealed class Foot(int bone, Vector3 rest)
+    {
+        public readonly int Bone = bone;
+        public readonly Vector3 Rest = rest;
+        public Vector3 Plant;
+        public bool Grounded;
+        public float Step;
+    }
+
+    public Vector3 Front => GlobalPosition + _links[0].Rest + _links[0].Offset;
+    public bool Resting => Mathf.IsEqualApprox(_neckYaw, _restYaw);
+
+    public override void _Ready()
+    {
+        var rig = GetSkeleton();
+        _skull = rig.FindBone("Skull");
+        Foot Paw(int bone) => new(bone, rig.GetBoneGlobalRest(bone).Origin);
+        for (int i = 0; i < _links.Length; i++)
+        {
+            string id = $"{i + 1:00}";
+            int bone = rig.FindBone("Body" + id);
+            var rest = rig.GetBoneGlobalRest(bone).Origin with { Y = 0 };
+            _links[i] = new Link
+            {
+                Bone = bone,
+                Rest = rest,
+                Left = Paw(rig.FindBone("Step" + id + "L")),
+                Right = Paw(rig.FindBone("Step" + id + "R")),
+                Spacing = i == 0 ? 0 : rest.DistanceTo(_links[i - 1].Rest)
+            };
+        }
+
+        // The resting mesh looks towards the camera across a diagonal body.
+        var axis = _links[0].Rest - _links[1].Rest;
+        _neckYaw = _restYaw = axis.SignedAngleTo(Vector3.Back, Vector3.Up);
+    }
+
+    public float Steer(Vector3 direction, float dt)
+    {
+        _started = _travelling = true;
+        if (direction.IsZeroApprox())
+            return 0;
+
+        float desired = Forward.SignedAngleTo(direction, Vector3.Up);
+        _heading = Mathf.RotateToward(_heading, desired, 1.65f * dt);
+        float turn = Mathf.AngleDifference(_heading, desired);
+        float lead = Mathf.Clamp(turn, -0.55f, 0.55f);
+        TurnNeck(lead - 0.40f * direction.X, dt);
+        return turn;
+    }
+
+    private void TurnNeck(float target, float dt)
+    {
+        // A neck joint has two stops. Crossing from one side to the other
+        // must always go through neutral, even when world yaw crosses pi.
+        _neckYaw = Mathf.MoveToward(_neckYaw, Mathf.Clamp(target, -NeckLimit, NeckLimit), 2.5f * dt);
+    }
+
+    public void FaceViewer(float dt)
+    {
+        _travelling = false;
+        TurnNeck(_restYaw, dt);
+    }
+
+    public void Follow(Vector3 front, PlayArea area, Node3D pet, float dt)
+    {
+        var origin = pet.GlobalPosition;
+        _links[0].Point = front;
+        _links[0].Yaw = _heading;
+        BendAlongTrail(area, origin, dt);
+        var heading = Forward.Rotated(Vector3.Up, _heading);
+        bool pivot = front.DistanceTo(Front) < 0.48f * dt || (front - _links[1].Point).Dot(heading) < 0;
+        ResolvePose(area, origin, pivot, dt);
+
+        // A viewer behind the pet should not pull its head over either shoulder.
+        var axis = front - _links[1].Point;
+        float viewer = axis.SignedAngleTo(Vector3.Back, Vector3.Up);
+        _restYaw = Mathf.Clamp(viewer, -0.95f, 0.95f) * (1 - Mathf.SmoothStep(1.6f, 2.9f, Mathf.Abs(viewer)));
+
+        var middle = (_links[0].Point + _links[^1].Point - _links[0].Rest - _links[^1].Rest) / 2;
+        pet.GlobalPosition = middle;
+        foreach (var link in _links)
+            link.Offset = link.Point - middle - link.Rest;
+    }
+
+    private void BendAlongTrail(PlayArea area, Vector3 origin, float dt)
+    {
+        // Steer the neck first. Each following segment is pulled along the
+        // previous segment's trace, with a limited bend at each joint.
+        for (int i = 1; i < _links.Length; i++)
+        {
+            var link = _links[i];
+            var prior = origin + link.Rest + link.Offset;
+            var previous = _links[i - 1];
+            float tangent = Forward.SignedAngleTo(prior.DirectionTo(previous.Point), Vector3.Up);
+            float desired = Mathf.RotateToward(previous.Yaw, tangent, 0.62f);
+            link.Yaw = Mathf.RotateToward(link.Yaw, desired, 2.2f * dt);
+            var point = previous.Point - Forward.Rotated(Vector3.Up, link.Yaw) * link.Spacing;
+            if (i == _links.Length - 1)
+                point = area.GuideTail(point, link.Spacing);
+            link.Point = prior.MoveToward(point, 1.65f * dt);
+        }
+    }
+
+    private void ResolvePose(PlayArea area, Vector3 origin, bool pivot, float dt)
+    {
+        // Resolve the links together in tight corners. A wall must not fold
+        // the tail through its neighbour or push the front off the route.
+        for (int pass = 0; pass < 6; pass++)
+        {
+            for (int i = _links.Length - 1; i > 0; i--)
+            {
+                if (i > 2)
+                    Separate(0, i, i == 3 ? 0.82f : 0.72f, true);
+                if (i > 1)
+                    Separate(i - 2, i, 0.63f, true);
+                Separate(i - 1, i, _links[i].Spacing, false);
+            }
+            for (int i = 1; i < _links.Length; i++)
+            {
+                var link = _links[i];
+                var before = origin + link.Rest + link.Offset;
+                var point = pivot ? Pivot(link, _links[i - 1].Point, before, dt) : link.Point;
+                link.Point = area.ConstrainSegment(before.MoveToward(point, 2.4f * dt), SegmentRadii[i]);
+            }
+        }
+    }
+
+    // Swing around the preceding joint on a sharp reversal. When the links
+    // are already compressed, give separation priority over rotation.
+    private static Vector3 Pivot(Link link, Vector3 previous, Vector3 before, float dt)
+    {
+        if (before.DistanceTo(previous) < 0.29f)
+            return link.Point;
+
+        float angle = Forward.SignedAngleTo(link.Point.DirectionTo(previous), Vector3.Up);
+        float bend = Mathf.RotateToward(angle, link.Yaw, 10.0f * dt);
+        return previous - Forward.Rotated(Vector3.Up, bend) * link.Spacing;
+    }
+
+    private void Separate(int a, int b, float spacing, bool minimum)
+    {
+        var axis = _links[b].Point - _links[a].Point;
+        float length = axis.Length();
+        if (length < 0.00001f || (minimum && length >= spacing))
+            return;
+
+        var shift = axis * ((spacing - length) / length);
+        if (a > 0)
+        {
+            shift *= 0.5f;
+            _links[a].Point -= shift;
+        }
+        _links[b].Point += shift;
+    }
+
+    public override void _ProcessModificationWithDelta(double delta)
+    {
+        if (!_started)
+            return;
+
+        var rig = GetSkeleton();
+        foreach (var link in _links)
+        {
+            var rotation = new Basis(Vector3.Up, link.Yaw);
+            var pose = rig.GetBoneGlobalPose(link.Bone);
+            pose.Origin = link.Rest + link.Offset + rotation * (pose.Origin - link.Rest);
+            pose.Basis = rotation * pose.Basis;
+            rig.SetBoneGlobalPose(link.Bone, pose);
+            PlaceFoot(rig, link.Left, link, rotation, (float)delta);
+            PlaceFoot(rig, link.Right, link, rotation, (float)delta);
+        }
+        AlignHead(rig, (float)delta);
+    }
+
+    private void AlignHead(Skeleton3D rig, float dt)
+    {
+        var front = rig.GetBoneGlobalPose(_links[0].Bone).Origin;
+        var axis = front - rig.GetBoneGlobalPose(_links[1].Bone).Origin;
+        axis.Y = 0;
+        var skull = rig.GetBoneGlobalPose(_skull);
+        var up = Vector3.Up;
+        var course = new Basis(up, _heading);
+        float bodyYaw = Vector3.Back.SignedAngleTo(axis, up);
+        if (!_hasHeading)
+            _anchorYaw = bodyYaw;
+        _anchorYaw = Mathf.LerpAngle(_anchorYaw, bodyYaw, 1 - Mathf.Exp(-18 * dt));
+        float align = _anchorYaw - Vector3.Back.SignedAngleTo(course * Forward, up);
+        skull.Origin = front + new Basis(up, align) * (skull.Origin - front);
+
+        // Include the animation and cursor response in the final joint limit.
+        var look = -skull.Basis.Y;
+        look.Y = 0;
+        float animated = (course * Vector3.Back).SignedAngleTo(look, up);
+        // Reserve room for the shoulders to swing during a tight reversal.
+        float range = _travelling ? 0.44f : NeckLimit;
+        float target = Mathf.Clamp(_neckYaw + animated, -range, range);
+        float yaw = FollowYaw(bodyYaw, animated, target, dt);
+        float correction = look.SignedAngleTo(axis, up) + yaw;
+        skull.Basis = new Basis(up, correction) * skull.Basis;
+        rig.SetBoneGlobalPose(_skull, skull);
+    }
+
+    // Filter the combined pose once per rendered frame. Measure the error
+    // inside the neck's range so the head cannot turn through a shoulder.
+    private float FollowYaw(float bodyYaw, float animated, float target, float dt)
+    {
+        if (!_hasHeading)
+        {
+            _headYaw = animated;
+            _hasHeading = true;
+        }
+
+        float relative = Mathf.AngleDifference(bodyYaw, _headYaw);
+        // Allow a little more speed to catch up with the body before a stop.
+        float limit = 2f + 0.8f * Mathf.SmoothStep(0.75f, 1.05f, Mathf.Abs(relative));
+        float speed = Mathf.Clamp((target - relative) * 8, -limit, limit);
+        _headSpeed = Mathf.Lerp(_headSpeed, speed, 1 - Mathf.Exp(-21 * dt));
+        float yaw = Mathf.Clamp(relative + _headSpeed * dt, -NeckLimit, NeckLimit);
+        _headYaw = bodyYaw + yaw;
+        return yaw;
+    }
+
+    private void PlaceFoot(Skeleton3D rig, Foot foot, Link link, Basis rotation, float dt)
+    {
+        var pose = rig.GetBoneGlobalPose(foot.Bone);
+        var point = GlobalPosition + link.Rest + link.Offset + rotation * (pose.Origin - link.Rest);
+        bool supported = point.Y <= foot.Rest.Y + 0.0001f;
+        // Lock each supporting foot in world space. On the outside of a
+        // tight turn a short extra step keeps it within reach of its segment.
+        if (foot.Step <= 0 && foot.Grounded && (!supported || foot.Plant.DistanceTo(point) > 0.105f))
+            foot.Step = 1;
+
+        if (foot.Step > 0)
+        {
+            foot.Step = Mathf.Max(0, foot.Step - dt / 0.16f);
+            float arc = Mathf.Sin(foot.Step * Mathf.Pi);
+            point = point.Lerp(foot.Plant, Mathf.SmoothStep(0, 1, foot.Step));
+            point.Y = Mathf.Max(point.Y, foot.Rest.Y + 0.048f * arc);
+        }
+        else if (foot.Grounded)
+            point = foot.Plant;
+
+        foot.Grounded = supported && foot.Step == 0;
+        if (foot.Grounded)
+            foot.Plant = point;
+        pose.Origin = point - GlobalPosition;
+        pose.Basis = rotation * pose.Basis;
+        rig.SetBoneGlobalPose(foot.Bone, pose);
+    }
+}

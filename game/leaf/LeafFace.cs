@@ -78,7 +78,9 @@ public partial class LeafFace : Node
 
         float closed = Pulse(-_blinkIn, 0.09f, 0.13f);
         _lids.Set(closed);
-        var gaze = Look * (1 - closed);
+        // Keep lateral fixation while the lids lower. Only the vertical
+        // offset must collapse with the height of the iris.
+        var gaze = new Vector2(Look.X, Look.Y * (1 - closed));
         _right.Set(Mathf.Max(gaze.X, 0));
         _left.Set(Mathf.Max(-gaze.X, 0));
         _up.Set(Mathf.Max(gaze.Y, 0));

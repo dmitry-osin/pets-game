@@ -18,10 +18,13 @@ public partial class MeadowCamera : Camera3D
         _halfSize = halfSize;
     }
 
-    public override void _Ready()
+    public override void _EnterTree()
     {
-        _home = Position;
-        _halfFovTangent = Mathf.Tan(Mathf.DegToRad(Fov / 2));
+        if (_halfFovTangent == 0)
+        {
+            _home = Position;
+            _halfFovTangent = Mathf.Tan(Mathf.DegToRad(Fov / 2));
+        }
         GetViewport().SizeChanged += FitView;
         FitView();
     }
