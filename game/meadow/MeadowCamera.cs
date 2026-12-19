@@ -21,8 +21,22 @@ public partial class MeadowCamera : Camera3D
     private Vector3 _wide, _focus, _correction;
     private float _yaw, _zoom, _roll, _nuzzle;
     private float _aspectScale = 1;
-    private float _farFocus;
+    private float _farFocus, _blurAmount;
+    private bool _blur = true;
     private CameraAttributesPractical _lens = null!;
+
+    internal void SetBlur(bool enabled)
+    {
+        _blur = enabled;
+        UpdateBlur();
+    }
+
+    private void UpdateBlur()
+    {
+        bool active = _blur && _zoom > 0;
+        _lens.DofBlurNearEnabled = _lens.DofBlurFarEnabled = active;
+        _lens.DofBlurAmount = active ? _blurAmount * Mathf.SmoothStep(0, 1, _zoom) : 0;
+    }
 
     internal ViewMode View { get; private set; }
     internal bool Transitioning => _zoom != (View.Close ? 1 : 0);
@@ -45,6 +59,7 @@ public partial class MeadowCamera : Camera3D
             _homeBasis = Basis;
             _lens = (CameraAttributesPractical)Attributes;
             _farFocus = _lens.DofBlurFarDistance;
+            _blurAmount = _lens.DofBlurAmount;
             _halfFovTangent = Mathf.Tan(Mathf.DegToRad(Fov / 2));
         }
         GetViewport().SizeChanged += FitView;
@@ -170,5 +185,6 @@ public partial class MeadowCamera : Camera3D
         float tangent = Mathf.Lerp(_halfFovTangent, CloseTangent, blend);
         Fov = Mathf.RadToDeg(2 * Mathf.Atan(tangent * _aspectScale));
         _lens.DofBlurFarDistance = Mathf.Lerp(_farFocus, Distance + 1.25f, blend);
+        UpdateBlur();
     }
 }

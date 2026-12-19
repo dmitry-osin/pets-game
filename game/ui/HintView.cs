@@ -161,7 +161,7 @@ public partial class HintView : Control
         var size = Vector2.One * _side;
         var anchor = head - new Vector2(0.5f, 1.59f) * _side;
         anchor.Y += Mathf.Sin(_age * 3) * _side * 0.025f;
-        var edge = Size - size - margin;
+        var edge = (Size - size - margin).Max(margin);
         var rect = new Rect2(anchor.Clamp(margin, edge), size);
         if (Overlaps(rect))
         {

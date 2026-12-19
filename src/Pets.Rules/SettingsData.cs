@@ -6,6 +6,9 @@ namespace Pets.Rules;
 
 public sealed record SettingsData(AudioLevels Audio)
 {
+    public DisplayChoice Display { get; init; } = DisplayChoice.Desktop;
+    public GraphicsOptions Graphics { get; init; } = GraphicsOptions.Defaults;
+
     private static readonly JsonSerializerOptions Format = new()
     {
         IgnoreReadOnlyProperties = true,
@@ -23,7 +26,9 @@ public sealed record SettingsData(AudioLevels Audio)
         try
         {
             var parsed = JsonSerializer.Deserialize<SettingsData>(text, Format);
-            if (parsed == null) return false;
+            if (parsed == null || !parsed.Display.Fits(int.MaxValue, int.MaxValue)) return false;
+            if (parsed.Graphics.Fps is not (30 or 60 or 120) || !Enum.IsDefined(parsed.Graphics.Shadows))
+                return false;
             foreach (var channel in Enum.GetValues<Channel>())
                 if (parsed.Audio[channel].Percent is < 0 or > 100) return false;
             data = parsed;

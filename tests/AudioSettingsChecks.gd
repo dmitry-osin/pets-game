@@ -109,7 +109,7 @@ func check_file() -> void:
         check(false, "settings missing")
         return
     var data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-    check(data is Dictionary and data.keys() == ["Audio"], "device data only")
+    check(data is Dictionary and data.keys() == ["Audio", "Display", "Graphics"], "device data only")
     if not data is Dictionary: return
     check(data.Audio.size() == 4, "four channels")
     for name in CHANNELS:

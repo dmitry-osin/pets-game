@@ -84,6 +84,11 @@ var checks = new (string Group, Action Run)[]
     ("28", AudioTests.Defaults),
     ("28", AudioTests.MasterMute),
     ("28", AudioTests.RoundTrip),
+    ("29", DisplayTests.RejectOrTimeout),
+    ("29", DisplayTests.RelaunchDuringTrial),
+    ("29", DisplayTests.Confirm),
+    ("29", DisplayTests.AudioSurvivesDisplayChange),
+    ("29", DisplayTests.SmallerWorkArea),
 };
 
 if (args.Length != 1)

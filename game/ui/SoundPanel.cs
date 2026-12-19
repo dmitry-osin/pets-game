@@ -12,7 +12,8 @@ public partial class SoundPanel : Control
     private SettingsStore _store = null!;
     private AudioStreamPlayer _preview = null!;
     private Label _notice = null!;
-    private BaseButton _reset = null!;
+    private BaseButton _reset = null!, _screen = null!;
+    private DisplayPanel _display = null!;
     private double _wait;
     private Channel _sample;
     private bool _savePending;
@@ -25,6 +26,13 @@ public partial class SoundPanel : Control
         _clips[(int)Channel.Ambience] = GD.Load<AudioStream>("res://audio/ambient/song.wav");
         _notice = GetNode<Label>("Notice");
         _reset = GetNode<BaseButton>("Reset");
+        _screen = GetNode<BaseButton>("Screen");
+        _display = GetNode<DisplayPanel>("Display");
+        _screen.Pressed += () =>
+        {
+            Interrupt();
+            ShowDisplay(true);
+        };
         _reset.Pressed += () => Change(AudioLevels.Defaults, Channel.Master);
         foreach (var channel in Channels)
         {
@@ -47,9 +55,10 @@ public partial class SoundPanel : Control
         SetProcess(false);
     }
 
-    internal void Bind(SettingsStore store)
+    internal void Bind(SettingsStore store, Windows.DisplayController display)
     {
         _store = store;
+        _display.Bind(display, ShowNotice);
         Refresh();
     }
 
@@ -115,13 +124,34 @@ public partial class SoundPanel : Control
 
     private void ShowNotice()
     {
-        var size = GetWindow().Size;
-        _notice.Text = _store.Notice.Length > 0 ? _store.Notice : $"Экран   {size.X} × {size.Y}";
+        _notice.Text = _store.Notice;
+        _notice.Visible = _notice.Text.Length > 0;
+    }
+
+    private void ShowDisplay(bool open)
+    {
+        foreach (var channel in Channels) GetNode<Control>(channel.ToString()).Visible = !open;
+        GetNode<Control>("Note").Visible = _reset.Visible = _screen.Visible = !open;
+        GetNode<Label>("Title").Text = open ? "Экран" : "Звук";
+        _display.Visible = open;
+        if (open) _display.Open();
+        ShowNotice();
+    }
+
+    internal bool Back()
+    {
+        if (!_display.Visible) return false;
+        if (!_display.Back()) ShowDisplay(false);
+        return true;
     }
 
     private void PageChanged()
     {
-        if (!IsVisibleInTree()) Interrupt();
+        if (!IsVisibleInTree())
+        {
+            Interrupt();
+            if (_display.Visible) ShowDisplay(false);
+        }
         else if (_store != null) ShowNotice();
     }
 
@@ -130,6 +160,9 @@ public partial class SoundPanel : Control
         SetProcess(false);
         Flush();
         _preview.Stop();
+        _display.Interrupt();
+        _screen.Disabled = true;
+        _screen.Disabled = false;
         _reset.Disabled = true;
         _reset.Disabled = false;
         foreach (var channel in Channels)

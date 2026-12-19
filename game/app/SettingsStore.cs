@@ -47,6 +47,14 @@ internal sealed class SettingsStore
         Apply();
     }
 
+    internal void SetDisplay(DisplayChoice display, GraphicsOptions graphics)
+    {
+        if (Data.Display == display && Data.Graphics == graphics) return;
+        Data = Data with { Display = display, Graphics = graphics };
+        _dirty = true;
+        Save();
+    }
+
     private void Apply()
     {
         foreach (var channel in Enum.GetValues<Channel>())
@@ -82,7 +90,7 @@ internal sealed class SettingsStore
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             if (created) DiscardTemporary(temp);
-            Notice = "Не удалось сохранить звук. Проверьте свободное место и доступ к файлу.";
+            Notice = "Не удалось сохранить настройки. Проверьте место и доступ к файлу.";
             return false;
         }
     }

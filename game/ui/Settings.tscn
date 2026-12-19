@@ -1,5 +1,9 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://ui/DisplayPanel.cs" id="display"]
+[ext_resource type="Texture2D" path="res://ui/monitor.svg" id="monitor"]
+[ext_resource type="Texture2D" path="res://ui/note.svg" id="note"]
+
 [ext_resource type="Script" path="res://ui/SoundPanel.cs" id="sound"]
 [ext_resource type="Texture2D" path="res://ui/sound-board.svg" id="paper"]
 [ext_resource type="Texture2D" path="res://ui/continue.svg" id="back"]
@@ -44,12 +48,49 @@ corner_radius_top_right = 24
 corner_radius_bottom_right = 24
 corner_radius_bottom_left = 24
 
+[sub_resource type="StyleBoxFlat" id="Selected"]
+bg_color = Color(0.67, 0.91, 0.39, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.31, 0.53, 0.18, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+shadow_color = Color(0.29, 0.40, 0.12, 0.4)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="Theme" id="Choices"]
+Button/colors/font_color = Color(0.35, 0.175, 0.085, 1)
+Button/colors/font_hover_color = Color(0.35, 0.175, 0.085, 1)
+Button/colors/font_pressed_color = Color(0.15, 0.26, 0.05, 1)
+Button/colors/font_hover_pressed_color = Color(0.15, 0.26, 0.05, 1)
+Button/font_sizes/font_size = 23
+Button/styles/normal = SubResource("Reset")
+Button/styles/hover = SubResource("Hover")
+Button/styles/pressed = SubResource("Selected")
+Button/styles/hover_pressed = SubResource("Selected")
+Label/colors/font_color = Color(0.35, 0.175, 0.085, 1)
+Label/font_sizes/font_size = 23
+
 [node name="Settings" type="TextureRect"]
 offset_right = 828.0
 offset_bottom = 660.0
 texture = ExtResource("paper")
 expand_mode = 1
 script = ExtResource("sound")
+
+[node name="Note" type="TextureRect" parent="."]
+offset_left = 307.0
+offset_top = 36.0
+offset_right = 358.0
+offset_bottom = 86.0
+mouse_filter = 2
+texture = ExtResource("note")
+expand_mode = 1
 
 [node name="Title" type="Label" parent="."]
 offset_left = 354.0
@@ -104,13 +145,27 @@ theme_override_styles/hover = SubResource("Hover")
 theme_override_styles/pressed = SubResource("Pressed")
 text = "По умолчанию"
 
+[node name="Screen" type="Button" parent="."]
+layout_mode = 0
+offset_left = 94.0
+offset_top = 454.0
+offset_right = 472.0
+offset_bottom = 508.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Экран и графика   ›"
+theme = SubResource("Choices")
+
 [node name="Notice" type="Label" parent="."]
-offset_left = 99.0
-offset_top = 441.0
-offset_right = 476.0
-offset_bottom = 529.0
-theme_override_colors/font_color = Color(0.44, 0.25, 0.12, 1)
-theme_override_font_sizes/font_size = 19
+offset_left = 25.0
+offset_top = 593.0
+offset_right = 344.0
+offset_bottom = 669.0
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(1, 0.99, 0.91, 1)
+theme_override_colors/font_outline_color = Color(0.29, 0.12, 0.04, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
 autowrap_mode = 2
 vertical_alignment = 1
 
@@ -128,3 +183,308 @@ flip_h = true
 
 [node name="Preview" type="AudioStreamPlayer" parent="."]
 bus = &"Leaf"
+
+[node name="Display" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 828.0
+offset_bottom = 522.0
+visible = false
+theme = SubResource("Choices")
+script = ExtResource("display")
+
+[node name="Icon" type="TextureRect" parent="Display"]
+layout_mode = 0
+offset_left = 307.0
+offset_top = 36.0
+offset_right = 358.0
+offset_bottom = 86.0
+mouse_filter = 2
+texture = ExtResource("monitor")
+expand_mode = 1
+
+[node name="Options" type="Control" parent="Display"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 828.0
+offset_bottom = 517.0
+mouse_filter = 2
+
+[node name="Desktop" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 85.0
+offset_top = 132.0
+offset_right = 288.0
+offset_bottom = 186.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "Без рамки"
+
+[node name="Window" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 300.0
+offset_top = 132.0
+offset_right = 474.0
+offset_bottom = 186.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "В окне…"
+
+[node name="Fullscreen" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 486.0
+offset_top = 132.0
+offset_right = 743.0
+offset_bottom = 186.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "Полный экран"
+
+[node name="Size" type="Label" parent="Display/Options"]
+layout_mode = 0
+offset_left = 96.0
+offset_top = 212.0
+offset_right = 662.0
+offset_bottom = 266.0
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 0
+vertical_alignment = 1
+text = ""
+
+[node name="Choose" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 486.0
+offset_top = 212.0
+offset_right = 743.0
+offset_bottom = 266.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Размер окна…"
+
+[node name="Limit" type="Label" parent="Display/Options"]
+layout_mode = 0
+offset_left = 94.0
+offset_top = 290.0
+offset_right = 164.0
+offset_bottom = 344.0
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 0
+vertical_alignment = 1
+text = "FPS"
+
+[node name="Fps30" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 163.0
+offset_top = 290.0
+offset_right = 245.0
+offset_bottom = 344.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "30"
+
+[node name="Fps60" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 255.0
+offset_top = 290.0
+offset_right = 337.0
+offset_bottom = 344.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "60"
+
+[node name="Fps120" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 347.0
+offset_top = 290.0
+offset_right = 429.0
+offset_bottom = 344.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "120"
+
+[node name="Sync" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 452.0
+offset_top = 290.0
+offset_right = 742.0
+offset_bottom = 344.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = ""
+
+[node name="Quality" type="Label" parent="Display/Options"]
+layout_mode = 0
+offset_left = 94.0
+offset_top = 371.0
+offset_right = 219.0
+offset_bottom = 425.0
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 0
+vertical_alignment = 1
+text = "Тени"
+
+[node name="Low" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 218.0
+offset_top = 371.0
+offset_right = 386.0
+offset_bottom = 425.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "Низкие"
+
+[node name="Medium" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 396.0
+offset_top = 371.0
+offset_right = 564.0
+offset_bottom = 425.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "Средние"
+
+[node name="High" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 574.0
+offset_top = 371.0
+offset_right = 742.0
+offset_bottom = 425.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = "Высокие"
+
+[node name="Blur" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 94.0
+offset_top = 452.0
+offset_right = 472.0
+offset_bottom = 506.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+toggle_mode = true
+text = ""
+
+[node name="Defaults" type="Button" parent="Display/Options"]
+layout_mode = 0
+offset_left = 490.0
+offset_top = 452.0
+offset_right = 732.0
+offset_bottom = 506.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "По умолчанию"
+
+[node name="Sizes" type="Control" parent="Display"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 828.0
+offset_bottom = 517.0
+visible = false
+
+[node name="Heading" type="Label" parent="Display/Sizes"]
+layout_mode = 0
+offset_left = 75.0
+offset_top = 132.0
+offset_right = 753.0
+offset_bottom = 186.0
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "Выберите размер окна"
+
+[node name="Presets" type="GridContainer" parent="Display/Sizes"]
+layout_mode = 0
+offset_left = 90.0
+offset_top = 212.0
+offset_right = 738.0
+offset_bottom = 502.0
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 26
+columns = 3
+
+[node name="Trial" type="Control" parent="Display"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 828.0
+offset_bottom = 517.0
+visible = false
+
+[node name="Heading" type="Label" parent="Display/Trial"]
+layout_mode = 0
+offset_left = 75.0
+offset_top = 132.0
+offset_right = 753.0
+offset_bottom = 186.0
+theme_override_font_sizes/font_size = 31
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "Сохранить настройки экрана?"
+
+[node name="Actual" type="Label" parent="Display/Trial"]
+layout_mode = 0
+offset_left = 75.0
+offset_top = 212.0
+offset_right = 753.0
+offset_bottom = 266.0
+theme_override_font_sizes/font_size = 27
+horizontal_alignment = 1
+vertical_alignment = 1
+text = ""
+
+[node name="Countdown" type="Label" parent="Display/Trial"]
+layout_mode = 0
+offset_left = 75.0
+offset_top = 290.0
+offset_right = 753.0
+offset_bottom = 344.0
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 1
+vertical_alignment = 1
+text = ""
+
+[node name="Return" type="Button" parent="Display/Trial"]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 371.0
+offset_right = 390.0
+offset_bottom = 425.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Вернуть"
+
+[node name="Accept" type="Button" parent="Display/Trial"]
+layout_mode = 0
+offset_left = 438.0
+offset_top = 371.0
+offset_right = 708.0
+offset_bottom = 425.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "Сохранить"
+theme_override_styles/normal = SubResource("Selected")
+theme_override_styles/hover = SubResource("Selected")
+
+[node name="Hint" type="Label" parent="Display/Trial"]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 452.0
+offset_right = 748.0
+offset_bottom = 506.0
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "Без ответа вернётся прежний режим"

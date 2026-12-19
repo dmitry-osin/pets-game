@@ -84,7 +84,7 @@ public partial class PauseMenu : Control
     internal void Back()
     {
         if (Confirming) Confirm(false);
-        else
+        else if (!_settings.Back())
         {
             CancelHold();
             _state.CloseSettings();
