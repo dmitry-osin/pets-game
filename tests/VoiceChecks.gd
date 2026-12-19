@@ -75,14 +75,16 @@ func run() -> void:
     quit(1 if failures else 0)
 
 func check_imports() -> void:
-    var count := 0
-    for file in DirAccess.get_files_at("res://audio/voice"):
-        if not file.ends_with(".wav"):
+    var clips := {}
+    # Exported packs contain import descriptors instead of the original WAV files.
+    for entry in DirAccess.get_files_at("res://audio/voice"):
+        var file := entry.trim_suffix(".import")
+        if not file.ends_with(".wav") or clips.has(file):
             continue
-        count += 1
+        clips[file] = true
         var clip := load("res://audio/voice/" + file) as AudioStreamWAV
         check(clip != null and clip.format == AudioStreamWAV.FORMAT_16_BITS and clip.mix_rate == 48000, "48 kHz PCM " + file)
-    check(count == 23, "all voice clips imported")
+    check(clips.size() == 23, "all voice clips imported")
 
 func exercise() -> void:
     check(pet.get_node("../Foliage/Rustle").bus == &"Effects", "rustle bus")

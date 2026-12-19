@@ -8,6 +8,10 @@ internal sealed class FruitGlow
     private readonly Vector3[] _seats = new Vector3[3];
     private float _phase;
     public ImmediateMesh Mesh { get; } = new();
+    public Vector3? Pet { get; set; }
+
+    public Vector3? Goal(Node3D owner, bool preview, Vector3 drop) =>
+        preview ? owner.ToLocal(Pet ?? drop) : null;
 
     public void Burst(int slot, Vector3 center)
     {
@@ -37,7 +41,7 @@ internal sealed class FruitGlow
             Star(center + camera * new Vector3(radius * 0.76f, radius * 0.72f, 0.08f), camera, 0.078f);
         }
         if (ground is Vector3 goal)
-            Ring(goal + Vector3.Up * 0.012f, Vector3.Right, Vector3.Back, 0.32f + pulse * 0.04f, 0x4adb5fff);
+            Ring(goal + Vector3.Up * 0.012f, Vector3.Right, Vector3.Back, (Pet == null ? 0.32f : 0.72f) + pulse * 0.04f, 0x4adb5fff);
         for (int i = 0; i < _life.Length; i++)
             if (_life[i] > 0)
                 Sparkle(_seats[i], camera, 1 - _life[i] / 0.72f);

@@ -113,6 +113,7 @@ func exercise() -> void:
         check(router.CapturedId == 0, "block background")
         button(p, false)
     await taps_and_tickles()
+    check(main.get_node("Meadow/Wish/View").LearnedCount == 0, "close view does not teach gestures")
     await tail_roll()
     key(KEY_SPACE)
     check(paused, "pause in close view")

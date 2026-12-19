@@ -84,15 +84,17 @@ public partial class CupView : Node3D
         Model.GlobalTransform = new(Basis.Identity, _rest + Vector3.Up * 0.1f);
     }
 
-    internal void Preview(Vector3? ground)
+    internal void Preview(Vector3? ground, Vector3? pet)
     {
-        _preview = ground.HasValue;
+        _glow.Pet = pet;
+        _preview = ground.HasValue || pet != null;
         if (ground.HasValue)
             _drop = _basket.Landing(ground.Value, true);
     }
 
     internal void Drag(Vector2 point)
     {
+        _glow.Pet = null;
         Choosing = Dragging = _preview = true;
         _fall = 1;
         Model.GlobalTransform = new(Basis.Identity, _basket.Hand(point, true, out _drop));
@@ -213,7 +215,7 @@ public partial class CupView : Node3D
         }
         Water(dt);
         Drops(dt);
-        _glow.Draw(dt, Choosing && !Serving ? Model.Position : null, _preview ? ToLocal(_drop) : null,
+        _glow.Draw(dt, Choosing && !Serving ? Model.Position : null, _glow.Goal(this, _preview, _drop),
             _camera.GlobalBasis, _camera.View.Close || _camera.Transitioning, 0.39f);
     }
 

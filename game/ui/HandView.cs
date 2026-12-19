@@ -156,7 +156,8 @@ public partial class HandView : CanvasLayer
 
         var size = GetViewport().GetVisibleRect().Size;
         float side = Mathf.Clamp(size.Y * 0.078f, 50, 124);
-        var offset = _point - _camera.UnprojectPosition(_head.GlobalPosition);
+        var face = _camera.UnprojectPosition(_head.GlobalPosition);
+        var offset = _point - face;
         bool near = target.Kind != TargetKind.Panel && !GetTree().Paused && offset.LengthSquared() < side * side * 2.25f;
         bool stroke = intent == Intent.Drag && _shape is Shape.Stroke or Shape.Tickle;
         bool left = Mirror(_point.X, size.X, side, near, offset.X, stroke, _glove.FlipH);
@@ -166,12 +167,20 @@ public partial class HandView : CanvasLayer
         _beat += (float)delta;
         _glove.Rotation = stroke ? 0.105f * Mathf.Sin(_beat * (_shape == Shape.Tickle ? 23 : 10)) : 0;
         _blend = Mathf.Min(1, _blend + (float)delta * 12);
-        _glove.Modulate = new Color(1, 1, 1, _blend);
+        float opacity = near ? FaceOpacity(face, side) : 1;
+        _glove.Modulate = new Color(1, 1, 1, _blend * opacity);
         _previous.Visible = _blend < 1;
         if (_previous.Visible)
         {
             Place(_previous, _point, side, left, up);
-            _previous.Modulate = new Color(1, 1, 1, 1 - _blend);
+            _previous.Modulate = new Color(1, 1, 1, (1 - _blend) * opacity);
         }
+    }
+
+    private float FaceOpacity(Vector2 face, float side)
+    {
+        // Keep the expression readable without moving the fingertip.
+        float distance = face.DistanceTo(_point) / side;
+        return Mathf.Lerp(0.48f, 1, Mathf.SmoothStep(0.85f, 1.5f, distance));
     }
 }

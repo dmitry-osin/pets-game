@@ -89,10 +89,26 @@ public partial class PointerRouter : Node
     internal Target Preview(Vector2 point)
     {
         if (_gesture.Active) return VisibleTarget(_gesture.Owner);
+        var hit = Hover(point, out var floor);
+        if (Choosing && !_feeding.Serving)
+        {
+            Vector3? goal = hit.Kind == TargetKind.Ground ? floor : null;
+            Vector3? pet = hit.Kind == TargetKind.Leaf ? _carry.GetParent<Node3D>().GlobalPosition : null;
+            if (_cup.Choosing)
+                _cup.Preview(goal, pet);
+            else
+                _basket.Preview(goal, pet);
+        }
+        return hit;
+    }
+
+    private Target Hover(Vector2 point, out Vector3 floor)
+    {
+        floor = default;
         if (GetViewport().GuiGetHoveredControl() is BaseButton button && !button.Disabled)
             return new(TargetKind.Panel, button.GetInstanceId());
         if (GetTree().Paused) return default;
-        var hit = Pick(point, out _);
+        var hit = Pick(point, out floor);
         return Blocked(hit) ? default : VisibleTarget(hit);
     }
 
@@ -166,15 +182,6 @@ public partial class PointerRouter : Node
     {
         if (!_gesture.Active)
         {
-            if (Choosing && !_feeding.Serving && input is InputEventMouseMotion hover)
-            {
-                var hit = _picker.Pick(hover.Position, Selected, out var floor, _basket.Pick(hover.Position));
-                Vector3? goal = hit.Kind == TargetKind.Ground ? floor : null;
-                if (_cup.Choosing)
-                    _cup.Preview(goal);
-                else
-                    _basket.Preview(goal);
-            }
             if (Choosing && (input.IsActionPressed("back") || input.IsActionPressed("cancel")))
             {
                 _feeding.Withdraw();

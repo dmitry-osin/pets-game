@@ -63,12 +63,16 @@ func exercise(size: Vector2i) -> void:
     await hover(Vector2.ONE, "Relax")
     await hover(cam.unproject_position(Vector3(1,0,1.9)), "Point")
     await hover(part("Nose"), "Point")
+    await frames(10)
+    check(glove.modulate.a > 0.3 and glove.modulate.a < 0.75, "face remains visible through the fingertip")
     await hover(part("SproutL"), "Point")
     await hover(part("Head", 0.25), "Stroke")
     await hover(part("Body04", 0.22), "Stroke")
     await hover(part("Body04"), "Tickle")
     var apple := main.get_node("Meadow/Basket/Apple1") as Node3D
     await hover(cam.unproject_position(apple.global_position), "Reach")
+    await frames(10)
+    check(glove.modulate.a > 0.99, "full contrast away from the face")
     var mug := main.get_node("Meadow/Cup/Mug") as Node3D
     await hover(cam.unproject_position(mug.global_position), "Reach")
     var ball := main.get_node("Meadow/Ball/RedBall") as Node3D

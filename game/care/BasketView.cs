@@ -225,6 +225,7 @@ public partial class BasketView : Node3D
             Extract();
             _dragging = true;
         }
+        _glow.Pet = null;
         _preview = true;
         Chosen.GlobalPosition = Hand(point, false, out _drop);
     }
@@ -245,11 +246,12 @@ public partial class BasketView : Node3D
         return _camera.ProjectPosition(screen, depth);
     }
 
-    internal void Preview(Vector3? floor)
+    internal void Preview(Vector3? floor, Vector3? pet)
     {
         if (Serving)
             return;
-        _preview = floor.HasValue;
+        _glow.Pet = pet;
+        _preview = floor.HasValue || pet != null;
         if (floor.HasValue)
             _drop = Landing(floor.Value);
     }
@@ -314,7 +316,7 @@ public partial class BasketView : Node3D
             if (_delay[i] <= 0 && _basket.Refill(i, _ticket[i]))
                 Fill(i, true);
         }
-        _glow.Draw(dt, Choosing && !Serving ? _fruit[_chosen].Position : null, _preview ? ToLocal(_drop) : null,
+        _glow.Draw(dt, Choosing && !Serving ? _fruit[_chosen].Position : null, _glow.Goal(this, _preview, _drop),
             _camera.GlobalBasis, _camera.View.Close || _camera.Transitioning);
     }
 }

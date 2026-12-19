@@ -91,6 +91,10 @@ func reserve() -> void:
     move(cam.unproject_position(Vector3(2.2, 0.43, 1.2)))
     await frames(2)
     check(glow.get_aabb().size.x < 1, "no landing guide over ball")
+    var head := pet.find_child("Head", true, false) as Node3D
+    move(cam.unproject_position(head.global_position))
+    await frames(2)
+    check(glow.get_aabb().size.x > 1, "apple target guide on pet")
     move(cam.unproject_position(Vector3(3.6, 0, -0.7)))
     await frames(2)
     check(glow.get_aabb().size.x > 4, "landing guide on grass")
@@ -172,3 +176,12 @@ func exchange() -> void:
     check(fruit(2).global_position.is_equal_approx(seat(0)), "second exchange")
     click(cam.unproject_position(Vector3(3.5, 0, 0)))
     check(destination.visible, "walk with empty hand")
+    click(point(3))
+    var head := pet.find_child("Head", true, false) as Node3D
+    var here := cam.unproject_position(head.global_position)
+    move(here)
+    await frames(800)
+    var glow := basket.get_node("Glow") as MeshInstance3D
+    var bounds := glow.global_transform * glow.mesh.get_aabb()
+    print("12/stationary pet=", pet.global_position.x, " guide edge=", bounds.end.x)
+    check(pet.global_position.x > 2 and bounds.end.x < 1.8, "stationary pointer stops targeting departed pet")

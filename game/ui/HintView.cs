@@ -80,7 +80,11 @@ public partial class HintView : Control
     }
 
     private void Roll() => Complete(Activity.Invite, Intent.Click);
-    private void Stroke() => Complete(Activity.Belly, Intent.Drag);
+    private void Stroke()
+    {
+        if (_pointer.WideView)
+            Complete(Activity.Belly, Intent.Drag);
+    }
     private void Complete(Activity wish, Intent gesture) => _state.Acknowledge(gesture, true, wish);
 
     private void Interrupt(ulong id)
