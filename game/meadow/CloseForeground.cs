@@ -14,6 +14,42 @@ internal sealed class CloseForeground
     private Vector3 _focus, _right, _toward;
     private BasketView? _hiddenBasket;
 
+    // Prime the transparent variants under the greeting's opening shade.
+    // Only the initial scene needs this pass, even when the child restarts.
+    internal static void PrepareFirstFrame(Meadow meadow)
+    {
+        if (DisplayServer.GetName() == "headless")
+            return;
+
+        const float initialFade = 0.005f;
+        var prepared = new List<MeshInstance3D>();
+        string[] groups = ["PlayArea/Obstacles", "Basket", "Cup", "Ball", "Visitors",
+            "Background", "Scenery", "House", "Foliage"];
+        foreach (var group in groups)
+        {
+            foreach (MeshInstance3D mesh in meadow.GetNode(group).FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (mesh.Transparency != 0)
+                    continue;
+
+                mesh.Transparency = initialFade;
+                prepared.Add(mesh);
+            }
+        }
+
+        RenderingServer.FramePostDraw += Restore;
+        meadow.TreeExiting += Restore;
+
+        void Restore()
+        {
+            RenderingServer.FramePostDraw -= Restore;
+            meadow.TreeExiting -= Restore;
+            foreach (var mesh in prepared)
+                if (GodotObject.IsInstanceValid(mesh) && mesh.Transparency == initialFade)
+                    mesh.Transparency = 0;
+        }
+    }
+
     public void Select(Node meadow, Vector3 focus, float yaw)
     {
         _blockers.Clear();

@@ -29,11 +29,15 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         _display = new(GetWindow(), _settings);
-        _display.Bind(GetNode<Meadow>("Meadow"));
+        var meadow = GetNode<Meadow>("Meadow");
+        _display.Bind(meadow);
         Sound.Bind(_settings, _display);
         // A directly mounted meadow stays playable. The launched scene owns the introduction.
         if (GetTree().CurrentScene == this)
-            GetNode<GreetingDirector>("Meadow/Greeting").Begin();
+        {
+            meadow.GetNode<GreetingDirector>("Greeting").Begin();
+            CloseForeground.PrepareFirstFrame(meadow);
+        }
 
         var start = SessionStart.New();
         GD.Print($"PETS_READY day={start.Day} stage={start.Stage} mood={start.Mood}");
