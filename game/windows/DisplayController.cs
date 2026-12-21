@@ -8,7 +8,7 @@ internal sealed class DisplayController
     private readonly Window _window;
     private readonly SettingsStore _store;
     private DisplayTrial _trial;
-    private MeadowCamera _camera = null!;
+    private MeadowCamera? _camera;
     private bool _reset;
 
     internal bool Pending => _trial.Pending.HasValue;
@@ -37,6 +37,8 @@ internal sealed class DisplayController
         _camera = meadow.GetNode<MeadowCamera>("Camera");
         _camera.SetBlur(Graphics.Blur);
     }
+
+    internal void Unbind() => _camera = null;
 
     internal Vector2I Available()
     {
@@ -118,7 +120,7 @@ internal sealed class DisplayController
     {
         if (Pending) return;
         if (options.Shadows != Graphics.Shadows) SetShadows(options.Shadows);
-        if (options.Blur != Graphics.Blur) _camera.SetBlur(options.Blur);
+        if (options.Blur != Graphics.Blur) _camera?.SetBlur(options.Blur);
         SetTiming(options);
         _store.SetDisplay(_trial.Confirmed, options with { VSync = VSync });
     }

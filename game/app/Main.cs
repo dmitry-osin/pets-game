@@ -6,32 +6,23 @@ namespace Pets;
 public partial class Main : Node3D
 {
     [Export] public SoundPanel Sound { get; set; } = null!;
+    [Export] public HandView Hand { get; set; } = null!;
     private readonly SettingsStore _settings = new();
-    private Windows.DisplayController _display = null!;
+    private WorldSession _session = null!;
 
     public override void _EnterTree() => _settings.Load();
 
     public override void _ExitTree() => _settings.Save();
 
-    public void RestartMeeting()
-    {
-        var old = GetNode<Meadow>("Meadow");
-        var fresh = GD.Load<PackedScene>(old.SceneFilePath).Instantiate<Meadow>();
-        RemoveChild(old);
-        old.QueueFree();
-        AddChild(fresh);
-        MoveChild(fresh, 0);
-        _display.Bind(fresh);
-        GetNode<HandView>("Hand").Bind(fresh);
-        fresh.GetNode<GreetingDirector>("Greeting").Begin();
-    }
+    public void RestartMeeting() => _session.RestartMeeting();
 
     public override void _Ready()
     {
-        _display = new(GetWindow(), _settings);
+        var display = new Windows.DisplayController(GetWindow(), _settings);
+        _session = new WorldSession(Hand, display);
         var meadow = GetNode<Meadow>("Meadow");
-        _display.Bind(meadow);
-        Sound.Bind(_settings, _display);
+        _session.Attach(meadow);
+        Sound.Bind(_settings, display);
         // A directly mounted meadow stays playable. The launched scene owns the introduction.
         if (GetTree().CurrentScene == this)
         {

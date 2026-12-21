@@ -25,19 +25,28 @@ public partial class HandView : CanvasLayer
         _router = meadow.GetNode<PointerRouter>("PointerRouter");
         _camera = meadow.GetNode<Camera3D>("Camera");
         _head = (Node3D)meadow.GetNode("Target/Model").FindChild("Head", true, false);
+        _shape = Shape.Relax;
+        _beat = 0;
+        _blend = 1;
+        _previous.Hide();
+        _glove.Texture = _frames[0];
+        _glove.Rotation = 0;
+        _glove.Modulate = Colors.White;
+    }
+
+    internal void Unbind()
+    {
+        _router = null!;
+        _camera = null!;
+        _head = null!;
     }
 
     public override void _Ready()
     {
-        Bind(GetNode<Meadow>("../Meadow"));
         _glove = GetNode<TextureRect>("Glove");
         _previous = GetNode<TextureRect>("Previous");
         for (int i = 0; i < _frames.Length; i++)
             _frames[i] = new AtlasTexture { Atlas = Sheet, Region = Tile((Shape)i) };
-        _shape = Shape.Relax;
-        _blend = 1;
-        _previous.Hide();
-        _glove.Texture = _frames[0];
 
         var window = GetWindow();
         window.FocusEntered += Focus;
@@ -149,7 +158,7 @@ public partial class HandView : CanvasLayer
 
     public override void _Process(double delta)
     {
-        if (!_inside || !_router.IsInsideTree()) return;
+        if (!_inside || _router is null || !_router.IsInsideTree()) return;
         var intent = _router.CapturedId == 0 ? Intent.None : _router.CurrentIntent;
         var target = _router.CanProcess() || GetTree().Paused ? _router.Preview(_point) : default;
         ShowGesture(intent, target);
