@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://dwb52rh1krund" path="res://ui/WorldHud.cs" id="hud"]
+[ext_resource type="Texture2D" uid="uid://bi18rtph7u13k" path="res://ui/page-leaf.svg" id="leaf"]
+
+[node name="WorldHud" type="CanvasLayer"]
+layer = 4
+visible = false
+script = ExtResource("hud")
+
+[node name="Previous" type="TextureButton" parent="."]
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("leaf")
+ignore_texture_size = true
+stretch_mode = 0
+flip_h = true
+
+[node name="Next" type="TextureButton" parent="."]
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("leaf")
+ignore_texture_size = true
+stretch_mode = 0

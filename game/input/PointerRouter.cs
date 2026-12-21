@@ -6,6 +6,9 @@ namespace Pets;
 public partial class PointerRouter : Node
 {
     private readonly Gesture _gesture = new();
+    internal WorldHud? Pages { get; set; }
+    internal bool PageOwner { get; private set; }
+    internal bool PageFree => WideView && !Choosing && !_carry.Landing && _feeding?.Busy != true;
     private MeadowCamera _camera = null!;
     private PlayArea _area = null!;
     internal event System.Action<ulong>? Pressed;
@@ -160,7 +163,12 @@ public partial class PointerRouter : Node
             return;
         }
         if (target.Kind == TargetKind.None)
-            return;
+        {
+            if (Pages == null || !PageFree) return;
+            target = _picker.Background;
+        }
+        Pages?.BeginSwipe(target.Kind, mouse.Position, PageFree);
+        PageOwner = Pages?.Tracking == true;
 
         var size = GetViewport().GetVisibleRect().Size;
         _scale = 1f / Mathf.Min(size.X, size.Y);
@@ -176,7 +184,7 @@ public partial class PointerRouter : Node
             if (!grabbedItem)
                 CancelChoice(target.Kind is TargetKind.Ground or TargetKind.Decoration);
         }
-        Pressed?.Invoke(target.Id);
+        if (!PageOwner) Pressed?.Invoke(target.Id);
         _gesture.Begin(target, now, _camera.View);
         if (target.Id == _ball?.GetInstanceId())
         {
@@ -220,7 +228,12 @@ public partial class PointerRouter : Node
         else if (input is InputEventMouseMotion motion)
             Advance(motion.Position, false);
         else if (input is InputEventMouseButton mouse && input.IsActionReleased("primary"))
+        {
+            bool scenery = _gesture.Owner.Kind == TargetKind.Background;
             Advance(mouse.Position, true);
+            // A plain click outside the floor still falls through to unhandled input.
+            if (scenery && CurrentIntent == Intent.Click) return;
+        }
         else if (!input.IsActionPressed("primary"))
             return;
 
@@ -252,6 +265,16 @@ public partial class PointerRouter : Node
         var owner = _gesture.Owner;
         bool carrying = _gesture.Carrying;
         CurrentIntent = _gesture.Advance(now, _press.DistanceTo(point) * _scale, released);
+        if (Pages?.Tracking == true)
+        {
+            int direction = Pages.Drag(point, released);
+            if (direction != 0)
+            {
+                EndCapture();
+                Pages.Step(direction);
+                return;
+            }
+        }
         if (owner.Id == _ball?.GetInstanceId())
         {
             if (released)
@@ -356,6 +379,7 @@ public partial class PointerRouter : Node
             CancelChoice();
         if (owner.Kind != TargetKind.Ground)
             return;
+        if (PageOwner) Pressed?.Invoke(owner.Id);
         if (Cup is { Choosing: true } cup)
             cup.Place(_ground);
         else if (Basket is { Choosing: true } basket)
@@ -416,6 +440,8 @@ public partial class PointerRouter : Node
 
     private void EndCapture()
     {
+        Pages?.CancelSwipe();
+        PageOwner = false;
         CapturingVisitor = false;
         _touch.End();
         _camera.SetInteraction(false);

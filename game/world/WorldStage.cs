@@ -1,4 +1,5 @@
 using Godot;
+using Pets.Rules;
 using System;
 using System.Collections.Generic;
 
@@ -21,6 +22,8 @@ public partial class WorldStage : Node3D
     private LeafBall _play = null!;
     private LeafActivity _activity = null!;
     private HintView _hints = null!;
+    private LocationView _meadow = null!;
+    private LocationView? _standIn;
 
     public override void _EnterTree()
     {
@@ -38,7 +41,21 @@ public partial class WorldStage : Node3D
         _activity = Pet.GetNode<LeafActivity>("Activity");
         _hints = GetNode<HintView>("Wish/View");
         Pointer.GroundClicked += _travel.GoTo;
-        Bind(Active ?? GetNode<LocationView>("Meadow"));
+        _meadow = GetNode<LocationView>("Meadow");
+        Bind(Active ?? _meadow);
+    }
+
+    // One reusable test floor until WorldLayout provides the five other locations.
+    internal void ShowStandIn(Location place)
+    {
+        if (place == Location.Meadow)
+        {
+            Activate(_meadow);
+            return;
+        }
+        _standIn ??= GD.Load<PackedScene>("res://world/PageStandIn.tscn").Instantiate<LocationView>();
+        _standIn.GetNode<Sprite3D>("Scenery/Sign").Frame = (int)place;
+        Activate(_standIn);
     }
 
     // Keep scenery alive while the camera passes through. Retargeting doesn't rebind gameplay.

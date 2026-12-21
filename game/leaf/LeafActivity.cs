@@ -87,7 +87,8 @@ public partial class LeafActivity : Node
 
     private ActivityContext Context() => new(
         Available: _pointer.WideView && (_travel.Resting || _travel.Wandering || _travel.Playing),
-        Direct: (_pointer.CapturedId != 0 && !_pointer.CapturingVisitor) || _touch.Stroking || _food?.Serving == true,
+        Direct: (_pointer.CapturedId != 0 && !_pointer.CapturingVisitor && !_pointer.PageOwner) ||
+            _touch.Stroking || _food?.Serving == true,
         Finishing: _food?.Finishing == true,
         Selected: _pointer.Selected.Kind != TargetKind.None,
         BallFree: _travel.BallSettled,

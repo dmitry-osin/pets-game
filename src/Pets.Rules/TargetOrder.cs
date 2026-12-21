@@ -1,6 +1,6 @@
 namespace Pets.Rules;
 
-public enum TargetKind { None, Ground, Decoration, Object, Leaf, Panel }
+public enum TargetKind { None, Ground, Decoration, Object, Leaf, Panel, Background }
 
 public readonly record struct Target(TargetKind Kind, ulong Id);
 

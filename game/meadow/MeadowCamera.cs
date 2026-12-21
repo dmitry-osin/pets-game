@@ -16,6 +16,10 @@ public partial class MeadowCamera : Camera3D
     private const float Distance = 10.7f;
     private const float CloseTangent = 0.118f;
     private LeafTravel _travel = null!;
+    private LeafGaze _gaze = null!;
+    private float _pageOffset;
+
+    internal void PanPage(float amount) => _pageOffset = amount;
     private TouchZones _touch = null!;
     private Basis _homeBasis;
     private Vector3 _wide, _focus, _correction;
@@ -62,6 +66,7 @@ public partial class MeadowCamera : Camera3D
         _place = place;
         _halfSize = place.Area.HalfSize;
         _travel = target.GetNode<LeafTravel>("Travel");
+        _gaze = target.GetNode<LeafGaze>("Gaze");
         _touch = target.GetNode<TouchZones>("Touch");
     }
 
@@ -125,6 +130,12 @@ public partial class MeadowCamera : Camera3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        if (HOffset != 0 || _pageOffset != 0)
+        {
+            HOffset = Mathf.Lerp(HOffset, _pageOffset, 1 - Mathf.Exp(-21 * dt));
+            if (_pageOffset == 0 && Mathf.Abs(HOffset) < 0.001f) HOffset = 0;
+            _gaze.PageLook = Mathf.Clamp(HOffset * 0.85f, -0.75f, 0.75f);
+        }
         if (View.Close || _zoom > 0)
         {
             if (!Transitioning)

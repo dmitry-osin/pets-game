@@ -96,6 +96,9 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         return TargetOrder.Pick(_hits, selected);
     }
 
+    // Only fall back to scenery on a press. It can own a swipe but never a walk.
+    public Target Background => new(TargetKind.Background, area.GetInstanceId());
+
     private bool OnSurface(Vector3 point)
     {
         var local = area.ToLocal(point).Abs();

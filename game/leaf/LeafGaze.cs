@@ -24,6 +24,7 @@ public partial class LeafGaze : Node
     internal Vector2 Curiosity { get; set; }
     internal bool AttendingPointer => _pointer.HasValue && _attending > 0;
     internal float Glance { get; set; }
+    internal float PageLook { get; set; }
 
     public override void _Ready()
     {
@@ -122,6 +123,11 @@ public partial class LeafGaze : Node
         if (FruitAim == null && BallTarget == null)
             aim += Curiosity * (1 - interest);
         aim.X += Glance * (1 - interest);
+        if (PageLook != 0)
+        {
+            float side = GetViewport().GetCamera3D().GlobalBasis.X.Dot(_nose.GlobalBasis.X.Normalized());
+            aim = new Vector2(PageLook * side, Mathf.Abs(PageLook) * 0.28f);
+        }
         float quick = 1 - Mathf.Exp(-15 * dt);
         _eyeTarget = _eyeTarget.MoveToward(aim, 7 * dt);
         _face.Look = _face.Look.Lerp(_eyeTarget, quick);

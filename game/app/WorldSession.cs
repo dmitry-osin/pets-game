@@ -113,6 +113,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         Connect(place);
         hand.Bind(world);
         if (snapshot != null) world.Travel.Restore(snapshot.Route);
+        world.GetNode<WorldHud>("../WorldHud").Bind(world);
         return epoch;
 
         void RecordRoute()
