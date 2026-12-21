@@ -3,6 +3,10 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-16", CareDayTests.OnlyAtContact),
+    ("02-16", CareDayTests.DuplicateToken),
+    ("02-16", CareDayTests.EitherOrder),
+    ("02-16", CareDayTests.SessionBoundary),
     ("02-15", PantryTests.FruitRows),
     ("02-15", PantryTests.ReserveCancel),
     ("02-15", PantryTests.Protected),

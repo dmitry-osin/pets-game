@@ -20,16 +20,17 @@ public partial class FeedingView : MeshInstance3D
     private LeafTravel _travel = null!;
     private TouchZones _touch = null!;
     private Node3D _mouth = null!, _nose = null!, _head = null!;
-    private long _token;
+    private WorldStage _world = null!;
+    private Serving _portion;
     private Vector3 _start;
     private Vector2 _grip;
     private float _time, _duration, _heartsAge = 1, _lickAge = 1;
     private bool _sniffed, _last, _first;
 
-    private bool _sip;
+    private bool Drinking => _portion.Kind == ServingKind.Sip;
     private float _tilt;
     private float _exhale = 1;
-    internal event System.Action<Activity, Intent>? PortionTaken;
+    internal event System.Action<Serving, Intent>? PortionTaken;
     internal BasketView Basket => _basket;
     internal CupView Cup => _cup;
     internal bool Serving => _basket.Serving || _cup.Serving;
@@ -39,11 +40,12 @@ public partial class FeedingView : MeshInstance3D
     public override void _Ready()
     {
         Mesh = _hearts;
-        _sound = GetParent<LocationView>().Stage.Audio;
-        _camera = GetParent<LocationView>().Stage.Camera;
+        _world = GetParent<LocationView>().Stage;
+        _sound = _world.Audio;
+        _camera = _world.Camera;
         _cup = GetNode<CupView>("../Cup");
         _basket = GetNode<BasketView>("../Basket");
-        var pet = GetParent<LocationView>().Stage.Pet;
+        var pet = _world.Pet;
         _face = pet.GetNode<LeafFace>("Face");
         _gaze = pet.GetNode<LeafGaze>("Gaze");
         _travel = pet.GetNode<LeafTravel>("Travel");
@@ -85,9 +87,8 @@ public partial class FeedingView : MeshInstance3D
 
     private void Begin()
     {
-        _token = _meal.BeginPortion();
-        _sip = _cup.Serving;
-        _duration = _sip ? (_first ? 0.96f : 0.45f) : (_first ? FirstBite : NextBite);
+        _portion = _meal.BeginPortion(_world.Session, _cup.Serving ? ServingKind.Sip : ServingKind.Bite);
+        _duration = Drinking ? (_first ? 0.96f : 0.45f) : (_first ? FirstBite : NextBite);
         _start = Treat.GlobalPosition;
         _sniffed = false;
         _time = 0;
@@ -133,7 +134,7 @@ public partial class FeedingView : MeshInstance3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        if (_sip && (_meal.Chewing || _cup.Serving))
+        if (Drinking && (_meal.Chewing || _cup.Serving))
             Drink(dt);
         else if (_meal.Chewing)
             Chew(dt);
@@ -197,13 +198,8 @@ public partial class FeedingView : MeshInstance3D
         var target = Socket(1 - reach);
         var position = _start.Lerp(target, Mathf.SmoothStep(0, 0.50f, t));
         _basket.Chosen.GlobalPosition = position;
-        if (t < 1 || !_meal.Contact(_token))
-            return;
-
-        var gesture = _basket.Dragging ? Intent.Drag : Intent.Click;
-        _last = _basket.Bite(_meal.Item) == 0;
+        if (t < 1 || !TakePortion()) return;
         _sound.PlayAt("crunch", _mouth.GlobalPosition);
-        PortionTaken?.Invoke(Activity.Apple, gesture);
         if (_last)
         {
             _meal.Withdraw();
@@ -236,14 +232,22 @@ public partial class FeedingView : MeshInstance3D
         _face.Sip = reach;
         _tilt = 0.23f + 0.82f * (1 - (float)_cup.Level);
         _cup.Hold(_mouth, _start, approach, _tilt * reach);
-        if (t < 1 || !_meal.Contact(_token))
-            return;
-
-        _last = _cup.Sip();
+        if (t < 1 || !TakePortion()) return;
         _sound.PlayAt("sip", _mouth.GlobalPosition);
-        PortionTaken?.Invoke(Activity.Water, _cup.Dragging ? Intent.Drag : Intent.Click);
         _first = false;
         _time = 0;
+    }
+
+    private bool TakePortion()
+    {
+        if (_world.Session != _portion.Session || _world.Active.Food != this ||
+            !_meal.Contact(_portion.Token)) return false;
+
+        // Capture runs synchronously. Publish only after the remaining amount has changed.
+        bool dragged = Drinking ? _cup.Dragging : _basket.Dragging;
+        _last = Drinking ? _cup.Sip() : _basket.Bite(_meal.Item) == 0;
+        PortionTaken?.Invoke(_portion, dragged ? Intent.Drag : Intent.Click);
+        return true;
     }
 
     private void FinishSip(float dt)
@@ -297,10 +301,10 @@ public partial class FeedingView : MeshInstance3D
 
     private void Swallow()
     {
-        _meal.Finish(_token);
+        _meal.Finish(_portion.Token);
         _face.Puff = _face.Chew = _gaze.Reach = 0;
         _gaze.DrinkLift = _face.Sip = 0;
-        if (_last && !_sip && !Serving)
+        if (_last && !Drinking && !Serving)
             _lickAge = 0;
         _face.React("Smile");
         if (Serving)

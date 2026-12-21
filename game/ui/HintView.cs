@@ -58,7 +58,7 @@ public partial class HintView : Control
         _picture = _cloud.GetNode<TextureRect>("Icon");
         _icon = (AtlasTexture)_picture.Texture;
         _cloud.Pressed += Highlight;
-        if (_food != null) _food.PortionTaken += Complete;
+        if (_food != null) _food.PortionTaken += CompletePortion;
         _touch.Stroked += Stroke;
         if (_ball != null) _ball.RolledToLeaf += Roll;
         _pointer.Pressed += Interrupt;
@@ -71,7 +71,7 @@ public partial class HintView : Control
         if (_pointer == null) return;
         EndInvitation();
         _cloud.Pressed -= Highlight;
-        if (_food != null) _food.PortionTaken -= Complete;
+        if (_food != null) _food.PortionTaken -= CompletePortion;
         _touch.Stroked -= Stroke;
         if (_ball != null) _ball.RolledToLeaf -= Roll;
         _pointer.Pressed -= Interrupt;
@@ -99,6 +99,9 @@ public partial class HintView : Control
         _hand.Hide();
         QueueRedraw();
     }
+
+    private void CompletePortion(Serving portion, Intent gesture) =>
+        Complete(portion.Kind == ServingKind.Sip ? Activity.Water : Activity.Apple, gesture);
 
     private void Roll() => Complete(Activity.Invite, Intent.Click);
     private void Stroke()

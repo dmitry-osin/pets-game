@@ -11,6 +11,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private bool _replaced;
     private WorldSnapshot _state = null!;
     private WorldClock _clock = null!;
+    internal CareDay Care { get; private set; } = null!;
     internal LaunchState Launch { get; } = new();
     internal bool AudioPending { get; private set; }
     internal WorldSnapshot State => _state;
@@ -103,6 +104,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             throw new ArgumentException("Invalid world snapshot.", nameof(snapshot));
         var world = place.Stage;
         long epoch = world.Session = _epochs.Attach();
+        Care = new CareDay(epoch, snapshot?.Ate ?? false, snapshot?.Drank ?? false);
         _replaced |= epoch > 1;
         _current = world;
         world.Snapshot = Sample;
@@ -140,11 +142,10 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
                 if (Active()) SaveRequested?.Invoke(SaveReason.Result);
             }
 
-            void RecordPortion(Activity activity, Intent gesture)
+            void RecordPortion(Serving portion, Intent gesture)
             {
-                if (!Active()) return;
-                if (activity == Activity.Water) _state = _state with { Drank = true };
-                if (activity == Activity.Apple) _state = _state with { Ate = true };
+                if (!Active() || !Care.Record(portion)) return;
+                _state = _state with { Ate = Care.Ate, Drank = Care.Drank };
                 SaveRequested?.Invoke(SaveReason.Result);
             }
 

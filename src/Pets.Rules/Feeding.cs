@@ -18,6 +18,8 @@ public sealed class Feeding
         Item = item;
     }
 
+    public Serving BeginPortion(long session, ServingKind kind) => new(session, BeginPortion(), kind);
+
     public long BeginPortion()
     {
         if (Item == default || _portion != 0)
