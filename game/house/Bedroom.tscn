@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://caro061phm0wf" path="res://world/LocationView.cs" id="place"]
+[ext_resource type="PackedScene" path="res://world/Surface.tscn" id="surface"]
+
+[node name="Bedroom" type="Node3D"]
+script = ExtResource("place")
+
+[node name="PlayArea" parent="." instance=ExtResource("surface")]
+
+[node name="Scenery" type="Node3D" parent="."]
+
+[node name="Bed" type="Marker3D" parent="Scenery"]
+position = Vector3(-1.85, 0, -3.82)
+
+[node name="Lantern" type="Marker3D" parent="Scenery"]
+position = Vector3(2.5, 0, -3.78)

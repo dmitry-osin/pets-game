@@ -9,6 +9,7 @@ public partial class PlayArea : NavigationRegion3D
 
     private Obstacle[] _obstacles = [];
     public Vector2 HalfSize { get; private set; }
+    internal Vector3 Gate(int direction) => GetNode<Marker3D>(direction < 0 ? "Left" : "Right").Position;
 
     public override void _Ready()
     {
@@ -46,7 +47,12 @@ public partial class PlayArea : NavigationRegion3D
     private const float Edge = 0.30f;
     private Obstacle[] _routeObstacles = [];
 
-    internal Vector3? DroppedCup { get; set; }
+    private Vector3? _cupLocal;
+    internal Vector3? DroppedCup
+    {
+        get => _cupLocal is { } local ? ToGlobal(local) : null;
+        set => _cupLocal = value is { } point ? ToLocal(point) : null;
+    }
 
     private Obstacle[] TravelObstacles(Vector3? ball, float clearance = 0)
     {
@@ -65,7 +71,7 @@ public partial class PlayArea : NavigationRegion3D
         return [.. _obstacles, toy, new(new(cup.X, cup.Z), CupView.Radius)];
     }
 
-    internal Vector3[] Route(Vector3 start, Vector3 requested, Vector3? ball)
+    internal Vector3[] Route(Vector3 start, Vector3 requested, Vector3? ball, bool passage = false)
     {
         if (!requested.IsFinite())
             return [];
@@ -73,14 +79,17 @@ public partial class PlayArea : NavigationRegion3D
         // Leave room for the head's idle sway at the end of a route.
         bool nearBall = ball is Vector3 center && requested.DistanceTo(center with { Y = requested.Y }) < HeadRadius + 0.43f;
         _routeObstacles = TravelObstacles(ball, nearBall ? 0.035f : 0);
-        var destination = FindFree(requested, HeadRadius, Edge, _routeObstacles);
+        // Include the first part of the bridge in the obstacle search. A ball
+        // or a dropped cup can straddle the nominal end of the play area.
+        var extension = passage ? new Vector2(2, 0.6f) : Vector2.Zero;
+        var destination = FindFree(requested, HeadRadius, Edge, _routeObstacles, extension);
         // A rolling ball may have entered the route margin since the last step.
         // Leave its footprint before searching for a clear path across the lawn.
-        var entry = FindFree(start, HeadRadius, Edge, _routeObstacles);
+        var entry = FindFree(start, HeadRadius, Edge, _routeObstacles, extension);
         var from = ToLocal(entry);
         var to = ToLocal(destination);
         var path = MeadowPath.Find(new(from.X, from.Z), new(to.X, to.Z),
-            HalfSize - Vector2.One * Edge, _routeObstacles, HeadRadius);
+            HalfSize + extension - Vector2.One * Edge, _routeObstacles, HeadRadius);
         var route = Array.ConvertAll(path, p => ToGlobal(new Vector3(p.X, 0, p.Y)));
         return start.DistanceSquaredTo(entry) > 0.0001f ? [entry, .. route] : route;
     }
@@ -136,9 +145,9 @@ public partial class PlayArea : NavigationRegion3D
         return ToGlobal(new Vector3(p.X, 0, p.Y));
     }
 
-    private Vector3 FindFree(Vector3 point, float radius, float margin, Obstacle[] obstacles)
+    private Vector3 FindFree(Vector3 point, float radius, float margin, Obstacle[] obstacles, Vector2 extension = default)
     {
-        var limits = HalfSize - Vector2.One * margin;
+        var limits = HalfSize + extension - Vector2.One * margin;
         if (!float.IsFinite(radius) || radius < 0 || limits.X < 0 || limits.Y < 0)
             throw new ArgumentOutOfRangeException(nameof(radius));
 

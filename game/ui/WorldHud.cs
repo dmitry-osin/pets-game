@@ -13,7 +13,6 @@ public partial class WorldHud : CanvasLayer
     private Vector2 _press, _last;
     private float _width;
     private long _trip;
-    private float _elapsed, _from, _direction;
     private bool _steering;
 
     internal bool Tracking => _page.Active;
@@ -37,7 +36,6 @@ public partial class WorldHud : CanvasLayer
         world.Pointer.Pages = this;
         world.TreeExiting += Unbind;
         world.Travel.Stopped += ShowStop;
-        if (world.Travel.Current != Location.Meadow) world.ShowStandIn(world.Travel.Current);
     }
 
     private void Unbind()
@@ -75,21 +73,14 @@ public partial class WorldHud : CanvasLayer
     internal void Step(int direction)
     {
         if (direction == 0 || !Available || Busy) return;
-        var travel = _world.Travel;
-        var target = WorldRoute.Step(travel.Target, direction);
-        long trip = travel.Confirm(target, TravelSource.Manual);
-        if (trip == 0) return;
-        _trip = trip;
-        _from = _world.Camera.HOffset;
-        _direction = direction;
-        _elapsed = 0;
+        long trip = _world.Travel.Page(direction);
+        if (trip != 0) _trip = trip;
     }
 
     private void ShowStop(Location location, bool spring, bool firstVisit)
     {
         _trip = 0;
         _world.Camera.PanPage(0);
-        _world.ShowStandIn(location);
     }
 
     internal void BeginSwipe(TargetKind owner, Vector2 point, bool free)
@@ -115,6 +106,7 @@ public partial class WorldHud : CanvasLayer
     internal void CancelSwipe()
     {
         _steering = false;
+        _world.Travel.Steering = false;
         _page.Cancel();
         _world.Camera.PanPage(0);
     }
@@ -150,6 +142,7 @@ public partial class WorldHud : CanvasLayer
         {
             BeginSwipe(TargetKind.Background, mouse.Position, true);
             _steering = true;
+            _world.Travel.Steering = true;
         }
         else if (input.IsActionPressed("wheel_next") || input.IsActionPressed("wheel_previous"))
             Step(_wheel.Step(input.IsActionPressed("wheel_next") ? 1 : -1, Time.GetTicksMsec(), Busy));
@@ -165,12 +158,6 @@ public partial class WorldHud : CanvasLayer
         if (!Visible) return;
         Animate(_left, (float)delta);
         Animate(_right, (float)delta);
-        if (_trip == 0 || _steering) return;
-        _elapsed += (float)delta;
-        float t = Mathf.Min(1, _elapsed / 0.54f);
-        float pan = Mathf.Lerp(_from, _direction * 1.85f, Mathf.SmoothStep(0, 0.6f, t));
-        _world.Camera.PanPage(pan * (1 - Mathf.SmoothStep(0.6f, 1, t)));
-        if (t >= 1) _world.Travel.Arrive(_trip);
     }
 
     private static void Animate(TextureButton button, float dt)

@@ -113,9 +113,28 @@ func resume_trip(travel: Node) -> void:
     check(travel.Arrive(trip) and !travel.Arrive(trip) and travel.AtSpring, "spring visit")
     check(stops.size() == 4 and travel.CanReturn, "duplicate stop or no return")
     await wait_for_route(Place.POTS, false, 2)
+    var pet := current_scene.get_node("World/Target") as Node3D
+    pet.position = Vector3(1.65,0,1.3)
+    var loupe := current_scene.get_node("World/Loupe/Button") as BaseButton
+    for i in 100:
+        if !loupe.disabled: break
+        await process_frame
+    check(!loupe.disabled, "loupe available in garden")
+    click(loupe.get_global_rect().get_center())
+    await frames(80)
+    root.focus_exited.emit()
+    for i in 100:
+        if saved().Mode == 2: break
+        OS.delay_msec(8)
+        await process_frame
+    check(saved().Mode == 2, "close view outside meadow not saved")
 
 func return_path(travel: Node) -> void:
     check(stops.is_empty() and travel.AtSpring and travel.CanReturn, "lost history or repeated entry")
+    var restored := current_scene.get_node("World/Target") as Node3D
+    check(restored.position.distance_to(Vector3(1.65,0,1.3))<0.03 and !current_scene.get_node("WorldHud").visible, "pose and close view in garden")
+    click(current_scene.get_node("World/Loupe/Button").get_global_rect().get_center())
+    await frames(80)
     check(travel.Arrive(travel.ReturnStep()) and travel.Current == Place.POTS and !travel.AtSpring, "return to pots")
     check(travel.Arrive(travel.ReturnStep()) and !travel.CanReturn and travel.ReturnStep() == 0, "return to origin")
     check(stops == [[Place.POTS, false, false], [Place.MEADOW, false, false]], "repeat visits")

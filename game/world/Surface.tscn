@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://cr01nc15lgjqc" path="res://meadow/PlayArea.cs" id="area"]
+
+[sub_resource type="BoxShape3D" id="ground"]
+size = Vector3(9, 0.3, 5.2)
+
+[node name="PlayArea" type="NavigationRegion3D"]
+script = ExtResource("area")
+
+[node name="Floor" type="StaticBody3D" parent="."]
+
+[node name="Surface" type="CollisionShape3D" parent="Floor"]
+position = Vector3(0, -0.15, 0)
+shape = SubResource("ground")
+
+[node name="Left" type="Marker3D" parent="."]
+position = Vector3(-4, 0, 0)
+
+[node name="Right" type="Marker3D" parent="."]
+position = Vector3(4, 0, 0)

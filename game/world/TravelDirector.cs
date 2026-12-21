@@ -20,6 +20,126 @@ public partial class TravelDirector : Node
     // Tickets are process-local and never recycled when the launcher replaces the stage.
     private static long _nextTicket;
     private long _pending;
+    private WorldStage _world = null!;
+    private LeafTravel _leaf = null!;
+    private int _goal, _leg, _side;
+    private Vector3[] _points = [];
+    private Vector3 _front;
+    private int _next;
+    private float _start, _length, _covered, _speed;
+    internal bool Steering { get; set; }
+    public bool Moving { get; private set; }
+    public float Progress => _length > 0 ? Mathf.Min(1, _covered / _length) : 0;
+
+    public override void _Ready()
+    {
+        _world = GetParent<WorldStage>();
+        _leaf = _world.GetNode<LeafTravel>("Target/Travel");
+        SetPhysicsProcess(false);
+    }
+
+    // Keep an unwrapped destination. Six quick steps still mean one complete
+    // circuit even when the final address is the place we started from.
+    public long Page(int direction)
+    {
+        if (_world.Layout.Direct || direction is not (-1 or 1)) return 0;
+        long ticket = Confirm(WorldRoute.Step(Target, direction), TravelSource.Manual);
+        if (ticket == 0) return 0;
+        if (!Moving)
+        {
+            Start(direction, 1);
+        }
+        else
+        {
+            _goal += direction;
+            if ((_goal - _leg) * _side < 0)
+            {
+                _speed = 0;
+                Plan(_leg - _side, -_side);
+            }
+        }
+        return ticket;
+    }
+
+    public long Shortcut()
+    {
+        if (InTransit || Current is not (Location.Meadow or Location.Kitchen)) return 0;
+        bool leaving = Current == Location.Kitchen;
+        long ticket = Confirm(leaving ? Location.Meadow : Location.Kitchen, TravelSource.Manual);
+        if (ticket == 0) return 0;
+        _world.Layout.Direct = true;
+        Start(leaving ? -1 : 1, 2);
+        return ticket;
+    }
+
+    private void Start(int direction, int steps)
+    {
+        Moving = true;
+        _speed = 0;
+        _front = _leaf.Front + _world.Layout.Origin;
+        _goal = Mathf.RoundToInt(_world.Layout.Origin.X / WorldLayout.Pitch) + direction * steps;
+        _leaf.BeginCrossing();
+        Plan(_goal, direction);
+        SetPhysicsProcess(true);
+    }
+
+    private void Plan(int leg, int side)
+    {
+        _leg = leg;
+        _side = side;
+        _points = _world.Layout.Leg(_front, leg, side);
+        _next = 0;
+        _start = _world.Layout.Origin.X;
+        _covered = _length = 0;
+        var last = _front;
+        foreach (var point in _points)
+        {
+            _length += last.DistanceTo(point);
+            last = point;
+        }
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (!Moving || Steering) return;
+        float dt = (float)delta;
+        var layout = _world.Layout;
+        while (_next < _points.Length && _front.DistanceSquaredTo(_points[_next]) < 0.000001f) _next++;
+        if (_next == _points.Length && _leg != _goal) Plan(_leg + _side, _side);
+        if (_next == _points.Length)
+        {
+            Arrive(_pending);
+            return;
+        }
+
+        // Anticipate the next chord on a bend. A reversal still turns in place.
+        var tangent = _points[_next] - _front;
+        float lookAhead = _speed * dt + 0.24f;
+        if (_next + 1 < _points.Length && tangent.Length() < lookAhead)
+            tangent += _points[_next].DirectionTo(_points[_next + 1]) * (lookAhead - tangent.Length());
+        if (!_leaf.FaceCrossing(tangent, layout, dt, _speed)) return;
+        float acceleration = 45;
+        float cruise = _goal == _leg && !layout.Direct ? 14 : 23;
+        float remaining = _length - _covered;
+        float limit = _leg != _goal ? cruise : Mathf.Min(cruise, Mathf.Sqrt(acceleration * 2 * Mathf.Max(0, remaining)));
+        _speed = Mathf.MoveToward(_speed, limit, acceleration * dt);
+        float budget = Mathf.Max(0.06f, _speed) * dt;
+        while (budget > 0 && _next < _points.Length)
+        {
+            var point = _points[_next];
+            float distance = _front.DistanceTo(point);
+            _front = _front.MoveToward(point, budget);
+            _covered += Mathf.Min(distance, budget);
+            budget -= distance;
+            if (budget >= 0) _next++;
+        }
+        var before = layout.Origin;
+        float t = _next == _points.Length ? 1 : Progress;
+        layout.Frame(Mathf.Lerp(_start, _leg * WorldLayout.Pitch, t));
+        var supported = _front with { Y = layout.Floor(_front.X) };
+        _leaf.Cross(supported - layout.Origin, before - layout.Origin, layout, dt);
+        _world.Camera.FollowPath(supported - layout.Origin, t, _side);
+    }
 
     public long Confirm(Location target, TravelSource source) => Begin(new(target), source);
     public long ConfirmSpring(Location side, TravelSource source) => Begin(new(side, true), source);
@@ -42,7 +162,15 @@ public partial class TravelDirector : Node
     {
         if (trip == 0 || trip != _pending || !IsInsideTree() || !CanProcess()) return false;
         _pending = 0;
-        GetParent<WorldStage>().EndTravel();
+        var world = GetParent<WorldStage>();
+        if (Moving)
+        {
+            SetPhysicsProcess(false);
+            _leaf.EndCrossing();
+            world.Camera.FollowPath(Vector3.Zero, 1, 0);
+        }
+        world.EndTravel(Target);
+        Moving = false;
         return StopAtTarget();
     }
 
@@ -50,6 +178,12 @@ public partial class TravelDirector : Node
     internal void Restore(RouteSnapshot saved)
     {
         _route = new(saved);
+        if (Target != Location.Meadow || InTransit)
+        {
+            var world = GetParent<WorldStage>();
+            world.BeginTravel();
+            world.EndTravel(Target);
+        }
         if (InTransit) StopAtTarget();
     }
 

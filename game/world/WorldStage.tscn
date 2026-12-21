@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://d1ry8axlbuf71" path="res://world/WorldStage.cs" id="stage"]
 [ext_resource type="Script" uid="uid://de3cyisjrngy1" path="res://world/TravelDirector.cs" id="route"]
+[ext_resource type="PackedScene" path="res://world/WorldLayout.tscn" id="layout"]
 [ext_resource type="PackedScene" path="res://meadow/Meadow.tscn" id="place"]
 [ext_resource type="PackedScene" path="res://meadow/Greeting.tscn" id="greeting"]
 [ext_resource type="PackedScene" path="res://audio/MeadowAudio.tscn" id="sound"]
@@ -66,6 +67,8 @@ mesh = SubResource("ShadowPlane")
 [node name="Destination" parent="." instance=ExtResource("6_destination")]
 
 [node name="Meadow" parent="." instance=ExtResource("place")]
+
+[node name="Layout" parent="." instance=ExtResource("layout")]
 
 [node name="PointerRouter" type="Node" parent="."]
 script = ExtResource("4_input")

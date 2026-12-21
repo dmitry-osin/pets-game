@@ -21,6 +21,13 @@ func frames(count: int) -> void:
     for i in count:
         await process_frame
 
+func arrival() -> void:
+    for i in 150:
+        if !travel.InTransit: break
+        await process_frame
+    check(!travel.InTransit, "arrival within budget")
+    await frames(4)
+
 func mouse(point: Vector2, down: bool, index := MOUSE_BUTTON_LEFT) -> void:
     var event := InputEventMouseButton.new()
     event.button_index = index
@@ -97,7 +104,8 @@ func exercise() -> void:
     var right := hud.get_node("Next") as BaseButton
     var left := hud.get_node("Previous") as BaseButton
     var edge := Vector2(root.size.x * 0.94, root.size.y * 0.25)
-    var goal := cam.unproject_position(Vector3(1.2,0,0))
+    # The previous lap now leaves the pet on the right half of the lawn.
+    var goal := cam.unproject_position(Vector3(0.45,0,2.1))
     check(hud.visible and left.get_global_rect().position.x >= 12 and right.get_global_rect().end.x <= root.size.x - 12, "safe edges")
     await shot("meadow")
     click(goal)
@@ -149,34 +157,34 @@ func exercise() -> void:
     await frames(65)
     check(paused and stops.is_empty(), "pause freezes trip")
     key(KEY_SPACE)
-    await frames(60)
+    await arrival()
     print("02-11/rapid stops ", stops)
-    check(stops == [0] and world.has_node("StandIn"), "one final arrival")
+    check(stops == [0] and world.get_node("Layout/Bedroom").can_process(), "one final arrival")
     await shot("bedroom")
     click(right.get_global_rect().get_center())
-    await frames(60)
+    await arrival()
     check(travel.Current == 1, "next leaf")
     await shot("kitchen")
     for location in [2, 3, 2, 1]:
         click((right if location > travel.Current else left).get_global_rect().get_center())
-        await frames(42)
-        check(travel.Current == location and world.get_node("StandIn/Scenery/Sign").frame == location, "temporary place " + str(location))
+        await arrival()
+        check(travel.Current == location and world.get_node("Layout").Resolve(location).can_process(), "active place " + str(location))
     key(KEY_LEFT)
-    await frames(60)
+    await arrival()
     check(travel.Current == 0, "keyboard")
     # Fixed-step headless frames can advance faster than the real wheel debounce.
     OS.delay_msec(190)
     click(edge, MOUSE_BUTTON_WHEEL_UP)
     click(edge, MOUSE_BUTTON_WHEEL_UP)
-    await frames(60)
-    check(travel.Current == 5 and world.has_node("Meadow"), "wheel burst one step")
+    await arrival()
+    check(travel.Current == 5 and world.get_node("Meadow").can_process(), "wheel burst one step")
     click(left.get_global_rect().get_center())
-    await frames(60)
+    await arrival()
     check(travel.Current == 4, "previous leaf")
     await shot("orchard")
     key(KEY_RIGHT)
-    await frames(60)
-    check(travel.Current == 5 and world.has_node("Meadow"), "back on meadow")
+    await arrival()
+    check(travel.Current == 5 and world.get_node("Meadow").can_process(), "back on meadow")
     var head := pet.find_child("Head",true,false) as Node3D
     await swipe(cam.unproject_position(head.global_position), -0.22)
     check(!travel.InTransit and travel.Current == 5, "stroking turned a page")

@@ -27,7 +27,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (Launch.Mode != EntryMode.Play || _current is not { } world) return;
         var mode = world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
         double step = _clock.Advance(seconds, mode);
-        if (step == 0 || world.Active.Food is not { } food) return;
+        if (step == 0 || world.Travel.Moving || world.Active.Food is not { } food) return;
 
         // A result captures immediately. Finish every timer before publishing the frame.
         bool fruitReady = food.Basket.Advance(step);
@@ -58,8 +58,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private WorldSnapshot Sample()
     {
         var world = _current ?? throw new InvalidOperationException("No stage is attached.");
-        // Preserve the last meadow pose and props while another surface is active.
-        if (world.Active is not Meadow place)
+        // The travelling pose is relative to the moving camera, never a saved landing.
+        if (world.Travel.Moving || world.Active != world.Layout.Resolve(world.Travel.Current))
             return _state with { ActiveSeconds = _clock.ActiveSeconds, Route = world.Travel.State };
         var position = world.GetNode<LeafCarry>("Target/Carry").RestPosition;
         var mode = world.GetNode<GreetingDirector>("Greeting").Visible ? MeadowMode.Greeting
@@ -71,9 +71,9 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             Mode = mode,
             Position = new(position.X, position.Z),
             Trail = world.GetNode<LeafTravel>("Target/Travel").Capture(),
-            Ball = place.Ball!.Capture(),
-            Basket = place.Food!.Basket.Capture(),
-            Cup = place.Food!.Cup.Capture(),
+            Ball = world.Active.Ball?.Capture() ?? _state.Ball,
+            Basket = world.Active.Food?.Basket.Capture() ?? _state.Basket,
+            Cup = world.Active.Food?.Cup.Capture() ?? _state.Cup,
             Choice = world.Pointer.Choice
         };
         if (!snapshot.IsValid()) throw new InvalidOperationException("Inconsistent meadow snapshot.");
@@ -112,7 +112,11 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (snapshot != null) Restore(snapshot);
         Connect(place);
         hand.Bind(world);
-        if (snapshot != null) world.Travel.Restore(snapshot.Route);
+        if (snapshot != null)
+        {
+            world.Travel.Restore(snapshot.Route);
+            if (snapshot.Mode == MeadowMode.Close) world.Camera.RestoreClose();
+        }
         world.GetNode<WorldHud>("../WorldHud").Bind(world);
         return epoch;
 
@@ -191,7 +195,6 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         place.Ball!.Restore(snapshot.Ball);
         place.Food!.Basket.Restore(snapshot.Basket, snapshot.Choice);
         place.Food!.Cup.Restore(snapshot.Cup, snapshot.Choice);
-        if (snapshot.Mode == MeadowMode.Close) world.Camera.RestoreClose();
     }
 
     internal WorldStage Replace()

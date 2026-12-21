@@ -5,7 +5,7 @@ namespace Pets;
 // A location supplies a floor. A care station, scenery and play partners are optional.
 public partial class LocationView : Node3D
 {
-    internal WorldStage Stage => GetParent<WorldStage>();
+    internal WorldStage Stage => GetParent() as WorldStage ?? GetParent().GetParent<WorldStage>();
     internal PlayArea Area { get; private set; } = null!;
     internal FeedingView? Food { get; private set; }
     internal BallBody? Ball { get; private protected set; }

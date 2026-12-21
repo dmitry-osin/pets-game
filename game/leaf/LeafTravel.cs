@@ -75,6 +75,34 @@ public partial class LeafTravel : Node
         _marker = marker;
     }
 
+    internal void BeginCrossing()
+    {
+        Stop();
+        _gaze.Observe(null);
+        SetPhysicsProcess(false);
+    }
+
+    internal bool FaceCrossing(Vector3 tangent, WorldLayout layout, float dt, float speed)
+    {
+        if (!_touch.ReadyToWalk()) return false;
+        float turn = _trail.TurnAlong(tangent, dt);
+        _motion.SetPace(Mathf.Clamp(0.65f + speed * 0.04f, 0.65f, 1.45f), -turn);
+        if (Mathf.Abs(turn) < 0.36f) return true;
+        _trail.Guide(Front, Vector3.Zero, layout, _pet, dt);
+        return false;
+    }
+
+    internal void Cross(Vector3 position, Vector3 shift, WorldLayout layout, float dt)
+    {
+        _trail.Guide(position, shift, layout, _pet, dt);
+    }
+
+    internal void EndCrossing()
+    {
+        Stop();
+        SetPhysicsProcess(true);
+    }
+
     internal void EnterSurface()
     {
         _pet.GlobalPosition = _area.NearestFree(_pet.GlobalPosition, Footprint());

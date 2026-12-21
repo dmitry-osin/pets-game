@@ -22,6 +22,8 @@ internal partial class TrailPose : SkeletonModifier3D
     private int _skull;
     private bool _started;
     private bool _travelling;
+    private WorldLayout? _crossing;
+    private Vector3 _stride;
 
     private sealed class Link
     {
@@ -78,6 +80,7 @@ internal partial class TrailPose : SkeletonModifier3D
 
     internal void Replant()
     {
+        _crossing = null;
         foreach (var link in _links)
         {
             link.Point = GlobalPosition + link.Rest + link.Offset;
@@ -201,8 +204,54 @@ internal partial class TrailPose : SkeletonModifier3D
         bool pivot = front.DistanceTo(Front) < 0.48f * dt || (front - _links[1].Point).Dot(heading) < 0;
         ResolvePose(area, origin, pivot, dt);
 
+        CommitPose(pet, front);
+    }
+
+    public float TurnAlong(Vector3 tangent, float dt)
+    {
+        _started = _travelling = true;
+        float desired = Forward.SignedAngleTo(tangent with { Y = 0 }, Vector3.Up);
+        _heading = Mathf.RotateToward(_heading, desired, 7 * dt);
+        float turn = Mathf.AngleDifference(_heading, desired);
+        TurnNeck(Mathf.Clamp(turn, -0.36f, 0.36f), dt);
+        return turn;
+    }
+
+    // Previous support points move with the scenery. Limit the bend of each
+    // joint and shorten the horizontal stride on slopes to retain body length.
+    public void Guide(Vector3 front, Vector3 shift, WorldLayout layout, Node3D pet, float dt)
+    {
+        _crossing = layout;
+        _stride = front - (Front + shift);
+        var origin = pet.GlobalPosition + shift;
+        for (int i = 0; i < _links.Length; i++)
+        {
+            var link = _links[i];
+            link.Left.Plant += shift;
+            link.Right.Plant += shift;
+            if (i == 0)
+            {
+                link.Point = front;
+                link.Yaw = _heading;
+                continue;
+            }
+            var prev = _links[i - 1];
+            var delta = prev.Point - (origin + link.Rest + link.Offset);
+            float target = Forward.SignedAngleTo(delta with { Y = 0 }, Vector3.Up);
+            float yaw = Mathf.RotateToward(link.Yaw, target, 9 * dt);
+            link.Yaw = Mathf.RotateToward(prev.Yaw, yaw, 0.48f);
+            var step = Forward.Rotated(Vector3.Up, link.Yaw) * link.Spacing;
+            step.Y = prev.Point.Y + layout.Origin.Y - layout.Floor(layout.Origin.X + prev.Point.X - step.X);
+            link.Point = prev.Point - step.Normalized() * link.Spacing;
+            link.Point.Y = layout.Floor(layout.Origin.X + link.Point.X) - layout.Origin.Y;
+        }
+        CommitPose(pet, front);
+    }
+
+    private void CommitPose(Node3D pet, Vector3 front)
+    {
         // A viewer behind the pet should not pull its head over either shoulder.
-        var axis = front - _links[1].Point;
+        var axis = (front - _links[1].Point) with { Y = 0 };
         float viewer = axis.SignedAngleTo(Vector3.Back, Vector3.Up);
         _restYaw = Mathf.Clamp(viewer, -0.95f, 0.95f) * (1 - Mathf.SmoothStep(1.6f, 2.9f, Mathf.Abs(viewer)));
 
@@ -350,10 +399,49 @@ internal partial class TrailPose : SkeletonModifier3D
         return yaw;
     }
 
+    // The camera crossing compresses distance much more than the walk cycle.
+    // Land slightly ahead, hold the contact in landscape coordinates and lift
+    // before exceeding reach instead of dragging the paw along the boards.
+    private Vector3 BridgeStep(WorldLayout path, Foot foot, Vector3 point, Link link, float dt)
+    {
+        float height = point.Y - (foot.Rest.Y + link.Point.Y);
+        if (foot.Grounded)
+        {
+            if (height <= 0.001f && foot.Plant.DistanceTo(point) < 0.20f)
+                return foot.Plant;
+            foot.Grounded = false;
+            foot.Step = 1;
+        }
+
+        if (foot.Step > 0)
+        {
+            height = Mathf.Max(height, 0.045f * Mathf.Sin(Mathf.Pi * (0.1f + 0.8f * foot.Step)));
+            foot.Step = Mathf.Max(0, foot.Step - 12 * dt);
+        }
+        else if (height < 0.001f)
+        {
+            point += (_stride * 0.5f).LimitLength(0.17f);
+            height = 0;
+            foot.Grounded = true;
+        }
+
+        point.Y = foot.Rest.Y + height + path.Floor(path.Origin.X + point.X) - path.Origin.Y;
+        if (foot.Grounded) foot.Plant = point;
+        return point;
+    }
+
     private void PlaceFoot(Skeleton3D rig, Foot foot, Link link, Basis rotation, float dt)
     {
         var pose = rig.GetBoneGlobalPose(foot.Bone);
         var point = GlobalPosition + link.Rest + link.Offset + rotation * (pose.Origin - link.Rest);
+        if (_crossing is { } path)
+        {
+            pose.Origin = BridgeStep(path, foot, point, link, dt) - GlobalPosition;
+            pose.Basis = rotation * pose.Basis;
+            rig.SetBoneGlobalPose(foot.Bone, pose);
+            return;
+        }
+
         // A planted foot must never stay behind when the whole pet is moved.
         if (Suspended)
         {

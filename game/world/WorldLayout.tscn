@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/WorldLayout.cs" id="layout"]
+[ext_resource type="PackedScene" path="res://house/Bedroom.tscn" id="Bedroom"]
+[ext_resource type="PackedScene" path="res://house/Kitchen.tscn" id="Kitchen"]
+[ext_resource type="PackedScene" path="res://house/Studio.tscn" id="Studio"]
+[ext_resource type="PackedScene" path="res://garden/Pots.tscn" id="Pots"]
+[ext_resource type="PackedScene" path="res://garden/Orchard.tscn" id="Orchard"]
+
+[node name="Layout" type="Node3D"]
+script = ExtResource("layout")
+
+[node name="Bedroom" parent="." instance=ExtResource("Bedroom")]
+position = Vector3(16, 3.8, 0)
+
+[node name="Kitchen" parent="." instance=ExtResource("Kitchen")]
+position = Vector3(32, 1.15, 0)
+
+[node name="Studio" parent="." instance=ExtResource("Studio")]
+position = Vector3(48, 1.15, 0)
+
+[node name="Pots" parent="." instance=ExtResource("Pots")]
+position = Vector3(64, 0, 0)
+
+[node name="Orchard" parent="." instance=ExtResource("Orchard")]
+position = Vector3(80, 0, 0)
+
+[node name="Spring" type="Marker3D" parent="."]
+position = Vector3(72, 0, -3.2)

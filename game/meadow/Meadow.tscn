@@ -153,6 +153,12 @@ shape = SubResource("Ground")
 
 [node name="Obstacles" type="StaticBody3D" parent="PlayArea"]
 
+[node name="Left" type="Marker3D" parent="PlayArea"]
+position = Vector3(-4, 0, -2.29)
+
+[node name="Right" type="Marker3D" parent="PlayArea"]
+position = Vector3(4, 0, -0.2)
+
 [node name="Bush" type="CollisionShape3D" parent="PlayArea/Obstacles"]
 position = Vector3(-2.55, 0.75, -0.85)
 shape = SubResource("Shrub")

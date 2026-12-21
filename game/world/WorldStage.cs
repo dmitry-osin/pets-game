@@ -22,8 +22,7 @@ public partial class WorldStage : Node3D
     private LeafBall _play = null!;
     private LeafActivity _activity = null!;
     private HintView _hints = null!;
-    private LocationView _meadow = null!;
-    private LocationView? _standIn;
+    internal WorldLayout Layout { get; private set; } = null!;
 
     public override void _EnterTree()
     {
@@ -32,6 +31,7 @@ public partial class WorldStage : Node3D
         Pointer = GetNode<PointerRouter>("PointerRouter");
         Audio = GetNode<MeadowAudio>("MeadowAudio");
         Travel = GetNode<TravelDirector>("Travel");
+        Layout = GetNode<WorldLayout>("Layout");
     }
 
     public override void _Ready()
@@ -41,27 +41,34 @@ public partial class WorldStage : Node3D
         _activity = Pet.GetNode<LeafActivity>("Activity");
         _hints = GetNode<HintView>("Wish/View");
         Pointer.GroundClicked += _travel.GoTo;
-        _meadow = GetNode<LocationView>("Meadow");
-        Bind(Active ?? _meadow);
+        Bind(Active ?? Layout.Resolve(Location.Meadow));
     }
 
-    // One reusable test floor until WorldLayout provides the five other locations.
-    internal void ShowStandIn(Location place)
+    internal void Enter(Location place)
     {
-        if (place == Location.Meadow)
+        var next = Layout.Resolve(place);
+        if (next != Active)
         {
-            Activate(_meadow);
-            return;
+            Audio.Unbind();
+            Leaving?.Invoke();
+            Layout.Settle(place);
+            Bind(next);
+            _travel.EnterSurface();
+            Entered?.Invoke(next);
         }
-        _standIn ??= GD.Load<PackedScene>("res://world/PageStandIn.tscn").Instantiate<LocationView>();
-        _standIn.GetNode<Sprite3D>("Scenery/Sign").Frame = (int)place;
-        Activate(_standIn);
+        else
+        {
+            Layout.Settle(place);
+            BindInteraction(Active);
+            _travel.EnterSurface();
+        }
     }
 
     // Keep scenery alive while the camera passes through. Retargeting doesn't rebind gameplay.
     internal void BeginTravel()
     {
         ReleaseInteraction();
+        Active.ProcessMode = ProcessModeEnum.Disabled;
         Pointer.ProcessMode = ProcessModeEnum.Disabled;
         _hints.SetProcess(false);
         var loupe = GetNode<Loupe>("Loupe");
@@ -69,12 +76,12 @@ public partial class WorldStage : Node3D
         loupe.SetProcess(false);
     }
 
-    internal void EndTravel()
+    internal void EndTravel(Location place)
     {
         Pointer.ProcessMode = ProcessModeEnum.Inherit;
         _hints.SetProcess(true);
         GetNode<Loupe>("Loupe").SetProcess(true);
-        BindInteraction(Active);
+        Enter(place);
     }
 
     private void ReleaseInteraction()

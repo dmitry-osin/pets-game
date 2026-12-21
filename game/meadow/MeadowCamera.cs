@@ -18,6 +18,13 @@ public partial class MeadowCamera : Camera3D
     private LeafTravel _travel = null!;
     private LeafGaze _gaze = null!;
     private float _pageOffset;
+    private Vector3 _pathOffset;
+
+    internal void FollowPath(Vector3 head, float t, int side)
+    {
+        float blend = Mathf.Sin(Mathf.Pi * t);
+        _pathOffset = new Vector3(head.X * 0.6f + side * 0.32f, head.Y, head.Z * 0.48f) * blend;
+    }
 
     internal void PanPage(float amount) => _pageOffset = amount;
     private TouchZones _touch = null!;
@@ -54,9 +61,9 @@ public partial class MeadowCamera : Camera3D
         if (View.Close) SetClose(false);
         _foreground.Clear();
         _interacting = false;
+        if (_zoom > 0) Transform = new(_homeBasis, _home);
         _zoom = _roll = _nuzzle = 0;
         _correction = Vector3.Zero;
-        Transform = new(_homeBasis, _home);
         UpdateLens(0);
     }
 
@@ -149,7 +156,7 @@ public partial class MeadowCamera : Camera3D
         var point = _target.Position;
         var offset = new Vector3(Edge(point.X / _halfSize.X) * 0.22f, 0,
             Edge(point.Z / _halfSize.Y) * 0.16f);
-        Position = Position.Lerp(_home + offset, 1 - Mathf.Exp(-FollowRate * dt));
+        Position = Position.Lerp(_home + offset + _pathOffset, 1 - Mathf.Exp(-FollowRate * dt));
     }
 
     private void Compose(float dt)
