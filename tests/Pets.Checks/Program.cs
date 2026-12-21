@@ -3,6 +3,16 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-17", WaterFillTests.StopAt1200),
+    ("02-17", WaterFillTests.StopAt750Cup),
+    ("02-17", WaterFillTests.PauseHalf),
+    ("02-17", WaterFillTests.Full),
+    ("02-17", WaterFillTests.FrameRates),
+    ("02-17", WaterFillTests.TopUpOnce),
+    ("02-17", WaterFillTests.Snapshot),
+    ("02-17", WaterFillTests.MixedSteps),
+    ("02-17", WaterFillTests.Restart),
+    ("02-17", WaterFillTests.InvalidInput),
     ("02-16", CareDayTests.OnlyAtContact),
     ("02-16", CareDayTests.DuplicateToken),
     ("02-16", CareDayTests.EitherOrder),
