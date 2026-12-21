@@ -96,8 +96,8 @@ func remains(portions: int) -> bool:
 
 func on_disk(data: Dictionary) -> int:
     if sip: return data.Cup.Portions
-    if data.Basket.Oldest == null: return -1
-    return data.Basket.Oldest.Portions
+    if data.Basket.Outside.is_empty(): return -1
+    return data.Basket.Outside[0].Remaining
 
 func wait_save(revision: int, portions: int) -> Dictionary:
     for i in 200:

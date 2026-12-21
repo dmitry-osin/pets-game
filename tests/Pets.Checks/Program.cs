@@ -3,6 +3,11 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-18", KitchenTests.FirstVisit),
+    ("02-18", KitchenTests.LegacySupplies),
+    ("02-18", KitchenTests.EmptyBeforeHome),
+    ("02-18", KitchenTests.TapIdle),
+    ("02-18", KitchenTests.DockDuringPlay),
     ("02-17", WaterFillTests.StopAt1200),
     ("02-17", WaterFillTests.StopAt750Cup),
     ("02-17", WaterFillTests.PauseHalf),

@@ -73,7 +73,9 @@ func run() -> void:
         await serve()
         await interruption()
         await finish()
-        await held_after_refill()
+        main = await another_meeting(main)
+        await held_to_empty()
+        main = await another_meeting(main)
         await switch_while_drinking()
         await placement()
         root.remove_child(main)
@@ -86,6 +88,20 @@ func run() -> void:
     print("14/Cup failures=", failures)
     await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
+
+func another_meeting(main: Node) -> Node:
+    root.remove_child(main)
+    main.queue_free()
+    var fresh := load("res://app/Main.tscn").instantiate() as Node
+    root.add_child(fresh)
+    pet = fresh.get_node("World/Target")
+    cam = fresh.get_node("World/Camera")
+    router = fresh.get_node("World/PointerRouter")
+    cup = fresh.get_node("World/Meadow/Cup")
+    model = cup.get_node("Mug")
+    basket = fresh.get_node("World/Meadow/Basket")
+    await frames(30)
+    return fresh
 
 func part(id: String) -> Node3D:
     return pet.find_child(id, true, false)
@@ -177,25 +193,21 @@ func finish() -> void:
     await frames(90)
     check(paused and cup.Level == 0 and model.global_transform == stopped, "pause last sip")
     key(KEY_SPACE)
-    for i in 150:
-        await process_frame
-        if cup.Level > 0: break
-    check(home.is_equal_approx(model.global_position) and cup.Level > 0 and cup.Level < 0.1, "return before refill")
-    await frames(41)
-    key(KEY_SPACE)
-    var partial: float = cup.Level
     await frames(150)
-    check(paused and partial > 0.2 and partial < 0.6 and cup.Level == partial, "pause refill")
+    check(!cup.visible and cup.Level == 0, "empty mug leaves the meadow")
     key(KEY_SPACE)
-    await frames(95)
-    check(cup.Level == 1 and home.is_equal_approx(model.global_position), "full again")
+    await frames(150)
+    check(paused and cup.Level == 0, "empty on pause")
+    key(KEY_SPACE)
+    await frames(195)
+    check(cup.Level == 0 and pet.get_node("../Layout/Kitchen/Cup").visible, "only manual filling")
+
+func held_to_empty() -> void:
     offer()
     await wait_level(0.75)
     key(KEY_ESCAPE)
     await frames(100)
-    check(not paused and cup.Level == 0.75, "cancel after refill")
-
-func held_after_refill() -> void:
+    check(not paused and cup.Level == 0.75, "cancel after one sip")
     button(mug(),true)
     move(screen("Mouth"))
     await wait_level(0.5)
@@ -210,7 +222,7 @@ func held_after_refill() -> void:
     await wait_level(0.25)
     await wait_level(0)
     await frames(330)
-    check(model.global_position.is_equal_approx(home) and cup.Level == 1, "an old press cannot take a refilled cup")
+    check(not cup.visible and cup.Level == 0, "an old press cannot take a returned cup")
     button(screen("Head"),false)
     check(router.CapturedId == 0, "release old press")
 
@@ -232,7 +244,7 @@ func placement() -> void:
         click(point(i+1))
         click(cam.unproject_position(Vector3(0.9 + i * 0.9,0,2.1)))
     await frames(190)
-    click(point(4))
+    click(point(3))
     move(cam.unproject_position(Vector3(-0.2,0,2.0)))
     key(KEY_ESCAPE)
     var bush := Vector3(-2.55,0,-0.85)

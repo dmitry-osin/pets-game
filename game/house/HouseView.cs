@@ -155,6 +155,7 @@ public partial class HouseView : CanvasLayer
     {
         _fromMap = false;
         _world.Map.Preview.Refresh(_world.Snapshot());
+        _world.Map.Preview.Kitchen(_stage.GetNode<Node3D>("House"));
         _world.Map.Preview.LightWindows(_stage.GetNode<Node3D>("House"), inside:true);
         _path = path;
         _duration = path.Short ? 0.47f : 1.28f;

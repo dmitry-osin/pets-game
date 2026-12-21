@@ -10,7 +10,7 @@ public partial class FeedingView : MeshInstance3D
     private const float ChewTime = 0.94f;
     private MeadowAudio _sound = null!;
 
-    private readonly Feeding _meal = new();
+    private Feeding _meal => _world.Meal;
     private readonly ImmediateMesh _hearts = new();
     private MeadowCamera _camera = null!;
     private CupView _cup = null!;
@@ -68,7 +68,7 @@ public partial class FeedingView : MeshInstance3D
 
     internal void Offer()
     {
-        if (Serving)
+        if (Serving || (_cup.Choosing && !_cup.Available))
             return;
         _grip = _camera.UnprojectPosition(Treat.GlobalPosition);
         _travel.FaceTreat(true);
@@ -159,6 +159,11 @@ public partial class FeedingView : MeshInstance3D
 
     private void FollowTreat()
     {
+        if (_cup.LookingInside && !_basket.Choosing)
+        {
+            _gaze.FruitAim = new Vector2(.27f, -.82f);
+            return;
+        }
         if (!_basket.Choosing && !_cup.Choosing && !Serving)
         {
             _gaze.FruitAim = null;

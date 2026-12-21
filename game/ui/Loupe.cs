@@ -88,6 +88,8 @@ public partial class Loupe : CanvasLayer
         var candidate = new Rect2(point.Clamp(Vector2.One * 14, edge).Round(), _button.Size);
         if (point.X > edge.X || (_clock != null && _clock.GetGlobalRect().Intersects(candidate)))
             point.X = center.X - side * 2.24f;
+        if (_feeding?.Cup.Sink?.Covers(new Rect2(point, _button.Size)) == true)
+            point.Y = center.Y + side*.3f;
         _button.Position = point.Clamp(Vector2.One * 14, edge).Round();
     }
 }

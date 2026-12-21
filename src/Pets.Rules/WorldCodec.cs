@@ -46,7 +46,7 @@ public static class WorldCodec
             WorldSnapshot? state;
             if (version < WorldSnapshot.CurrentVersion)
             {
-                if (root.TryGetProperty(nameof(WorldSnapshot.HouseSeen), out _) ||
+                if (version < 5 && root.TryGetProperty(nameof(WorldSnapshot.HouseSeen), out _) ||
                     version < 4 && root.TryGetProperty(nameof(WorldSnapshot.Route), out _)) return new(ReadStatus.Invalid);
                 var upgraded = JsonObject.Create(root)!;
                 if (version == 1)
@@ -63,7 +63,8 @@ public static class WorldCodec
                 }
                 if (version < 4)
                     upgraded[nameof(WorldSnapshot.Route)] = JsonSerializer.SerializeToNode(RouteSnapshot.Initial, Options);
-                upgraded[nameof(WorldSnapshot.HouseSeen)] = false;
+                if (version < 5) upgraded[nameof(WorldSnapshot.HouseSeen)] = false;
+                if (!UpgradeKitchen(upgraded)) return new(ReadStatus.Invalid);
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
             }
             else state = root.Deserialize<WorldSnapshot>(Options);
@@ -73,5 +74,51 @@ public static class WorldCodec
         {
             return new(ReadStatus.Invalid);
         }
+    }
+
+    private static bool UpgradeKitchen(JsonObject doc)
+    {
+        if (doc["Basket"] is not JsonObject old || doc["Cup"] is not JsonObject mug ||
+            doc["Choice"] is not JsonValue field || !field.TryGetValue<int>(out int choice)) return false;
+        var basket = old.Deserialize<BasketSnapshot>(Options);
+        var cup = mug.Deserialize<LegacyCup>(Options);
+        if (!basket.Valid || !cup.Valid) return false;
+        var selected = (MeadowChoice)choice;
+        if (selected == MeadowChoice.Cup && cup.Portions == 0 ||
+            selected > MeadowChoice.Cup && !basket.Has(selected)) return false;
+
+        var stock = new Pantry().Capture();
+        var fruit = stock.Outside.ToBuilder();
+        void Add(GrassApple apple)
+        {
+            var id = new Guid(fruit.Count + 1, 0, 0, new byte[8]);
+            fruit.Add(new(id, FruitKind.Apple, Location.Meadow, FruitUse.Free, apple.Portions, false, apple.Position));
+        }
+        foreach (var apple in new[] { basket.Oldest, basket.Next, basket.Last })
+            if (apple.HasValue) Add(apple.Value);
+        int whole = 0;
+        AppleSeat[] seats = [basket.First, basket.Second, basket.Third];
+        for (int i = 0; i < seats.Length; i++)
+        {
+            int left = seats[i].Portions;
+            if (left == 0) continue;
+            bool intact = left == Basket.Portions;
+            if (selected == MeadowChoice.Seat1 + i)
+                doc["Choice"] = (int)(intact ? MeadowChoice.Seat1 + whole : MeadowChoice.Loose1 + fruit.Count);
+            if (intact) whole++;
+            else Add(new(left, new(-3.85f + 0.62f * i, 2.19f)));
+        }
+        stock = stock with { Counts = stock.Counts.SetItem((int)FruitKind.Apple, whole.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            Outside = fruit.ToImmutable() };
+        doc["Basket"] = JsonSerializer.SerializeToNode(stock, Options);
+        var route = doc["Route"]?.Deserialize<RouteSnapshot>(Options);
+        if (route is not { Valid: true }) return false;
+        bool relocated = route.Visited(new(Location.Kitchen));
+        var selection = (MeadowChoice)doc["Choice"]!.GetValue<int>();
+        if (route.InTransit || route.Origin.Place != Location.Meadow ||
+            relocated && selection is >= MeadowChoice.Cup and <= MeadowChoice.Seat3)
+            doc["Choice"] = (int)MeadowChoice.None;
+        doc["Cup"] = JsonSerializer.SerializeToNode(new CupSnapshot(cup.Portions, relocated ? null : cup.Position), Options);
+        return true;
     }
 }

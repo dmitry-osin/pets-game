@@ -82,6 +82,7 @@ internal static class RouteTests
         var doc = JsonNode.Parse(WorldCodec.Encode(state))!.AsObject();
         ReadResult Decode() => WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc));
         doc.AsObject().Remove("HouseSeen");
+        KitchenTests.Legacy(doc);
         doc["Version"] = 3;
         Check(Decode().Status == ReadStatus.Invalid, "Mixed version accepted.");
         doc.Remove("Route");

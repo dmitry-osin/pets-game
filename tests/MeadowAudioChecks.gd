@@ -171,6 +171,6 @@ func check_drink() -> void:
         if last == 0: break
     check(sips == 4, "four separate sips")
     await wait_for(1.8)
-    check(sound.get_node("fill").playing, "water returns")
+    check(!sound.get_node("fill").playing, "no automatic water")
     await wait_for(2)
-    check(cup.Level == 1 and sound.get_node("refill").playing, "spark when full")
+    check(cup.Level == 0 and !sound.get_node("refill").playing, "no refill sound for empty mug")

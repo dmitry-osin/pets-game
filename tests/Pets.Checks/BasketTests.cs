@@ -2,6 +2,8 @@ using Pets.Rules;
 
 namespace Pets.Checks;
 
+// Preserve the 0.1 exchange and generation checks for legacy worlds.
+// Current finite stock and migration are covered by PantryTests and KitchenTests.
 internal static class BasketTests
 {
     private static void Check(bool ok, string message)

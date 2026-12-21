@@ -65,7 +65,7 @@ func run() -> void:
         for pass_index in 2:
             if pass_index:
                 # The isolated replay returns to the title. Start another storage-free
-                # session for the second refill case instead of resetting a profile.
+                # session for the second interruption case instead of resetting a profile.
                 await start_session()
                 await frames(65)
             click(Vector2(350, 300))
@@ -81,7 +81,7 @@ func run() -> void:
         await frames(54)
         meadow = current_scene.get_node("World")
         check(not meadow.get_node("Greeting").visible, "new greeting finished")
-        check(not meadow.has_node("Meadow/Basket/Apple4"), "no late refills")
+        check(not meadow.has_node("Meadow/Basket/Apple4"), "no late refills in a storage-free session")
         check(not meadow.get_node("Target/Voice").playing, "no late voice")
         close_request()
         press("Confirm/Cancel")
@@ -199,11 +199,11 @@ func care_and_replay(index: int) -> void:
     root.focus_entered.emit()
     button(motion.position, false)
     check(paused and meadow.get_node("PointerRouter").CapturedId == 0, "lost capture")
-    check(basket.has_node("Apple4") and not basket.has_node("Apple5"), "refill pending")
+    check(!basket.has_node("Apple4") and apple.get_node("Bite1").visible, "no replacement while paused")
     if index == 1:
         press("Resume")
         await frames(190)
-        check(basket.has_node("Apple5") and not basket.has_node("Apple6"), "one refill")
+        check(!basket.has_node("Apple4") and apple.get_node("Bite1").visible, "no replacement after resume")
         key(KEY_SPACE)
     press("Resume")
     await frames(10)

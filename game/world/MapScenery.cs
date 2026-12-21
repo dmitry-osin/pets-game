@@ -13,7 +13,7 @@ internal sealed class MapScenery
     private readonly List<Node3D> _trees = [];
     private readonly MeshInstance3D[] _ripples = new MeshInstance3D[6];
     private readonly Node3D[] _apples = new Node3D[3];
-    private readonly Node3D _ball;
+    private readonly Node3D _ball, _basket, _cup;
     private readonly DirectionalLight3D _sun;
     private readonly Node3D _house;
 
@@ -63,13 +63,13 @@ internal sealed class MapScenery
         Prop(meadow, "bush", new(4.5f,0,-3.3f), 2.45f);
         Prop(meadow, "mushroom", new(-4.4f,0,-3), 2.3f);
         _ball = Model(meadow,"ball/red_ball",Vector3.Zero,4.3f);
-        Model(meadow,"care/basket",new(2.7f,0.23f,-1.2f),2.65f);
+        _basket = Model(meadow,"care/basket",new(2.7f,0.23f,-1.2f),2.65f);
         for (int i = 0; i < 3; i++)
             _apples[i] = Model(meadow,"care/apple",new(2.7f+(i-1)*1.07f,i==1 ? 2.44f : 2,-1.2f),2.5f);
-        Model(meadow,"care/cup",new(4.41f,0.88f,1.76f),2.85f);
+        _cup = Model(meadow,"care/cup",new(4.41f,0.88f,1.76f),2.85f);
     }
 
-    private static Node3D Model(Node3D root, string file, Vector3 at, float size)
+    internal static Node3D Model(Node3D root, string file, Vector3 at, float size)
     {
         var prop = GD.Load<PackedScene>("res://"+file+".glb").Instantiate<Node3D>();
         root.AddChild(prop);
@@ -84,9 +84,10 @@ internal sealed class MapScenery
         _sun.LightEnergy = preview.Phase switch { DayPhase.Morning => 0.83f, DayPhase.Day => 0.99f, _ => 0.55f };
         preview.LightWindows(_house, inside:true);
         _ball.Position = new(-3.89f+preview.Ball.X*0.38f,2.01f,-0.65f+preview.Ball.Z*0.72f);
-        _apples[0].Visible = preview.Basket.First.Portions > 0;
-        _apples[1].Visible = preview.Basket.Second.Portions > 0;
-        _apples[2].Visible = preview.Basket.Third.Portions > 0;
+        preview.Kitchen(_house);
+        _basket.Visible = !preview.KitchenSeen;
+        _cup.Visible = _basket.Visible && preview.Cup.Portions > 0;
+        for (int i = 0; i < 3; i++) _apples[i].Visible = _basket.Visible && i < preview.Apples;
     }
 
     internal void Animate(float age)

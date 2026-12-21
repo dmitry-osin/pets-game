@@ -12,7 +12,20 @@ public readonly record struct LooseFruit(Guid Id, FruitKind Kind, Location Place
     int Remaining, bool Peeled, MeadowPoint? Position);
 
 public sealed record PantrySnapshot(ImmutableArray<string> Counts, ImmutableArray<LooseFruit> Outside,
-    FruitKind? Reserved);
+    FruitKind? Reserved)
+{
+    public bool Equals(PantrySnapshot? other) => other != null && Reserved == other.Reserved &&
+        Counts.AsSpan().SequenceEqual(other.Counts.AsSpan()) && Outside.AsSpan().SequenceEqual(other.Outside.AsSpan());
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Reserved);
+        foreach (var count in Counts) hash.Add(count);
+        foreach (var fruit in Outside) hash.Add(fruit);
+        return hash.ToHashCode();
+    }
+}
 
 public sealed class Pantry
 {

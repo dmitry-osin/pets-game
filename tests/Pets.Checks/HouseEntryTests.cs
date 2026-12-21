@@ -42,6 +42,7 @@ internal static class HouseEntryTests
         var doc = JsonNode.Parse(WorldCodec.Encode(state))!.AsObject();
         doc.Remove("HouseSeen");
         Check(WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).Status == ReadStatus.Invalid);
+        KitchenTests.Legacy(doc);
         doc["Version"] = 4;
         Check(WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).State == state with { HouseSeen = false });
     }

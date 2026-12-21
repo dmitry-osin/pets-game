@@ -9,12 +9,18 @@ internal static class WorldSnapshotTests
     private static WorldSnapshot Sample()
     {
         var initial = WorldSnapshot.New(Guid.NewGuid());
+        var p = new Pantry();
+        p.Reserve(FruitKind.Apple);
+        var apple = p.Take(FruitKind.Apple, Location.Meadow);
+        p.Bite(apple);
+        p.Bite(apple);
+        p.Settle(apple, Location.Meadow, new(0, 2));
         return initial with
         {
             Revision = 42, DaysLived = 17, Mode = MeadowMode.Explore, Position = new(-1, 0.3f),
             Trail = new(new(new(0.1f, 0), 0.22f), default, default, default, new(new(-0.1f, 0), 0), 0.3f, 0.5f),
-            Cup = new(3, new(1, -1), 0), Ball = new(3, 1),
-            Basket = initial.Basket with { Second = new(0, 1.75), Oldest = new(2, new(0, 2)) },
+            Cup = new(3, new(1, -1)), Ball = new(3, 1),
+            Basket = p.Capture(),
             Choice = MeadowChoice.Loose1, Ate = true, Drank = true
         };
     }
@@ -24,11 +30,11 @@ internal static class WorldSnapshotTests
         var sample = Sample();
         var initial = WorldSnapshot.New(sample.ProfileId);
         if (initial.Pet != new SessionStart(7, 3, Mood.Curious) || initial.DaysLived != 0 ||
-            initial.Pet != sample.Pet || initial.Cup.Portions != 4 || initial.Basket.First.Portions != 4)
+            initial.Pet != sample.Pet || initial.Cup.Portions != 4 || Pantry.Restore(initial.Basket).Count(FruitKind.Apple) != 3)
             throw new InvalidOperationException("The age and the elapsed days must be independent.");
 
         foreach (var state in new[] { initial, sample,
-            sample with { Mode = MeadowMode.Close, Choice = MeadowChoice.None, Cup = new(0, null, 1.25) } })
+            sample with { Mode = MeadowMode.Close, Choice = MeadowChoice.None, Cup = new(0, null) } })
         {
             var bytes = WorldCodec.Encode(state);
             var result = WorldCodec.Decode(bytes);
@@ -54,11 +60,11 @@ internal static class WorldSnapshotTests
             state with { ProfileId = Guid.Empty }, state with { DaysLived = -1 }, state with { Revision = -1 },
             state with { Pet = state.Pet with { Stage = 4 } }, state with { Position = new(45, 0) },
             state with { Ball = new(0, -2.6f) }, state with { Mode = (MeadowMode)99 },
-            state with { Mode = MeadowMode.Close }, state with { Choice = MeadowChoice.Seat2 },
-            state with { Choice = MeadowChoice.Loose2 }, state with { Cup = new(5, null, 0) },
-            state with { Cup = new(0, new(1, 1), 0) }, state with { Cup = new(2, null, 1) },
-            state with { Basket = state.Basket with { First = new(3, 2) } },
-            state with { Basket = state.Basket with { Oldest = null, Next = new(3, default) } },
+            state with { Mode = MeadowMode.Close }, state with { Choice = MeadowChoice.Seat3 },
+            state with { Choice = MeadowChoice.Loose2 }, state with { Cup = new(5, null) },
+            state with { Cup = new(0, new(1, 1)) }, state with { Cup = new(2, null, true) },
+            state with { Basket = state.Basket with { Counts = state.Basket.Counts.SetItem(0, "-1") } },
+            state with { Basket = state.Basket with { Outside = [state.Basket.Outside[0], state.Basket.Outside[0]] } },
             state with { Trail = state.Trail!.Value with { Neck = 5 } }
         })
         {
@@ -89,18 +95,17 @@ internal static class WorldSnapshotTests
     public static void Care()
     {
         var state = Sample();
-        var basket = Basket.Restore(state.Basket);
-        if (basket.At(1) != null || basket.Outside.Count != 1 || basket.Bite(basket.Outside[0].Id) != 1)
+        var basket = Pantry.Restore(state.Basket);
+        if (basket.Outside.Count != 1 || basket.Bite(basket.Outside[0].Id) != 1)
             throw new InvalidOperationException("Apple or bite count was reset.");
-        if (!basket.Refill(1, basket.Generation(1)) || basket.At(1)!.Id == basket.Outside[0].Id)
-            throw new InvalidOperationException("Restored fruit identifiers collided.");
+        if (basket.Count(FruitKind.Apple) != 2) throw new InvalidOperationException("Wrong apple count.");
         var cup = Cup.Restore(state.Cup);
         if (!cup.Available || cup.Level != 0.75) throw new InvalidOperationException("Water changed.");
-        var empty = Cup.Restore(new(0, null, 0.5));
-        if (empty.Available || empty.Returning || empty.Level != 0.25)
+        var empty = Cup.Restore(new(0, null));
+        if (empty.Available || empty.Returning || empty.Level != 0)
             throw new InvalidOperationException("Restored an empty cup in the child's hand.");
         empty.Tick(1.5);
-        if (!empty.Available || empty.Level != 1) throw new InvalidOperationException("Refill lost.");
+        if (empty.Available || empty.Level != 0) throw new InvalidOperationException("Empty cup refilled itself.");
     }
 
     private static void Reject(byte[] data)

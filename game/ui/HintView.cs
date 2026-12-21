@@ -21,8 +21,18 @@ public partial class HintView : Control
     private TextureRect _picture = null!;
     private LeafGaze _gaze = null!;
     private WorldStage _world = null!;
-    private float _inviteTime = -1;
+    private float _inviteTime = -1, _tapDelay = 12;
     public bool Inviting { get; private set; }
+
+    public bool TapHint { get; private set; }
+
+    internal void InviteTap()
+    {
+        EndInvitation();
+        TapHint = true;
+        _tapDelay = 20;
+        _inviteTime = 0;
+    }
 
     internal void InviteHome() => _inviteTime = 0;
     private Control _lens = null!;
@@ -90,8 +100,11 @@ public partial class HintView : Control
     {
         if (Inviting)
         {
+            bool kitchen = TapHint;
             EndInvitation();
-            _world.House.OpenOverview(TravelSource.Hint);
+            if (kitchen && _cup?.Sink is { } sink) sink.Highlight();
+            else if (kitchen) _world.House.OpenRoom(Location.Kitchen, TravelSource.Hint);
+            else _world.House.OpenOverview(TravelSource.Hint);
             return;
         }
         _state.Highlight();
@@ -134,7 +147,7 @@ public partial class HintView : Control
         return _activity.Wish switch
         {
             Activity.Apple when _basket?.ApplePosition == null => Activity.Idle,
-            Activity.Water when _cup?.Available != true => Activity.Idle,
+            Activity.Water when _cup is not { Visible: true, Available: true } => Activity.Idle,
             var wish => wish
         };
     }
@@ -142,6 +155,7 @@ public partial class HintView : Control
     internal void EndInvitation()
     {
         _inviteTime = -1;
+        TapHint = false;
         if (!Inviting) return;
         Inviting = false;
         _picture.Texture = _icon;
@@ -166,13 +180,14 @@ public partial class HintView : Control
         {
             Inviting = true;
             _age = _pulse = 0;
-            _picture.Texture = GD.Load<Texture2D>("res://ui/home.svg");
+            _picture.Texture = GD.Load<Texture2D>(TapHint ? "res://ui/tap.svg" : "res://ui/home.svg");
         }
         _age += dt;
-        var direction = _gaze.Track(cottage.GlobalPosition + Vector3.Up*2.35f);
+        bool here = TapHint && _cup?.Sink != null;
+        var direction = _gaze.Track(here ? _cup!.Sink!.Seat : cottage.GlobalPosition + Vector3.Up*2.35f);
         float glance = 1 - Mathf.SmoothStep(1.05f,1.58f,_age%3.1f);
         _gaze.HomeGlance = new Vector2(direction.X*0.68f,0.54f)*glance;
-        WorldPreview.Windows(cottage, 1.2f + 0.4f*Mathf.Sin(3*_age));
+        if (!here) WorldPreview.Windows(cottage, 1.2f + 0.4f*Mathf.Sin(3*_age));
         _side = Mathf.Clamp(Size.Y * 0.145f, 84, 236);
         PlaceCloud(_camera.UnprojectPosition(_head.GlobalPosition));
         return true;
@@ -180,6 +195,12 @@ public partial class HintView : Control
 
     public override void _Process(double delta)
     {
+        if (_world.Travel.Current == Location.Meadow && !_world.Water.Available && !_world.Water.Returning &&
+            !_world.House.Opened && !_world.Map.Opened && !Inviting && _pointer.PageFree && _pointer.CapturedId == 0)
+        {
+            _tapDelay -= (float)delta;
+            if (_tapDelay <= 0) InviteTap();
+        }
         if (HomeInvitation((float)delta)) return;
         var wish = Suggestion();
         bool changed = _state.Wish != wish;
@@ -236,6 +257,13 @@ public partial class HintView : Control
         {
             float x = _lens.Position.X < head.X ? head.X + _side * 0.36f : head.X - _side * 1.36f;
             rect.Position = new Vector2(x, anchor.Y).Clamp(margin, edge);
+        }
+        if (_cup?.Sink?.Covers(rect) == true)
+        {
+            rect.Position = new Vector2(head.X - 1.65f*_side, head.Y - .3f*_side).Clamp(margin, edge);
+            if (_cup.Sink.Covers(rect) || Overlaps(rect))
+                rect.Position = new Vector2(head.X + .8f*_side, head.Y - .3f*_side).Clamp(margin, edge);
+            if (_cup.Sink.Covers(rect) || Overlaps(rect)) { Clear(); return; }
         }
         _cloud.Size = size;
         _cloud.PivotOffset = size * 0.5f;

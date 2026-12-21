@@ -164,7 +164,7 @@ public partial class LeafActivity : Node
             0 or 4 => c with { Suggestion = (turn == 0) == _sniffFirst ? Activity.Sniff : Activity.Survey },
             1 or 5 => c with { Wish = (turn == 1) == _restFirst ? Activity.Rest : Activity.Belly },
             2 => c with { Invite = true },
-            AfterPlay when c.Last == Activity.Explore && _cup?.Available == true => c with { Wish = Activity.Water },
+            AfterPlay when c.Last == Activity.Explore && _cup is { Visible: true, Available: true } => c with { Wish = Activity.Water },
             6 => c with { Suggestion = Activity.Explore },
             7 when c.Last == Activity.Explore && _basket?.ApplePosition != null => c with { Wish = Activity.Apple },
             _ => c

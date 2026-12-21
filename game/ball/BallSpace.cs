@@ -12,7 +12,7 @@ internal sealed class BallSpace
     private readonly PlayArea.Obstacle[] _avoid;
     private readonly float _radius;
     private readonly Vector2 _limit;
-    private const int LooseProps = 5;
+    private const int LooseProps = 7;
 
     internal BallSpace(LocationView meadow, float radius)
     {

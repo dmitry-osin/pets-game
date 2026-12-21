@@ -14,6 +14,8 @@ public partial class LeafGaze : Node
     private float _near;
     private bool _sniffed;
     private Vector2 _eyeTarget;
+    private float _splashTime;
+    internal void Splash() => _splashTime = .56f;
 
     internal Vector3? BallTarget { get; set; }
     internal Vector2? FruitAim { get; set; }
@@ -134,7 +136,9 @@ public partial class LeafGaze : Node
         _face.Look = _face.Look.Lerp(_eyeTarget, quick);
         _face.Interest = Mathf.Lerp(_face.Interest, interest, quick);
         _pose.Feelers = _face.Look;
-        _pose.Alert = _face.Interest;
+        _splashTime = Mathf.Max(0, _splashTime - dt);
+        float twitch = Mathf.Sin(29 * _splashTime) * _splashTime;
+        _pose.Alert = _face.Interest + 1.8f * twitch;
         float follow = 1 - Mathf.Exp(-5 * dt);
         float lead = Mathf.SmoothStep(0.08f, 0.23f, _attending);
         _pose.Aim = _pose.Aim.Lerp(aim * Mathf.Lerp(1, lead, interest), follow);

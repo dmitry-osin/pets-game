@@ -96,6 +96,7 @@ internal static class LaunchTests
         Check(WorldCodec.Decode(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(doc)).Status == ReadStatus.Invalid,
             "Missing audio accepted.");
         doc.AsObject().Remove("HouseSeen");
+        KitchenTests.Legacy(doc);
         doc["Version"] = 1;
         doc.AsObject().Remove("ActiveSeconds");
         doc.AsObject().Remove("Route");

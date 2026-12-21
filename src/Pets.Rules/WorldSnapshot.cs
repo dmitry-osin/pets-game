@@ -3,7 +3,7 @@ using System;
 namespace Pets.Rules;
 
 public enum MeadowMode { Greeting, Explore, Close }
-public enum MeadowChoice { None, Cup, Seat1, Seat2, Seat3, Loose1, Loose2, Loose3 }
+public enum MeadowChoice { None, Cup, Seat1, Seat2, Seat3, Loose1, Loose2, Loose3, Loose4, Loose5, Loose6 }
 
 public readonly record struct MeadowPoint(float X, float Z)
 {
@@ -55,18 +55,25 @@ public readonly record struct BasketSnapshot(AppleSeat First, AppleSeat Second, 
     };
 }
 
-public readonly record struct CupSnapshot(int Portions, MeadowPoint? Position, double RefillElapsed)
+internal readonly record struct LegacyCup(int Portions, MeadowPoint? Position, double RefillElapsed)
 {
     internal bool Valid => Portions == 0
-        ? Position == null && RefillElapsed >= 0 && RefillElapsed < Cup.FillSeconds
+        ? Position == null && RefillElapsed >= 0 && RefillElapsed < 2
         : Portions is > 0 and <= Cup.Portions && RefillElapsed == 0 && (Position?.Inside(0.38f) ?? true);
+}
+
+public readonly record struct CupSnapshot(int Portions, MeadowPoint? Position, bool AtSink = false, bool ToKitchen = false)
+{
+    internal bool Valid => Portions is >= 0 and <= Cup.Portions &&
+        (Position == null || Portions > 0 && !AtSink && Position.Value.Inside(0.38f)) &&
+        (!ToKitchen || Portions > 0 && !AtSink && Position == null);
 }
 
 public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, int DaysLived,
     SessionStart Pet, MeadowMode Mode, MeadowPoint Position, TrailSnapshot? Trail, MeadowPoint Ball,
-    BasketSnapshot Basket, CupSnapshot Cup, MeadowChoice Choice, bool Ate, bool Drank)
+    PantrySnapshot Basket, CupSnapshot Cup, MeadowChoice Choice, bool Ate, bool Drank)
 {
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
     public bool HouseSeen { get; init; }
     public RouteSnapshot Route { get; init; } = RouteSnapshot.Initial;
     public double ActiveSeconds { get; init; }
@@ -75,10 +82,9 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
     public static WorldSnapshot New(Guid profileId)
     {
         if (profileId == Guid.Empty) throw new ArgumentException("Missing profile id.", nameof(profileId));
-        var full = new AppleSeat(Rules.Basket.Portions, 0);
         return new(CurrentVersion, 0, profileId, 0, SessionStart.New(), MeadowMode.Greeting,
-            default, null, new(2.2f, 1.2f), new(full, full, full, null, null, null),
-            new(Rules.Cup.Portions, null, 0), MeadowChoice.None, false, false);
+            default, null, new(2.2f, 1.2f), new Pantry().Capture(),
+            new(Rules.Cup.Portions, null), MeadowChoice.None, false, false);
     }
 
     public bool IsValid() => Version == CurrentVersion && Revision is >= 0 and < long.MaxValue &&
@@ -89,7 +95,29 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
         Audio is { Master.Percent: >= 0 and <= 100, Leaf.Percent: >= 0 and <= 100,
             Effects.Percent: >= 0 and <= 100, Ambience.Percent: >= 0 and <= 100 } &&
         Position.Inside() && Trail is not { Valid: false } && Ball.Inside(0.43f) &&
-        Basket.Valid && Cup.Valid && Enum.IsDefined(Mode) &&
-        (Choice == MeadowChoice.None || Mode == MeadowMode.Explore &&
-            (Choice == MeadowChoice.Cup ? Cup.Portions > 0 : Basket.Has(Choice)));
+        Cup.Valid && Enum.IsDefined(Mode) &&
+        (!Cup.ToKitchen || Route.InTransit && Route.Target.Place == Location.Kitchen) &&
+        (!Cup.AtSink || Route.Visited(new(Location.Kitchen))) && ValidFood();
+
+    private bool ValidFood()
+    {
+        if (Basket == null || Basket.Reserved != null || !Enum.IsDefined(Choice)) return false;
+        Pantry pantry;
+        try { pantry = Pantry.Restore(Basket); }
+        catch (ArgumentException) { return false; }
+        int count = 0;
+        foreach (var fruit in pantry.Outside)
+        {
+            if (fruit.Use != FruitUse.Free || fruit.Position is not { } p || !p.Inside(0.24f)) return false;
+            if (fruit.Place == Route.Origin.Place) count++;
+        }
+        if (Choice == MeadowChoice.None) return true;
+        if (Mode != MeadowMode.Explore) return false;
+        if (Choice >= MeadowChoice.Loose1) return count > Choice - MeadowChoice.Loose1;
+        var home = Route.Visited(new(Location.Kitchen)) ? Location.Kitchen : Location.Meadow;
+        if (Choice == MeadowChoice.Cup)
+            return Route.Origin.Place == (Cup.Portions == 0 ? Location.Kitchen : home);
+        if (Route.Origin.Place != home) return false;
+        return pantry.Count(FruitKind.Apple) > Choice - MeadowChoice.Seat1;
+    }
 }

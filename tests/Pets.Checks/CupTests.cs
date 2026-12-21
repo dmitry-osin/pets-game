@@ -54,18 +54,21 @@ internal static class CupTests
         cup.Tick(Cup.ReturnSeconds * 0.9);
         Check(cup.Returning && cup.Level == 0 && !cup.Available, "Return empty.");
         cup.Tick(Cup.ReturnSeconds * 0.1 + 0.5);
-        Check(!cup.Returning && Math.Abs(cup.Level - 0.25) < 1e-6, "Fill at home only.");
+        Check(!cup.Returning && cup.Level == 0, "Return without automatic refill.");
         cup.Tick(10);
-        Check(cup.Available && cup.Level == 1, "Full and ready.");
+        Check(!cup.Available, "Wait for the tap.");
     }
 
     public static void PauseFill()
     {
         var cup = Drain();
-        cup.Tick(Cup.ReturnSeconds + 1);
-        cup.Tick(0);
-        Check(!cup.Available && cup.Level == 0.5, "Pause during refill.");
-        cup.Tick(1);
+        var tap = new KitchenTap();
+        tap.Dock(0);
+        tap.Open();
+        cup.Fill(tap.Advance(1.5));
+        cup.Fill(tap.Advance(0));
+        Check(cup.Level == 0.5, "Pause during refill.");
+        cup.Fill(tap.Advance(1.5));
         Check(cup.Level == 1, "Resume from half full.");
     }
 }

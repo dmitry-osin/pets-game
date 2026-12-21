@@ -124,9 +124,8 @@ func exercise() -> void:
         await follow("")
         ball.position = home
         await frames(75)
-        var refill := basket.get_node_or_null("Apple4") as Node3D
-        check(refill != null and refill.global_position.is_equal_approx(basket.get_node("Willow/Seat0").global_position),
-                "refill moved relative to basket during trip")
+        check(!basket.has_node("Apple4") and basket.get_node("Apple1").global_position.distance_to(Vector3(0,0,1.65)) < .26,
+                "loose apple stays put without refill during trip")
     for direction in [1,-1]:
         for i in 12:
             var expected := wrapi(current + direction,0,6)

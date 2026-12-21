@@ -9,14 +9,43 @@ internal sealed class WorldPreview
     internal RoutePoint Here { get; private set; }
     internal DayPhase Phase { get; private set; }
     internal MeadowPoint Ball { get; private set; }
-    internal BasketSnapshot Basket { get; private set; }
+    internal bool KitchenSeen { get; private set; }
+    internal int Apples { get; private set; }
+    internal CupSnapshot Cup { get; private set; }
 
     internal void Refresh(WorldSnapshot state)
     {
         Here = state.Route.Origin;
         Phase = WorldClock.PhaseAt(state.ActiveSeconds);
         Ball = state.Ball;
-        Basket = state.Basket;
+        KitchenSeen = state.Route.Visited(new(Location.Kitchen));
+        Cup = state.Cup;
+        Apples = (int)System.Numerics.BigInteger.Min(3, Pantry.Restore(state.Basket).Count(FruitKind.Apple));
+    }
+
+    internal void Kitchen(Node3D cottage)
+    {
+        var room = cottage.GetNode<Node3D>("Interior/KitchenSet");
+        var set = room.GetNodeOrNull<Node3D>("Furniture");
+        if (set == null)
+        {
+            room.GetNode<Node3D>("Table").Hide();
+            room.GetNode<Node3D>("Sink").Hide();
+            set = MapScenery.Model(room, "house/kitchen", Vector3.Zero, 1);
+            set.Name = "Furniture";
+            var seat = set.GetNode<Node3D>("PantryTable/BasketSeat");
+            MapScenery.Model(seat, "care/basket", Vector3.Zero, 1);
+            for (int i = 0; i < 3; i++)
+                MapScenery.Model(seat, "care/apple", new((i-1)*.39f, i==1 ? .84f : .69f, 0), 1);
+            MapScenery.Model(set, "care/cup", Vector3.Zero, 1).Name = "Mug";
+        }
+        var basket = set.GetNode<Node3D>("PantryTable/BasketSeat");
+        basket.Visible = KitchenSeen;
+        for (int i = 0; i < 3; i++) basket.GetChild<Node3D>(i+1).Visible = i < Apples;
+        var mug = set.GetNode<Node3D>("Mug");
+        mug.Visible = KitchenSeen || Cup.Portions == 0;
+        mug.GlobalPosition = set.GetNode<Node3D>(Cup.AtSink ? "Daisy/Dock" : "PantryTable/MugSeat").GlobalPosition;
+        mug.GetNode<Node3D>("Water").Visible = Cup.Portions != 0;
     }
 
     internal void LightWindows(Node3D cottage, bool inside = false) =>

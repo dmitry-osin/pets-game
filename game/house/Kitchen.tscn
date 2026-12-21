@@ -2,11 +2,50 @@
 
 [ext_resource type="Script" uid="uid://caro061phm0wf" path="res://world/LocationView.cs" id="place"]
 [ext_resource type="PackedScene" path="res://world/Surface.tscn" id="surface"]
+[ext_resource type="PackedScene" path="res://care/Basket.tscn" id="8_basket"]
+[ext_resource type="PackedScene" path="res://care/Cup.tscn" id="10_cup"]
+[ext_resource type="Script" path="res://care/FeedingView.cs" id="9_feeding"]
+[ext_resource type="PackedScene" path="res://house/kitchen.glb" id="furniture"]
+[ext_resource type="Script" path="res://house/KitchenSink.cs" id="sink"]
+
+[sub_resource type="StandardMaterial3D" id="Hearts"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+cull_mode = 2
+
+[sub_resource type="CylinderShape3D" id="FurnitureBase"]
+height = 1.1
+radius = 1.05
 
 [node name="Kitchen" type="Node3D"]
 script = ExtResource("place")
 
 [node name="PlayArea" parent="." instance=ExtResource("surface")]
+
+[node name="Obstacles" type="StaticBody3D" parent="PlayArea"]
+
+[node name="Table" type="CollisionShape3D" parent="PlayArea/Obstacles"]
+position = Vector3(-2.12, 0.55, -2.96)
+shape = SubResource("FurnitureBase")
+
+[node name="Sink" type="CollisionShape3D" parent="PlayArea/Obstacles"]
+position = Vector3(2.15, 0.55, -2.96)
+shape = SubResource("FurnitureBase")
+
+[node name="Furniture" parent="." instance=ExtResource("furniture")]
+
+[node name="Sink" type="Node3D" parent="."]
+script = ExtResource("sink")
+
+[node name="Basket" parent="." instance=ExtResource("8_basket")]
+
+[node name="Cup" parent="." instance=ExtResource("10_cup")]
+
+[node name="Feeding" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+material_override = SubResource("Hearts")
+script = ExtResource("9_feeding")
 
 [node name="Scenery" type="Node3D" parent="."]
 

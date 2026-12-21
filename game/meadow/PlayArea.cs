@@ -8,6 +8,7 @@ public partial class PlayArea : NavigationRegion3D
     internal readonly record struct Obstacle(Vector2 Center, float Radius);
 
     private Obstacle[] _obstacles = [];
+    private int _originalCount;
     public Vector2 HalfSize { get; private set; }
     internal Vector3 Gate(int direction) => GetNode<Marker3D>(direction < 0 ? "Left" : "Right").Position;
 
@@ -17,13 +18,25 @@ public partial class PlayArea : NavigationRegion3D
         HalfSize = new Vector2(floor.Size.X, floor.Size.Z) / 2;
         var shapes = GetNodeOrNull<StaticBody3D>("Obstacles");
         if (shapes == null) return;
-        _obstacles = new Obstacle[shapes.GetChildCount()];
+        _originalCount = shapes.GetChildCount();
+        _obstacles = new Obstacle[_originalCount];
         for (int i = 0; i < _obstacles.Length; i++)
         {
             var shape = shapes.GetChild<CollisionShape3D>(i);
             var position = ToLocal(shape.GlobalPosition);
             _obstacles[i] = new(new(position.X, position.Z), ((CylinderShape3D)shape.Shape).Radius);
         }
+    }
+
+    // Retire the temporary meadow props in both physics and the placement solver.
+    internal void Retire(string name)
+    {
+        var shape = GetNode<CollisionShape3D>("Obstacles/" + name);
+        if (shape.Disabled) return;
+        shape.Disabled = true;
+        var center = new Vector2(shape.Position.X, shape.Position.Z);
+        _obstacles = Array.FindAll(_obstacles, prop => prop.Center != center);
+        _routeObstacles = Array.FindAll(_routeObstacles, prop => prop.Center != center);
     }
 
     // Work on the floor plane in local metres. The caller supplies and receives world positions.
@@ -33,13 +46,22 @@ public partial class PlayArea : NavigationRegion3D
     // Temporary obstacles share the same floor-space solver as fixed props.
     internal Obstacle[] PlacementBuffer(int extra)
     {
-        var buffer = new Obstacle[_obstacles.Length + extra];
+        var buffer = new Obstacle[_originalCount + extra];
         _obstacles.CopyTo(buffer, extra);
         return buffer;
     }
 
-    internal Vector3 NearestFree(Vector3 point, float radius, Obstacle[] obstacles) =>
-        FindFree(point, radius, radius, obstacles);
+    internal Vector3 NearestFree(Vector3 point, float radius, Obstacle[] obstacles)
+    {
+        if (_obstacles.Length != _originalCount)
+        {
+            // Fixed-size buffers reserve trailing slots for the original furniture.
+            int start = obstacles.Length - _originalCount;
+            _obstacles.CopyTo(obstacles, start);
+            Array.Fill(obstacles, obstacles[0], start + _obstacles.Length, _originalCount - _obstacles.Length);
+        }
+        return FindFree(point, radius, radius, obstacles);
+    }
 
     // The baked region describes the small navigation agent. The pet also needs
     // clearance for its head and for the ball, which is not part of that bake.

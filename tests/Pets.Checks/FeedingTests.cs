@@ -11,11 +11,11 @@ internal static class FeedingTests
         if (!ok) throw new InvalidOperationException(message);
     }
 
-    private static Basket Start(Feeding feeding)
+    private static Pantry Start(Feeding feeding)
     {
-        var basket = new Basket();
-        basket.Select(0);
-        basket.Take();
+        var basket = new Pantry();
+        basket.Reserve(FruitKind.Apple);
+        basket.Take(FruitKind.Apple, Location.Meadow);
         feeding.Offer(Fruit);
         return basket;
     }
@@ -40,7 +40,7 @@ internal static class FeedingTests
         var f = new Feeding();
         var b = Start(f);
         var token = f.BeginPortion();
-        Check(f.Contact(token) && b.Bite(1) == 3, "One bite.");
+        Check(f.Contact(token) && b.Bite(b.Outside.Single().Id) == 3, "One bite.");
         Check(!f.Contact(token) && f.Chewing, "Reject duplicate.");
         f.Finish(token);
         Check(!f.Contact(token) && !f.Chewing, "Reject delayed duplicate.");
@@ -63,7 +63,7 @@ internal static class FeedingTests
         var b = Start(f);
         var token = f.BeginPortion();
         Check(f.Contact(token), "Accept.");
-        b.Bite(1);
+        b.Bite(b.Outside.Single().Id);
         f.Withdraw();
         Check(f.Chewing && !f.Contact(token), "Finish only the accepted bite.");
         f.Finish(token + 1);
@@ -73,6 +73,7 @@ internal static class FeedingTests
         Check(!f.Chewing && f.Item == default && b.Outside.Single().Remaining == 3, "Ready to lift.");
     }
 
+    // Legacy 0.1: automatic exchange only existed before the common pantry.
     public static void EatAfterExchange()
     {
         var b = new Basket();

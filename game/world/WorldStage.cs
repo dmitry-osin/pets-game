@@ -8,6 +8,13 @@ namespace Pets;
 public partial class WorldStage : Node3D
 {
     private readonly HashSet<LocationView> _inactive = [];
+    internal Pantry Stock { get; set; } = new();
+    internal Cup Water { get; set; } = new();
+    internal Feeding Meal { get; } = new();
+    internal bool KitchenSeen { get; set; }
+    internal bool CarryCup { get; set; }
+    internal FeedingView MeadowFood => Layout.Resolve(Location.Meadow).Food!;
+    internal FeedingView KitchenFood => Layout.Resolve(Location.Kitchen).Food!;
     internal event Action? Leaving;
     internal event Action<LocationView>? Entered;
     public long Session { get; internal set; }
@@ -57,6 +64,23 @@ public partial class WorldStage : Node3D
             Audio.Unbind();
             Leaving?.Invoke();
             Layout.Settle(place);
+            if (place == Location.Kitchen)
+            {
+                var move = FirstKitchen.Arrive(CarryCup, KitchenSeen);
+                KitchenSeen = true;
+                if (move.BasketToTable)
+                {
+                    MeadowFood.Basket.Refresh(true);
+                    KitchenFood.Basket.Refresh(true, sparkle: true);
+                    MeadowFood.Cup.Hide();
+                    var area = Layout.Resolve(Location.Meadow).Area;
+                    area.Retire("Cup");
+                    area.Retire("Basket");
+                }
+                KitchenFood.Cup.Arrive(CarryCup, move.CupToTable);
+            }
+            if (place == Location.Kitchen && !Water.Available) KitchenFood.Cup.Sink!.Highlight();
+            CarryCup = false;
             Bind(next);
             _travel.EnterSurface();
             Entered?.Invoke(next);
@@ -72,7 +96,11 @@ public partial class WorldStage : Node3D
     // Keep scenery alive while the camera passes through. Retargeting doesn't rebind gameplay.
     internal void BeginTravel()
     {
+        if (Travel.Target == Location.Kitchen && Active == Layout.Resolve(Location.Meadow)
+            && Active.Food?.Cup is { Choosing: true, Available: true, Serving: false })
+            CarryCup = true;
         ReleaseInteraction();
+        Active.Food?.Cup.Leave();
         Active.ProcessMode = ProcessModeEnum.Disabled;
         Pointer.ProcessMode = ProcessModeEnum.Disabled;
         _hints.SetProcess(false);

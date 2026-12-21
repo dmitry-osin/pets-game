@@ -55,6 +55,11 @@ internal sealed class ToySets(Node3D interior)
         // The same room meshes are used for the cutaway and the playable interior.
         var room = (Node3D)interior.GetNode<Node3D>(place + "Set").Duplicate();
         room.Position = Vector3.Zero;
+        if (place == Location.Kitchen)
+        {
+            room.GetNode<Node3D>("Table").Hide();
+            room.GetNode<Node3D>("Sink").Hide();
+        }
         root.AddChild(room);
         root.AddChild(new OmniLight3D
         {

@@ -9,11 +9,14 @@ public partial class CupView : Node3D
     private const float Height = 0.222f;
     private static readonly StringName Fill = "fill";
     private static readonly StringName Slope = "slope";
-    private Cup _cup = new();
+    private WorldStage _world = null!;
+    private Cup _cup => _world.Water;
+    internal KitchenSink? Sink { get; private set; }
+    internal bool CanPick => Visible && (Available || Sink != null && !_cup.Returning);
     private readonly FruitGlow _glow = new();
     private MeadowAudio _sound = null!;
     private Vector3 _lastSlosh;
-    private readonly MeshInstance3D[] _drops = new MeshInstance3D[5];
+    private MeshInstance3D _noseDrop = null!;
     private PlayArea _area = null!;
     private BasketView _basket = null!;
     private MeadowCamera _camera = null!;
@@ -29,7 +32,7 @@ public partial class CupView : Node3D
     [Export] public SphereMesh Droplet { get; set; } = null!;
     public double Level => _cup.Level;
     internal Node3D Model { get; private set; } = null!;
-    internal Vector3 Rest => Available ? _rest : _home;
+    internal Vector3 Rest => _rest;
     internal bool Choosing { get; private set; }
     internal bool Dragging { get; private set; }
     internal bool Serving { get; private set; }
@@ -41,11 +44,22 @@ public partial class CupView : Node3D
         _basket = GetNode<BasketView>("../Basket");
         _camera = GetParent<LocationView>().Stage.Camera;
         _area = GetNode<PlayArea>("../PlayArea");
-        var seat = _area.GetNode<CollisionShape3D>("Obstacles/Cup");
-        _home = seat.GlobalPosition + Vector3.Up * (Height - ((CylinderShape3D)seat.Shape).Height / 2);
-        _sound = GetParent<LocationView>().Stage.Audio;
+        var place = GetParent<LocationView>();
+        _world = place.Stage;
+        Sink = place.GetNodeOrNull<KitchenSink>("Sink");
+        if (Sink != null)
+        {
+            _home = place.ToLocal(place.GetNode<Node3D>("Furniture/PantryTable/MugSeat").GlobalPosition);
+            Hide();
+        }
+        else
+        {
+            var seat = _area.GetNode<CollisionShape3D>("Obstacles/Cup");
+            _home = seat.Position + Vector3.Up * (Height - ((CylinderShape3D)seat.Shape).Height / 2);
+        }
+        _sound = _world.Audio;
         Model = GetNode<Node3D>("Mug");
-        Model.GlobalPosition = _rest = _home;
+        Model.Position = _rest = _home;
         _rim = Model.GetNode<Node3D>("RimContact");
         _water = Model.GetNode<MeshInstance3D>("Water");
         _water.MaterialOverride = WaterMaterial;
@@ -65,32 +79,76 @@ public partial class CupView : Node3D
         _gripL = Model.GetNode<Node3D>("GripR");
         _gripR = Model.GetNode<Node3D>("GripL");
         GetNode<MeshInstance3D>("Glow").Mesh = _glow.Mesh;
-        for (int i = 0; i < _drops.Length; i++)
-        {
-            _drops[i] = new MeshInstance3D { Mesh = Droplet, Visible = false };
-            AddChild(_drops[i]);
-        }
+        _noseDrop = new MeshInstance3D { Mesh = Droplet, Visible = false };
+        AddChild(_noseDrop);
     }
 
     internal CupSnapshot Capture()
     {
-        if (!Available) return new(0, null, Level * Cup.FillSeconds);
+        if (Sink?.Docked == true) return new(_cup.Remaining, null, AtSink: true);
+        if (!Available) return new(0, null);
         var position = Serving ? _basket.Landing(Model.GlobalPosition + Vector3.Back * 0.67f, true)
             : Dragging ? _drop : _rest;
-        return new((int)(Level * Cup.Portions), position == _home ? null : new(position.X, position.Z), 0);
+        return new(_cup.Remaining, position == _home ? null : new(position.X, position.Z));
     }
 
     internal void Restore(CupSnapshot state, MeadowChoice choice)
     {
-        _cup = Cup.Restore(state);
+        Visible = (Sink != null) == (_world.KitchenSeen || !Available);
+        if (!Visible) return;
         _rest = state.Position is { } p ? new(p.X, Height, p.Z) : _home;
-        _area.DroppedCup = state.Position.HasValue ? _rest : null;
-        Model.GlobalTransform = new(Basis.Identity, _rest);
+        _area.DroppedCup = state.Position.HasValue ? ToGlobal(_rest) : null;
+        if (state.AtSink) Dock(restore: true);
+        Model.Transform = new(Basis.Identity, _rest);
         _from = Basis.Identity;
         _start = _rest;
         _fill = (float)Level;
         Water(0);
         if (choice == MeadowChoice.Cup) Click();
+    }
+
+    internal void Arrive(bool held, bool sparkle)
+    {
+        Show();
+        if (held)
+        {
+            Place(_world.Pet.GlobalPosition + new Vector3(1, 0, .6f));
+            Click();
+        }
+        _fill = (float)Level;
+        Water(0);
+        if (sparkle) _glow.Burst(0, Model.Position);
+    }
+
+    internal void Dock(bool restore = false)
+    {
+        if (Sink == null) return;
+        _rest = Sink.Seat;
+        _area.DroppedCup = null;
+        Choosing = Dragging = _preview = false;
+        _start = Model.Position;
+        _from = Model.Basis;
+        _fall = restore ? 1 : 0;
+        Sink.Install(restore);
+    }
+
+    internal void Leave()
+    {
+        Sink?.Stop(StopKind.Leave);
+        if (!Visible || Sink?.Docked == true) return;
+        if (_cup.Returning)
+        {
+            _cup.Tick(Cup.ReturnSeconds);
+            if (Sink == null)
+            {
+                Hide();
+                _area.Retire("Cup");
+            }
+            _world.KitchenFood.Cup.Show();
+        }
+        _fall = 1;
+        _area.DroppedCup = null;
+        Model.Transform = new(Basis.Identity, _rest = _home);
     }
 
     internal void Click()
@@ -102,7 +160,7 @@ public partial class CupView : Node3D
         }
         Choosing = true;
         _fall = 1;
-        Model.GlobalTransform = new(Basis.Identity, _rest + Vector3.Up * 0.1f);
+        Model.Transform = new(Basis.Identity, _rest + Vector3.Up * 0.1f);
     }
 
     internal void Preview(Vector3? ground, Vector3? pet)
@@ -115,6 +173,7 @@ public partial class CupView : Node3D
 
     internal void Drag(Vector2 point)
     {
+        Sink?.RemoveCup();
         _glow.Pet = null;
         Choosing = Dragging = _preview = true;
         _fall = 1;
@@ -128,7 +187,9 @@ public partial class CupView : Node3D
 
     internal void Place(Vector3 point)
     {
+        Sink?.RemoveCup();
         _rest = _basket.Landing(point, true) + Vector3.Up * Height;
+        _area.DroppedCup = _rest;
         Cancel();
     }
 
@@ -138,7 +199,7 @@ public partial class CupView : Node3D
             return;
         if (Dragging)
             _rest = _drop + Vector3.Up * Height;
-        _area.DroppedCup = _rest == _home ? null : _rest;
+        _area.DroppedCup = _rest == _home || Sink?.Docked == true ? null : _rest;
         Choosing = Dragging = _preview = false;
         if (immediately)
         {
@@ -165,6 +226,7 @@ public partial class CupView : Node3D
     {
         _fall = 1;
         _preview = false;
+        Sink?.RemoveCup();
         Serving = true;
         _sound.PlayAt("slosh", Model.GlobalPosition);
     }
@@ -211,6 +273,7 @@ public partial class CupView : Node3D
         return !Available;
     }
 
+    internal bool LookingInside => _cup.Returning && !Serving;
     internal bool Shaking => _spray < 1;
 
     internal void FinishDrink()
@@ -227,7 +290,7 @@ public partial class CupView : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        if ((Available || Serving) && _fall < 1)
+        if (!_cup.Returning && _fall < 1)
         {
             _fall = Mathf.Min(1, _fall + dt * 3.8f);
             Lower(_fall, _rest);
@@ -255,56 +318,66 @@ public partial class CupView : Node3D
 
     internal bool Advance(double seconds)
     {
-        if (Available || Serving) return false;
-        bool returning = _cup.Returning;
+        if (!_cup.Returning || Serving || !Visible) return false;
         _cup.Tick(seconds);
-        if (returning && !_cup.Returning) _sound.PlayAt("fill", _home);
         float t = (float)_cup.ReturnProgress;
-        Lower(t, _home);
-        Model.GlobalPosition += Vector3.Up * (0.32f * Mathf.Sin(Mathf.Pi * t));
-        if (!Available) return false;
-        Model.GlobalPosition = _rest = _home;
+        // Give the pet time to peek into the mug before it floats home.
+        float flight = Mathf.SmoothStep(.22f, 1, t);
+        Lower(flight, _home);
+        Model.GlobalPosition += Vector3.Up * (0.32f * Mathf.Sin(Mathf.Pi * flight));
+        if (_cup.Returning) return false;
+        Model.Position = _rest = _home;
+        _fall = 1;
         _glow.Burst(0, Model.Position);
-        _sound.PlayAt("refill", Model.GlobalPosition);
+        if (Sink == null)
+        {
+            Hide();
+            _area.Retire("Cup");
+            _world.KitchenFood.Cup.Show();
+            _world.GetNode<HintView>("Wish/View").InviteTap();
+        }
+        else
+        {
+            Sink.Highlight();
+            _world.GetNode<HintView>("Wish/View").InviteTap();
+        }
         return true;
     }
 
     private void Water(float dt)
     {
-        if (_settled && Available && !Serving && _fall >= 1)
+        float target = (float)(Sink?.Docked == true ? Sink.Level : Level);
+        if (_settled && _fill == target && !Serving && _fall >= 1)
             return;
         _wave = Mathf.Max(0, _wave - dt * 1.65f);
-        _fill = Mathf.MoveToward(_fill, (float)Level, dt * 1.3f);
+        _fill = Mathf.MoveToward(_fill, target, dt * 1.6f);
         _water.Visible = _fill > 0;
         // Limit the moving surface to the space between the base and lip.
         float limit = (0.32f - 0.282f * _fill) / 0.185f;
         float slope = -Model.GlobalBasis.Z.Y / Model.GlobalBasis.Y.Y;
         slope += 0.115f * _wave * Mathf.Sin(15 * _wave);
-        _settled = _wave == 0 && _fill == (float)Level && slope == 0;
+        _settled = _wave == 0 && _fill == target && slope == 0;
         WaterMaterial.SetShaderParameter(Fill, _fill);
         WaterMaterial.SetShaderParameter(Slope, Mathf.Clamp(slope, -limit, limit));
+    }
+
+    internal void Splash()
+    {
+        _spray = 0;
+        var face = _world.Pet.GetNode<LeafFace>("Face");
+        face.React("Blink");
+        face.React("Smile");
+        _world.Pet.GetNode<LeafGaze>("Gaze").Splash();
     }
 
     private void Drops(float dt)
     {
         _spray = Mathf.Min(1, _spray + dt * 1.8f);
-        bool filling = !Available && Level > 0;
-        for (int i = 0; i < _drops.Length; i++)
-        {
-            var drop = _drops[i];
-            drop.Visible = filling || (i == 0 && _spray < 1);
-            if (filling)
-            {
-                float t = ((float)Level * 3 + i * 0.2f) % 1;
-                drop.GlobalPosition = _home + new Vector3(0.1f * Mathf.Sin(i * 4), 0.87f - 0.73f * t * t, 0);
-                drop.Scale = Vector3.One * (0.1f + Mathf.Sin(t * Mathf.Pi));
-            }
-            else if (drop.Visible)
-            {
-                drop.GlobalPosition = _nose.GlobalPosition + _camera.GlobalBasis *
-                    new Vector3(0.55f * _spray, _spray * (1.1f - 1.55f * _spray), 0.08f);
-                drop.Scale = Vector3.One * (1 - _spray);
-            }
-        }
+        var drop = _noseDrop;
+        drop.Visible = _spray < 1;
+        if (!drop.Visible) return;
+        drop.GlobalPosition = _nose.GlobalPosition + _camera.GlobalBasis *
+            new Vector3(0.55f * _spray, _spray * (1.1f - 1.55f * _spray), 0.08f);
+        drop.Scale = Vector3.One * (1 - _spray);
     }
 }

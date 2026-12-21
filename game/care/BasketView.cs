@@ -6,15 +6,16 @@ namespace Pets;
 
 public partial class BasketView : Node3D
 {
-    // A fourth apple can be previewed while three apples, the ball and cup are outside.
-    private const int LooseProps = 5;
-    private const float RefillSeconds = 3;
+    private const int LooseProps = 9;
     private const float RestHeight = 0.19f;
-    private Basket _basket = new();
     private readonly Dictionary<int, Node3D> _fruit = [];
-    private readonly Vector3[] _seats = new Vector3[3];
-    private readonly double[] _delay = new double[3];
-    private readonly int[] _ticket = new int[3];
+    private readonly Dictionary<int, System.Guid> _loose = [];
+    private readonly int[] _seats = new int[3];
+    private int _nextId;
+    private Location _place;
+    private Pantry Stock => GetParent<LocationView>().Stage.Stock;
+    private Node3D _willow = null!;
+    private readonly Vector3[] _anchors = new Vector3[3];
     private readonly FruitGlow _glow = new();
     private readonly Node3D[] _body = new Node3D[6];
     private PlayArea.Obstacle[] _avoid = [];
@@ -52,8 +53,7 @@ public partial class BasketView : Node3D
     {
         get
         {
-            foreach (var apple in _basket.Outside)
-                yield return _fruit[apple.Id];
+            foreach (int id in _loose.Keys) yield return _fruit[id];
         }
     }
 
@@ -72,39 +72,22 @@ public partial class BasketView : Node3D
         _cup = meadow.GetNode<CupView>("Cup");
         _ball = meadow.Ball;
         _area = meadow.GetNode<PlayArea>("PlayArea");
-        var prop = _area.GetNode<CollisionShape3D>("Obstacles/Basket");
-        GlobalPosition = prop.GlobalPosition - Vector3.Up * (((CylinderShape3D)prop.Shape).Height / 2);
+        _place = meadow is Meadow ? Location.Meadow : Location.Kitchen;
+        _willow = GetNode<Node3D>("Willow");
+        if (_place == Location.Meadow)
+        {
+            var prop = _area.GetNode<CollisionShape3D>("Obstacles/Basket");
+            Position = prop.Position with { Y = 0 };
+        }
+        else Position = meadow.ToLocal(meadow.GetNode<Node3D>("Furniture/PantryTable/BasketSeat").GlobalPosition);
         var pet = meadow.Stage.Pet;
         for (int i = 0; i < _body.Length; i++)
             _body[i] = (Node3D)pet.FindChild(i == 0 ? "Head" : $"Body{i:00}", true, false);
         _avoid = _area.PlacementBuffer(_body.Length + LooseProps);
         GetNode<MeshInstance3D>("Glow").Mesh = _glow.Mesh;
         for (int i = 0; i < _seats.Length; i++)
-        {
-            _seats[i] = GetNode<Node3D>($"Willow/Seat{i}").GlobalPosition;
-            Fill(i, false);
-        }
-    }
-
-    internal BasketSnapshot Capture()
-    {
-        AppleSeat Seat(int slot) => _basket.At(slot) is Apple fruit
-            ? new(fruit.Remaining, 0) : new(0, _delay[slot]);
-
-        GrassApple? Loose(int index)
-        {
-            if (index >= _basket.Outside.Count) return null;
-            var fruit = _basket.Outside[index];
-            var position = _fruit[fruit.Id].GlobalPosition;
-            if (fruit.Id == _chosen)
-            {
-                if (Serving) position = Landing(position + Vector3.Back * 0.67f);
-                else position = Dragging ? _drop : _home;
-            }
-            return new(fruit.Remaining, new(position.X, position.Z));
-        }
-
-        return new(Seat(0), Seat(1), Seat(2), Loose(0), Loose(1), Loose(2));
+            _anchors[i] = GetNode<Node3D>($"Willow/Seat{i}").Position;
+        Refresh(false);
     }
 
     internal MeadowChoice Choice
@@ -112,88 +95,109 @@ public partial class BasketView : Node3D
         get
         {
             if (!Choosing || Dragging || Serving) return MeadowChoice.None;
-            if (_basket.Selected is int slot) return MeadowChoice.Seat1 + slot;
-            for (int i = 0; i < _basket.Outside.Count; i++)
-                if (_basket.Outside[i].Id == _chosen) return MeadowChoice.Loose1 + i;
+            int seat = System.Array.IndexOf(_seats, _chosen);
+            if (seat >= 0)
+            {
+                int occupied = 0;
+                for (int i = 0; i < seat; i++) if (_seats[i] != 0) occupied++;
+                return MeadowChoice.Seat1 + occupied;
+            }
+            int index = 0;
+            foreach (var apple in Stock.Outside)
+            {
+                if (apple.Place != _place) continue;
+                if (_loose[_chosen] == apple.Id) return MeadowChoice.Loose1 + index;
+                index++;
+            }
             return MeadowChoice.None;
         }
     }
 
-    // Called on a newly mounted meadow. Reuse its three initial apple models.
-    internal void Restore(BasketSnapshot state, MeadowChoice choice)
+    internal void Refresh(bool home, bool sparkle = false)
     {
-        _basket = Basket.Restore(state);
-        AppleSeat[] seats = [state.First, state.Second, state.Third];
-        for (int slot = 0; slot < seats.Length; slot++)
+        bool show = home == (_place == Location.Kitchen);
+        _willow.Visible = show;
+        int available = show ? (int)System.Numerics.BigInteger.Min(3, Stock.Count(FruitKind.Apple)) : 0;
+        for (int i = 0; i < 3; i++)
         {
-            _contents[slot].Clear();
-            if (_basket.At(slot) != null)
+            if (i >= available && _seats[i] != 0)
             {
-                Fill(slot, false);
-                continue;
+                RemoveApple(_seats[i]);
+                _seats[i] = 0;
+                _contents[i].Clear();
             }
-            int id = slot + 1;
-            var model = _fruit[id];
-            _fruit.Remove(id);
-            RemoveChild(model);
-            model.QueueFree();
-            _ticket[slot] = _basket.Generation(slot);
-            _delay[slot] = seats[slot].RefillSeconds;
+            if (i < available && _seats[i] == 0) Fill(i);
+            if (sparkle && show) _glow.Burst(i, _anchors[i]);
         }
+    }
 
-        GrassApple?[] loose = [state.Oldest, state.Next, state.Last];
-        for (int i = 0; i < _basket.Outside.Count; i++)
+    internal void Restore(bool home)
+    {
+        Refresh(home);
+        foreach (var apple in Stock.Outside)
         {
-            var position = loose[i]!.Value.Position;
-            GetModel(_basket.Outside[i]).GlobalPosition = new(position.X, RestHeight, position.Z);
+            if (apple.Place != _place || apple.Position is not { } p) continue;
+            _nextId = System.Math.Max(_nextId, 3);
+            int id = Create(apple.Remaining, new Vector3(p.X, RestHeight, p.Z) - Position);
+            _loose.Add(id, apple.Id);
+        }
+    }
+
+    internal void RestoreChoice(MeadowChoice choice)
+    {
+        if (choice >= MeadowChoice.Loose1)
+        {
+            int index = 0;
+            foreach (var id in _loose.Keys)
+                if (choice == MeadowChoice.Loose1 + index++) { Choose(id); break; }
         }
         if (choice is >= MeadowChoice.Seat1 and <= MeadowChoice.Seat3)
-            Choose(_basket.At(choice - MeadowChoice.Seat1)!.Id);
-        if (choice is >= MeadowChoice.Loose1 and <= MeadowChoice.Loose3)
-            Choose(_basket.Outside[choice - MeadowChoice.Loose1].Id);
+            Choose(_seats[choice - MeadowChoice.Seat1]);
     }
 
-    private Node3D GetModel(Apple apple)
+    private int Create(int remaining, Vector3 position)
     {
-        if (!_fruit.TryGetValue(apple.Id, out var model))
-        {
-            model = AppleScene.Instantiate<Node3D>();
-            model.Name = $"Apple{apple.Id}";
-            _fruit.Add(apple.Id, model);
-            AddChild(model);
-        }
-        SetPortions(model, apple.Remaining);
-        return model;
+        var model = AppleScene.Instantiate<Node3D>();
+        int id = ++_nextId;
+        model.Name = $"Apple{id}";
+        _fruit.Add(id, model);
+        AddChild(model);
+        model.Position = position;
+        SetPortions(model, remaining);
+        return id;
     }
 
-    private void Fill(int slot, bool burst)
+    private void RemoveApple(int id)
     {
-        var model = GetModel(_basket.At(slot)!);
-        model.GlobalPosition = _seats[slot];
-        foreach (MeshInstance3D part in model.FindChildren("*", "MeshInstance3D", true, false))
+        var model = _fruit[id];
+        _fruit.Remove(id);
+        _loose.Remove(id);
+        RemoveChild(model);
+        model.QueueFree();
+    }
+
+    private void Fill(int slot)
+    {
+        int id = _seats[slot] = Create(FruitCatalog.Get(FruitKind.Apple).Bites, _anchors[slot]);
+        foreach (MeshInstance3D part in _fruit[id].FindChildren("*", "MeshInstance3D", true, false))
         {
             _contents[slot].Add(part);
             part.Transparency = _fade;
-        }
-        if (burst)
-        {
-            _glow.Burst(slot, model.Position);
-            GetParent<LocationView>().Stage.Audio.PlayAt("refill", model.GlobalPosition);
         }
     }
 
     private static void SetPortions(Node3D model, int remaining)
     {
-        int bites = Basket.Portions - remaining;
+        int bites = FruitCatalog.Get(FruitKind.Apple).Bites - remaining;
         model.GetNode<Node3D>("Whole").Visible = bites == 0;
-        for (int i = 1; i < Basket.Portions; i++)
+        for (int i = 1; i < FruitCatalog.Get(FruitKind.Apple).Bites; i++)
             model.GetNode<Node3D>($"Bite{i}").Visible = bites == i;
     }
 
     internal void Serve()
     {
         bool extracted = Extract();
-        _basket.ProtectedId = _chosen;
+        Stock.Protect(_loose[_chosen], FruitUse.AtMouth);
         Serving = true;
         _preview = false;
         if (extracted) StockChanged?.Invoke();
@@ -202,7 +206,7 @@ public partial class BasketView : Node3D
     internal void StopServing(Vector3 beside)
     {
         Serving = false;
-        _basket.ProtectedId = null;
+        Stock.Protect(_loose[_chosen], FruitUse.Selected);
         _drop = Landing(beside);
         _home = _drop + Vector3.Up * RestHeight;
     }
@@ -212,13 +216,12 @@ public partial class BasketView : Node3D
         if (!Serving || item != Selected)
             throw new System.InvalidOperationException("The offered apple changed before contact.");
 
-        int remaining = _basket.Bite(_chosen);
+        int remaining = Stock.Bite(_loose[_chosen]);
         if (remaining > 0)
             SetPortions(Chosen, remaining);
         else
         {
-            Chosen.QueueFree();
-            _fruit.Remove(_chosen);
+            RemoveApple(_chosen);
             _chosen = 0;
             Serving = _dragging = _preview = false;
         }
@@ -269,25 +272,20 @@ public partial class BasketView : Node3D
         Cancel();
         _chosen = id;
         _home = _fruit[id].GlobalPosition;
-        for (int i = 0; i < _seats.Length; i++)
-            if (_basket.At(i)?.Id == id)
-                _basket.Select(i);
+        if (_loose.TryGetValue(id, out var guid)) Stock.Protect(guid, FruitUse.Selected);
+        else Stock.Reserve(FruitKind.Apple);
         _fruit[id].GlobalPosition = _home + Vector3.Up * 0.10f;
     }
 
     private bool Extract()
     {
-        if (_basket.Selected is not int slot)
-            return false;
-        _basket.Take();
+        int slot = System.Array.IndexOf(_seats, _chosen);
+        if (slot < 0) return false;
+        var id = Stock.Take(FruitKind.Apple, _place);
+        _loose.Add(_chosen, id);
+        _seats[slot] = 0;
         _contents[slot].Clear();
-        if (_basket.At(slot) != null)
-            Fill(slot, true);
-        else
-        {
-            _ticket[slot] = _basket.Generation(slot);
-            _delay[slot] = RefillSeconds;
-        }
+        if (Stock.Count(FruitKind.Apple) >= 3) Fill(slot);
         return true;
     }
 
@@ -344,15 +342,14 @@ public partial class BasketView : Node3D
         if (_ball != null) Exclude(_ball.GlobalPosition, 0.43f);
         for (int i = 0; i < _body.Length; i++)
             Exclude(_body[i].GlobalPosition, i == 0 ? 0.53f : 0.36f);
-        for (int i = 0; i < _basket.Outside.Count; i++)
+        foreach (int id in _loose.Keys)
         {
-            int id = _basket.Outside[i].Id;
             if (cup || id != _chosen)
                 Exclude(_fruit[id].GlobalPosition, 0.25f);
         }
         if (cup)
             Exclude(_body[1].GlobalPosition, 0.70f);
-        else
+        else if (_cup.Visible)
             Exclude(_cup.Rest, CupView.Radius);
         while (n < _body.Length + LooseProps)
             _avoid[n++] = _avoid[0];
@@ -379,25 +376,25 @@ public partial class BasketView : Node3D
         _fruit[_chosen].GlobalPosition = _home + Vector3.Up * (retain ? 0.10f : 0);
         if (retain)
             return;
-        _basket.Cancel();
+        if (_loose.TryGetValue(_chosen, out var id))
+            Stock.Settle(id, _place, new(_home.X, _home.Z));
+        else Stock.CancelReservation();
         _chosen = 0;
     }
 
-    internal bool Advance(double seconds)
+    internal PantrySnapshot Capture()
     {
-        bool refilled = false;
-        for (int i = 0; i < _seats.Length; i++)
+        var state = Stock.Capture() with { Reserved = null };
+        if (!_loose.TryGetValue(_chosen, out var selected)) return state;
+        var point = Serving ? Landing(Chosen.GlobalPosition + Vector3.Back * 0.67f) : Dragging ? _drop : _home;
+        for (int i = 0; i < state.Outside.Length; i++)
         {
-            if (_delay[i] <= 0)
-                continue;
-            _delay[i] -= seconds;
-            if (_delay[i] <= 0 && _basket.Refill(i, _ticket[i]))
-            {
-                Fill(i, true);
-                refilled = true;
-            }
+            var apple = state.Outside[i];
+            if (apple.Id != selected) continue;
+            var saved = apple with { Position = new(point.X, point.Z), Use = FruitUse.Free };
+            return state with { Outside = state.Outside.SetItem(i, saved) };
         }
-        return refilled;
+        return state;
     }
 
     public override void _Process(double delta)
