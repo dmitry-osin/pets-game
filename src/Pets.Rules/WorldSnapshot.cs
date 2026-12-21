@@ -123,7 +123,7 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
         if (selected == MeadowChoice.Cup)
             return Route.InTransit ? Cup.Portions > 0 && !Cup.AtSink :
                 Cup.Position.HasValue || Route.Origin.Place == (Cup.Portions == 0 ? Location.Kitchen : home);
-        if (Route.Origin.Place != home) return false;
+        if (Route.Origin.Spring || !PileView.AvailableAt(Route.Origin.Place, home == Location.Kitchen)) return false;
         return pantry.Count(FruitKind.Apple) > selected - MeadowChoice.Seat1;
     }
 }

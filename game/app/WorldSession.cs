@@ -27,6 +27,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     {
         if (Launch.Mode != EntryMode.Play || _current is not { } world) return;
         var mode = world.Map.Opened ? WorldMode.Map : world.House.Opened ? WorldMode.Cutaway :
+            world.PantryPanel.Visible ? WorldMode.Basket :
             world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
         double step = _clock.Advance(seconds, mode);
         if (step == 0 || world.Travel.Moving || world.Active.Food is not { } food) return;

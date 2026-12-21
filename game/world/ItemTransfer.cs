@@ -85,8 +85,7 @@ internal sealed class ItemTransfer(WorldStage world)
         if (order.Commit(trip, world.Stock) is not { } fruit) return;
         source.Reconcile();
         if (source != food.Basket) food.Basket.Reconcile();
-        var home = world.KitchenSeen ? world.KitchenFood : world.MeadowFood;
-        home.Basket.Refresh(world.KitchenSeen);
+        world.SyncBaskets();
         food.Basket.Receive(fruit, world.Pet.GlobalPosition + new Godot.Vector3(1, 0, .6f));
     }
 }

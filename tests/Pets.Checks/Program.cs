@@ -3,6 +3,9 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-21", PileTests.PileBoundaries),
+    ("02-21", PileTests.BasketOpen),
+    ("02-21", PileTests.SharedReserve),
     ("02-20", EdgeTransferTests.EdgeFocus),
     ("02-20", EdgeTransferTests.SameEdgeHeld),
     ("02-20", EdgeTransferTests.FocusLost),

@@ -9,6 +9,7 @@ public partial class PointerRouter : Node
     internal WorldMap Map { get; private set; } = null!;
     internal HouseView House { get; private set; } = null!;
     internal WorldHud? Pages { get; set; }
+    private PantryPanel _panel = null!;
     internal bool PageOwner { get; private set; }
     internal bool CanChooseDestination => WideView && !_carry.Landing && _feeding?.Serving != true && _feeding?.Finishing != true;
     internal bool PageFree => CanChooseDestination && !Choosing;
@@ -51,7 +52,7 @@ public partial class PointerRouter : Node
         }
     }
 
-    internal void ResumeItem(Vector2 point)
+    internal void ResumeItem(Vector2 point, bool fromPanel = false)
     {
         var owner = Selected;
         if (owner.Kind != TargetKind.Object || _gesture.Active) return;
@@ -61,12 +62,18 @@ public partial class PointerRouter : Node
         long now = (long)Time.GetTicksMsec();
         _speed.Reset(now);
         _gesture.ResumeDrag(owner, now);
-        _resumed = true;
+        _resumed = !fromPanel;
         CurrentIntent = Intent.Drag;
         _camera.SetInteraction(true);
         SetProcess(true);
     }
-    internal bool WideView => !_camera.View.Close && !_camera.Transitioning;
+    internal bool WideView => !_panel.Visible && !_camera.View.Close && !_camera.Transitioning;
+
+    internal void DragFromPanel(Vector2 point)
+    {
+        ResumeItem(point, fromPanel: true);
+        if (_apple != 0 && _gesture.Active) Basket!.Drag(_apple, point);
+    }
 
     internal bool LeafCovers(Vector3 point)
     {
@@ -87,6 +94,7 @@ public partial class PointerRouter : Node
     {
         var world = place.Stage;
         Map = world.Map;
+        _panel = world.PantryPanel;
         House = world.House;
         _camera = world.Camera;
         _area = place.Area;
@@ -141,6 +149,8 @@ public partial class PointerRouter : Node
     // Re-evaluate idle hits as objects move. A captured gesture always keeps its owner.
     internal Target Preview(Vector2 point)
     {
+        if (_panel.Visible && !GetTree().Paused)
+            return _panel.Hovering ? new(TargetKind.Object, _panel.GetInstanceId()) : default;
         if (_gesture.Active) return VisibleTarget(_gesture.Owner);
         var hit = Hover(point, out var floor);
         if (Choosing && _feeding is { Serving: false })
@@ -168,7 +178,7 @@ public partial class PointerRouter : Node
     private Target VisibleTarget(Target hit)
     {
         if (hit.Kind == TargetKind.Object && hit.Id != _ball?.GetInstanceId() &&
-            hit != Cup?.Target && (Basket?.Identify(hit) ?? 0) == 0)
+            hit != Cup?.Target && Basket?.IsBowl(hit) != true && (Basket?.Identify(hit) ?? 0) == 0)
             return default;
         return hit;
     }
@@ -374,6 +384,13 @@ public partial class PointerRouter : Node
 
         if (_gesture.Moved)
         {
+            if (released && !_holdingCup && _feeding.Basket.HasLooseSelection &&
+                _feeding.Basket.IsBowl(_picker.Pick(point, default, out _)))
+            {
+                _feeding.Withdraw();
+                _feeding.Basket.ReturnSelection();
+                return;
+            }
             if (_resumed && point.DistanceTo(_press) * _scale > Gesture.MoveTolerance) _resumed = false;
             bool edge = Pages?.AtLeaf(point) == true;
             bool dock = !edge && !_resumed && _holdingCup && Cup?.Sink?.AtDock(point) == true;
@@ -444,6 +461,13 @@ public partial class PointerRouter : Node
         }
         if (owner.Kind == TargetKind.Decoration && Cup?.Sink?.Click(owner.Id) != true)
             _foliage?.Click(owner.Id);
+        if (Basket?.IsBowl(owner) == true)
+        {
+            if (Basket.ReturnSelection()) return;
+            CancelChoice();
+            _panel.Open();
+            return;
+        }
         if (owner.Kind == TargetKind.Object)
             CancelChoice();
         if (owner.Kind != TargetKind.Ground)

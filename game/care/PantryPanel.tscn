@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://catt2m07t588j" path="res://care/PantryPanel.cs" id="panel"]
+[ext_resource type="Script" uid="uid://c1w78roivwx10" path="res://care/PantryTray.cs" id="tray"]
+[ext_resource type="PackedScene" uid="uid://dk6wrw0druj2p" path="res://care/apple.glb" id="fruit"]
+
+[node name="PantryPanel" type="CanvasLayer"]
+layer = 6
+visible = false
+script = ExtResource("panel")
+
+[node name="Touch" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Fruit" type="Control" parent="Touch"]
+mouse_filter = 2
+script = ExtResource("tray")
+
+[node name="Berries" type="Control" parent="Touch"]
+mouse_filter = 2
+script = ExtResource("tray")
+
+[node name="Apple" type="SubViewport" parent="."]
+own_world_3d = true
+transparent_bg = true
+handle_input_locally = false
+size = Vector2i(320, 320)
+msaa_3d = 2
+render_target_update_mode = 0
+
+[node name="Model" parent="Apple" instance=ExtResource("fruit")]
+rotation_degrees = Vector3(12, -16, -6)
+
+[node name="Camera" type="Camera3D" parent="Apple"]
+position = Vector3(0, 0.045, 2)
+projection = 1
+size = 0.55
+current = true
+
+[node name="Sun" type="DirectionalLight3D" parent="Apple"]
+rotation_degrees = Vector3(-38, -34, 0)
+light_energy = 1.55
+
+[node name="Fill" type="DirectionalLight3D" parent="Apple"]
+rotation_degrees = Vector3(8, 42, 0)
+light_energy = 0.55

@@ -33,6 +33,18 @@ public partial class WorldStage : Node3D
     internal Func<WorldSnapshot> Snapshot { get; set; } = null!;
     internal HouseView House { get; private set; } = null!;
     internal WorldLayout Layout { get; private set; } = null!;
+    internal PantryPanel PantryPanel { get; private set; } = null!;
+
+    internal void SyncBaskets(BasketView? except = null)
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            var place = (Location)i;
+            if (!PileView.AvailableAt(place, KitchenSeen)) continue;
+            var basket = Layout.Resolve(place).Food!.Basket;
+            if (basket != except) basket.Refresh(KitchenSeen);
+        }
+    }
 
     public override void _EnterTree()
     {
@@ -45,6 +57,7 @@ public partial class WorldStage : Node3D
         Layout = GetNode<WorldLayout>("Layout");
         Map = GetNode<WorldMap>("WorldMap");
         House = GetNode<HouseView>("HouseView");
+        PantryPanel = GetNode<PantryPanel>("PantryPanel");
     }
 
     public override void _Ready()
