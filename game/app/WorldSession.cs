@@ -58,14 +58,16 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private WorldSnapshot Sample()
     {
         var world = _current ?? throw new InvalidOperationException("No stage is attached.");
-        // The current save format describes only the meadow. A test surface has no saved address.
-        if (world.Active is not Meadow place) return _state with { ActiveSeconds = _clock.ActiveSeconds };
+        // Preserve the last meadow pose and props while another surface is active.
+        if (world.Active is not Meadow place)
+            return _state with { ActiveSeconds = _clock.ActiveSeconds, Route = world.Travel.State };
         var position = world.GetNode<LeafCarry>("Target/Carry").RestPosition;
         var mode = world.GetNode<GreetingDirector>("Greeting").Visible ? MeadowMode.Greeting
             : world.Camera.View.Close ? MeadowMode.Close : MeadowMode.Explore;
         var snapshot = _state with
         {
             ActiveSeconds = _clock.ActiveSeconds,
+            Route = world.Travel.State,
             Mode = mode,
             Position = new(position.X, position.Z),
             Trail = world.GetNode<LeafTravel>("Target/Travel").Capture(),
@@ -105,11 +107,19 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.TreeExiting += Detach;
         world.Leaving += Leave;
         world.Entered += Connect;
+        world.Travel.Changed += RecordRoute;
         display.Bind(world);
         if (snapshot != null) Restore(snapshot);
         Connect(place);
         hand.Bind(world);
+        if (snapshot != null) world.Travel.Restore(snapshot.Route);
         return epoch;
+
+        void RecordRoute()
+        {
+            if (_epochs.Accepts(epoch) && Launch.Mode == EntryMode.Play)
+                SaveRequested?.Invoke(SaveReason.Result);
+        }
 
         void Connect(LocationView location)
         {
@@ -151,6 +161,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.TreeExiting -= Detach;
             world.Leaving -= Leave;
             world.Entered -= Connect;
+            world.Travel.Changed -= RecordRoute;
             if (!_epochs.Detach(epoch)) return;
             hand.Unbind();
             display.Unbind();

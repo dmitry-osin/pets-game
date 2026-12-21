@@ -97,6 +97,7 @@ internal static class LaunchTests
             "Missing audio accepted.");
         doc["Version"] = 1;
         doc.AsObject().Remove("ActiveSeconds");
+        doc.AsObject().Remove("Route");
         var previous = WorldCodec.Decode(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(doc));
         Check(previous.State == state with { Audio = AudioLevels.Defaults }, "Cannot read a 0.2 task 05 snapshot.");
     }

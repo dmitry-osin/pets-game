@@ -103,6 +103,7 @@ internal static class WorldClockTests
         doc.Remove("ActiveSeconds");
         Check(Decode().Status == ReadStatus.Invalid, "Missing current time silently reset.");
         doc["Version"] = 2;
+        doc.Remove("Route");
         Check(Decode().State == state, "Lost progress or sound from version 2.");
         doc.Remove("Audio");
         Check(Decode().Status == ReadStatus.Invalid, "Incomplete version 2 accepted.");

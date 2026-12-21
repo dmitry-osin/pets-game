@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" uid="uid://d1ry8axlbuf71" path="res://world/WorldStage.cs" id="stage"]
+[ext_resource type="Script" uid="uid://de3cyisjrngy1" path="res://world/TravelDirector.cs" id="route"]
 [ext_resource type="PackedScene" path="res://meadow/Meadow.tscn" id="place"]
 [ext_resource type="PackedScene" path="res://meadow/Greeting.tscn" id="greeting"]
 [ext_resource type="PackedScene" path="res://audio/MeadowAudio.tscn" id="sound"]
@@ -39,6 +40,9 @@ dof_blur_amount = 0.064
 
 [node name="World" type="Node3D"]
 script = ExtResource("stage")
+
+[node name="Travel" type="Node" parent="."]
+script = ExtResource("route")
 
 [node name="Greeting" parent="." instance=ExtResource("greeting")]
 

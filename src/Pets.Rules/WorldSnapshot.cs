@@ -66,7 +66,8 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
     SessionStart Pet, MeadowMode Mode, MeadowPoint Position, TrailSnapshot? Trail, MeadowPoint Ball,
     BasketSnapshot Basket, CupSnapshot Cup, MeadowChoice Choice, bool Ate, bool Drank)
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
+    public RouteSnapshot Route { get; init; } = RouteSnapshot.Initial;
     public double ActiveSeconds { get; init; }
     public AudioLevels Audio { get; init; } = AudioLevels.Defaults;
 
@@ -81,7 +82,9 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
 
     public bool IsValid() => Version == CurrentVersion && Revision is >= 0 and < long.MaxValue &&
         ProfileId != Guid.Empty && DaysLived >= 0 && Pet == SessionStart.New() &&
-        double.IsFinite(ActiveSeconds) && ActiveSeconds >= 0 &&
+        double.IsFinite(ActiveSeconds) && ActiveSeconds >= 0 && Route is { Valid: true } &&
+        (Mode != MeadowMode.Greeting || Route == RouteSnapshot.Initial) &&
+        (!Route.InTransit || Mode == MeadowMode.Explore && Choice == MeadowChoice.None) &&
         Audio is { Master.Percent: >= 0 and <= 100, Leaf.Percent: >= 0 and <= 100,
             Effects.Percent: >= 0 and <= 100, Ambience.Percent: >= 0 and <= 100 } &&
         Position.Inside() && Trail is not { Valid: false } && Ball.Inside(0.43f) &&
