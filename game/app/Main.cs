@@ -12,7 +12,11 @@ public partial class Main : Node3D
 
     public override void _EnterTree() => _settings.Load();
 
-    public override void _ExitTree() => _settings.Save();
+    public override void _ExitTree()
+    {
+        _settings.Save();
+        _session?.Finish();
+    }
 
     public void RestartMeeting() => _session.RestartMeeting();
 

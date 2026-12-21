@@ -44,6 +44,19 @@ public partial class BallBody : CharacterBody3D
         DrawBall(0);
     }
 
+    internal MeadowPoint Capture()
+    {
+        var point = Settled ? GlobalPosition : _space.Landing(IsHeld ? _drop : GlobalPosition);
+        return new(point.X, point.Z);
+    }
+
+    internal void Restore(MeadowPoint point)
+    {
+        GlobalPosition = new(point.X, Radius, point.Z);
+        Velocity = Vector3.Zero;
+        DrawBall(0);
+    }
+
     internal void Catch()
     {
         _state.Catch();

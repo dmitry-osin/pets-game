@@ -1,4 +1,5 @@
 using Godot;
+using Pets.Rules;
 
 namespace Pets;
 
@@ -28,6 +29,15 @@ public partial class LeafTravel : Node
     internal bool Wandering => _route == RouteKind.Wander;
     internal bool Playing => _route == RouteKind.Ball;
     internal Vector3 Front => _trail.Front;
+    internal Vector3 Tail => _trail.Tail;
+    internal TrailSnapshot? Capture() => _trail.Capture();
+
+    internal void Restore(TrailSnapshot? trail)
+    {
+        if (trail is not { } pose) return;
+        _trail.Restore(pose);
+        SetPhysicsProcess(true);
+    }
 
     internal void WatchBall(Vector3? point)
     {

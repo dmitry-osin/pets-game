@@ -77,7 +77,17 @@ public partial class MeadowCamera : Camera3D
 
     public void SetInteraction(bool active) => _interacting = active;
 
-    public void SetClose(bool close)
+    internal void RestoreClose()
+    {
+        // Bone attachments still show the imported rest pose until the first skeleton update.
+        SetClose(true, restoring: true);
+        // Enter the saved framing before the first frame, without replaying the zoom.
+        Compose(1);
+    }
+
+    public void SetClose(bool close) => SetClose(close, restoring: false);
+
+    private void SetClose(bool close, bool restoring)
     {
         if (View.Close == close || (close && (!Available || Transitioning)))
             return;
@@ -92,6 +102,8 @@ public partial class MeadowCamera : Camera3D
         var front = (Node3D)_target.FindChild("Body01", true, false);
         var tail = (Node3D)_target.FindChild("Body05", true, false);
         var center = front.GlobalPosition.Lerp(tail.GlobalPosition, 0.40f);
+        if (restoring)
+            center = _travel.Front.Lerp(_travel.Tail, 0.40f) with { Y = center.Y };
         _focus = GetParent<Node3D>().ToLocal(center) with { Y = _target.Position.Y + 0.91f };
         _foreground.Select(GetParent(), center, _yaw);
     }

@@ -14,6 +14,18 @@ public sealed class Basket
     private int _lastId = 3;
     private int _order;
 
+    public static Basket Restore(BasketSnapshot state)
+    {
+        if (!state.Valid) throw new ArgumentException("Invalid basket.", nameof(state));
+        var basket = new Basket(state.First.Portions, state.Second.Portions, state.Third.Portions);
+        for (int i = 0; i < basket._slots.Length; i++)
+            if (basket._slots[i]!.Remaining == 0) basket._slots[i] = null;
+        foreach (var apple in new[] { state.Oldest, state.Next, state.Last })
+            if (apple.HasValue)
+                basket._outside.Add(new(++basket._lastId, apple.Value.Portions, ++basket._order));
+        return basket;
+    }
+
     public Basket(int first = Portions, int second = Portions, int third = Portions)
     {
         _slots = [new(1, first, 0), new(2, second, 0), new(3, third, 0)];

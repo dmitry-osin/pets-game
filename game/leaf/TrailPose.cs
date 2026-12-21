@@ -1,4 +1,5 @@
 using Godot;
+using Pets.Rules;
 
 namespace Pets;
 
@@ -44,7 +45,36 @@ internal partial class TrailPose : SkeletonModifier3D
     }
 
     public Vector3 Front => GlobalPosition + _links[0].Rest + _links[0].Offset;
+    internal Vector3 Tail => GlobalPosition + _links[^1].Rest + _links[^1].Offset;
     public bool Suspended { get; set; }
+
+    internal TrailSnapshot? Capture()
+    {
+        if (!_started) return null;
+        SegmentPose Segment(Link link) => new(new(link.Offset.X, link.Offset.Z),
+            Mathf.Wrap(link.Yaw, -Mathf.Pi, Mathf.Pi));
+        return new(Segment(_links[0]), Segment(_links[1]), Segment(_links[2]),
+            Segment(_links[3]), Segment(_links[4]), _neckYaw, _restYaw);
+    }
+
+    internal void Restore(TrailSnapshot trail)
+    {
+        SegmentPose[] segments = [trail.Front, trail.Second, trail.Middle, trail.Fourth, trail.Tail];
+        for (int i = 0; i < _links.Length; i++)
+        {
+            var link = _links[i];
+            var segment = segments[i];
+            link.Offset = new(segment.Offset.X, 0, segment.Offset.Z);
+            link.Yaw = segment.Yaw;
+            link.Point = GlobalPosition + link.Rest + link.Offset;
+        }
+        _heading = trail.Front.Yaw;
+        _neckYaw = trail.Neck;
+        _restYaw = trail.RestNeck;
+        _headYaw = Vector3.Back.SignedAngleTo(_links[0].Point - _links[1].Point, Vector3.Up) + _neckYaw;
+        _anchorYaw = _headYaw - _neckYaw;
+        _started = _hasHeading = true;
+    }
 
     internal PlayArea.Landing LandingFor(PlayArea area, Vector3 ball)
     {

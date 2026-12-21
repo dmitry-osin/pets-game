@@ -9,7 +9,7 @@ public partial class CupView : Node3D
     private const float Height = 0.222f;
     private static readonly StringName Fill = "fill";
     private static readonly StringName Slope = "slope";
-    private readonly Cup _cup = new();
+    private Cup _cup = new();
     private readonly FruitGlow _glow = new();
     private MeadowAudio _sound = null!;
     private Vector3 _lastSlosh;
@@ -70,6 +70,27 @@ public partial class CupView : Node3D
             _drops[i] = new MeshInstance3D { Mesh = Droplet, Visible = false };
             AddChild(_drops[i]);
         }
+    }
+
+    internal CupSnapshot Capture()
+    {
+        if (!Available) return new(0, null, Level * Cup.FillSeconds);
+        var position = Serving ? _basket.Landing(Model.GlobalPosition + Vector3.Back * 0.67f, true)
+            : Dragging ? _drop : _rest;
+        return new((int)(Level * Cup.Portions), position == _home ? null : new(position.X, position.Z), 0);
+    }
+
+    internal void Restore(CupSnapshot state, MeadowChoice choice)
+    {
+        _cup = Cup.Restore(state);
+        _rest = state.Position is { } p ? new(p.X, Height, p.Z) : _home;
+        _area.DroppedCup = state.Position.HasValue ? _rest : null;
+        Model.GlobalTransform = new(Basis.Identity, _rest);
+        _from = Basis.Identity;
+        _start = _rest;
+        _fill = (float)Level;
+        Water(0);
+        if (choice == MeadowChoice.Cup) Click();
     }
 
     internal void Click()

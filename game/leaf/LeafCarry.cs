@@ -23,6 +23,8 @@ public partial class LeafCarry : Node
     private Vector2 _tilt, _angularSpeed;
 
     internal bool Landing => _phase == Phase.Landing;
+    internal Vector3 RestPosition => _phase == Phase.Grounded ? _pet.GlobalPosition
+        : _area.NearestFree(_target, _travel.Footprint());
 
     public override void _Ready()
     {

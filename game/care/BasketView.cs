@@ -10,10 +10,10 @@ public partial class BasketView : Node3D
     private const int LooseProps = 5;
     private const float RefillSeconds = 3;
     private const float RestHeight = 0.19f;
-    private readonly Basket _basket = new();
+    private Basket _basket = new();
     private readonly Dictionary<int, Node3D> _fruit = [];
     private readonly Vector3[] _seats = new Vector3[3];
-    private readonly float[] _delay = new float[3];
+    private readonly double[] _delay = new double[3];
     private readonly int[] _ticket = new int[3];
     private readonly FruitGlow _glow = new();
     private readonly Node3D[] _body = new Node3D[6];
@@ -85,9 +85,75 @@ public partial class BasketView : Node3D
         }
     }
 
-    private void Fill(int slot, bool burst)
+    internal BasketSnapshot Capture()
     {
-        var apple = _basket.At(slot)!;
+        AppleSeat Seat(int slot) => _basket.At(slot) is Apple fruit
+            ? new(fruit.Remaining, 0) : new(0, _delay[slot]);
+
+        GrassApple? Loose(int index)
+        {
+            if (index >= _basket.Outside.Count) return null;
+            var fruit = _basket.Outside[index];
+            var position = _fruit[fruit.Id].GlobalPosition;
+            if (fruit.Id == _chosen)
+            {
+                if (Serving) position = Landing(position + Vector3.Back * 0.67f);
+                else position = Dragging ? _drop : _home;
+            }
+            return new(fruit.Remaining, new(position.X, position.Z));
+        }
+
+        return new(Seat(0), Seat(1), Seat(2), Loose(0), Loose(1), Loose(2));
+    }
+
+    internal MeadowChoice Choice
+    {
+        get
+        {
+            if (!Choosing || Dragging || Serving) return MeadowChoice.None;
+            if (_basket.Selected is int slot) return MeadowChoice.Seat1 + slot;
+            for (int i = 0; i < _basket.Outside.Count; i++)
+                if (_basket.Outside[i].Id == _chosen) return MeadowChoice.Loose1 + i;
+            return MeadowChoice.None;
+        }
+    }
+
+    // Called on a newly mounted meadow. Reuse its three initial apple models.
+    internal void Restore(BasketSnapshot state, MeadowChoice choice)
+    {
+        _basket = Basket.Restore(state);
+        AppleSeat[] seats = [state.First, state.Second, state.Third];
+        for (int slot = 0; slot < seats.Length; slot++)
+        {
+            _contents[slot].Clear();
+            if (_basket.At(slot) != null)
+            {
+                Fill(slot, false);
+                continue;
+            }
+            int id = slot + 1;
+            var model = _fruit[id];
+            _fruit.Remove(id);
+            RemoveChild(model);
+            model.QueueFree();
+            _ticket[slot] = _basket.Generation(slot);
+            _delay[slot] = seats[slot].RefillSeconds;
+        }
+
+        GrassApple?[] loose = [state.Oldest, state.Next, state.Last];
+        for (int i = 0; i < _basket.Outside.Count; i++)
+        {
+            var position = loose[i]!.Value.Position;
+            GetModel(_basket.Outside[i]).GlobalPosition = new(position.X, RestHeight, position.Z);
+        }
+        if (choice is >= MeadowChoice.Seat1 and <= MeadowChoice.Seat3)
+            Choose(_basket.At(choice - MeadowChoice.Seat1)!.Id);
+        if (choice is >= MeadowChoice.Loose1 and <= MeadowChoice.Loose3)
+            Choose(_basket.Outside[choice - MeadowChoice.Loose1].Id);
+    }
+
+    private Node3D GetModel(Apple apple)
+    {
         if (!_fruit.TryGetValue(apple.Id, out var model))
         {
             model = AppleScene.Instantiate<Node3D>();
@@ -96,6 +162,12 @@ public partial class BasketView : Node3D
             AddChild(model);
         }
         SetPortions(model, apple.Remaining);
+        return model;
+    }
+
+    private void Fill(int slot, bool burst)
+    {
+        var model = GetModel(_basket.At(slot)!);
         model.GlobalPosition = _seats[slot];
         foreach (MeshInstance3D part in model.FindChildren("*", "MeshInstance3D", true, false))
         {
@@ -312,7 +384,7 @@ public partial class BasketView : Node3D
         {
             if (_delay[i] <= 0)
                 continue;
-            _delay[i] -= dt;
+            _delay[i] -= delta;
             if (_delay[i] <= 0 && _basket.Refill(i, _ticket[i]))
                 Fill(i, true);
         }

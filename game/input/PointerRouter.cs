@@ -32,6 +32,9 @@ public partial class PointerRouter : Node
     private int _apple;
 
     public Target Selected => _cup.Choosing ? _cup.Target : _basket.Selected;
+    // A confirmed selection survives. A physical drag or an offer at the mouth never resumes.
+    internal MeadowChoice Choice => _cup.Choosing && _cup.Available && !_cup.Dragging && !_cup.Serving
+        ? MeadowChoice.Cup : _basket.Choice;
     internal bool WideView => !_camera.View.Close && !_camera.Transitioning;
 
     internal bool LeafCovers(Vector3 point)
