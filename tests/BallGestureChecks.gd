@@ -75,10 +75,10 @@ func run() -> void:
     root.size = Vector2i(1280,800)
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
-    ball = main.get_node("Meadow/Ball")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
+    ball = main.get_node("World/Meadow/Ball")
     red = ball.get_node("RedBall")
     mesh = red.get_node("StarBall")
     clock = main.get_node("Pause/Clock")
@@ -188,7 +188,7 @@ func cancel() -> void:
         expect(ROLL,"fresh after " + source)
 
 func selection(main: Node) -> void:
-    var apple := main.get_node("Meadow/Basket/Apple1") as Node3D
+    var apple := main.get_node("World/Meadow/Basket/Apple1") as Node3D
     var home := apple.global_position
     click(cam.unproject_position(home))
     button(start,true)

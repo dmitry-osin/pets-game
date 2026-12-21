@@ -16,7 +16,7 @@ public partial class LeafTravel : Node
     private LeafGaze _gaze = null!;
     private PlayArea _area = null!;
     private Vector3 _routeBall;
-    private BallBody _ball = null!;
+    private BallBody? _ball;
     private Destination _marker = null!;
     private Vector3[] _path = [];
     private int _next;
@@ -68,15 +68,22 @@ public partial class LeafTravel : Node
         SetPhysicsProcess(false);
     }
 
-    internal void Bind(PlayArea area, BallBody ball, Destination marker)
+    internal void Bind(PlayArea area, BallBody? ball, Destination marker)
     {
         _area = area;
         _ball = ball;
         _marker = marker;
     }
 
-    internal Vector3 BallPosition => _ball.GlobalPosition;
-    internal bool BallSettled => _ball.Settled;
+    internal void EnterSurface()
+    {
+        _pet.GlobalPosition = _area.NearestFree(_pet.GlobalPosition, Footprint());
+        _trail.Replant();
+        _gaze.Observe(null);
+    }
+
+    internal Vector3? BallPosition => _ball?.GlobalPosition;
+    internal bool BallSettled => _ball?.Settled == true;
     internal PlayArea.Landing Footprint() => _trail.LandingFor(_area, BallPosition);
 
     internal PlayArea.Landing Lift()
@@ -100,11 +107,11 @@ public partial class LeafTravel : Node
         if (_close || _trail.Suspended)
             return;
 
-        var path = _area.Route(_trail.Front, point, _ball.GlobalPosition);
+        var path = _area.Route(_trail.Front, point, BallPosition);
         if (path.Length == 0)
             return;
 
-        _routeBall = _ball.GlobalPosition;
+        _routeBall = BallPosition ?? default;
         _routeCup = _area.DroppedCup;
         _path = path;
         _next = 0;
@@ -149,7 +156,7 @@ public partial class LeafTravel : Node
         if (!_touch.ReadyToWalk())
             return;
 
-        if (_routeCup != _area.DroppedCup || (_ball.Settled && !_routeBall.IsEqualApprox(_ball.GlobalPosition)))
+        if (_routeCup != _area.DroppedCup || (_ball is { Settled: true } && !_routeBall.IsEqualApprox(_ball.GlobalPosition)))
             GoTo(_path[^1], _route);
         var front = _trail.Front;
         var point = _path[_next];

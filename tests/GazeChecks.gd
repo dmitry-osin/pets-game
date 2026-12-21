@@ -32,8 +32,8 @@ func run() -> void:
     root.size = Vector2i(1280, 800)
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
     face = pet.get_node_or_null("Face")
     nose = pet.find_child("Nose", true, false)
     iris = pet.find_child("AmberL", true, false)
@@ -42,7 +42,7 @@ func run() -> void:
     check(iris.find_blend_shape_by_name("LookRight") >= 0, "directional eyes")
     check(iris.find_blend_shape_by_name("Blink") >= 0, "blink")
     if failures == 0:
-        await exercise(main.get_node("Meadow/PointerRouter"), gaze)
+        await exercise(main.get_node("World/PointerRouter"), gaze)
     print("07/Gaze failures=", failures)
     await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)

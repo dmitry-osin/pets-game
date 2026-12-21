@@ -29,10 +29,10 @@ public partial class Visitors : Node3D
     public override void _Ready()
     {
         _guests = [new(GetNode<Node3D>("Ladybug")), new(GetNode<Node3D>("Bee")), new(GetNode<Node3D>("Bird"))];
-        _camera = GetNode<MeadowCamera>("../Camera");
-        _activity = GetNode<LeafActivity>("../Target/Activity");
-        _travel = GetNode<LeafTravel>("../Target/Travel");
-        _sound = GetNode<MeadowAudio>("../MeadowAudio");
+        _camera = GetParent<LocationView>().Stage.Camera;
+        _activity = GetParent<LocationView>().Stage.Pet.GetNode<LeafActivity>("Activity");
+        _travel = GetParent<LocationView>().Stage.Pet.GetNode<LeafTravel>("Travel");
+        _sound = GetParent<LocationView>().Stage.Audio;
         _sunny = GetNode<Node3D>("../Foliage/Flowers/Sunny").Position + Vector3.Up * 0.62f;
         _pearl = GetNode<Node3D>("../Foliage/Flowers/Pearl").Position + Vector3.Up * 0.48f;
         _perch = GetNode<Node3D>("../Scenery/WestGate").Transform * new Vector3(0.6f, 1.05f, 0);

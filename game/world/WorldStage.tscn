@@ -1,0 +1,71 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://d1ry8axlbuf71" path="res://world/WorldStage.cs" id="stage"]
+[ext_resource type="PackedScene" path="res://meadow/Meadow.tscn" id="place"]
+[ext_resource type="PackedScene" path="res://meadow/Greeting.tscn" id="greeting"]
+[ext_resource type="PackedScene" path="res://audio/MeadowAudio.tscn" id="sound"]
+[ext_resource type="Script" uid="uid://cxihwgsvppu1p" path="res://meadow/MeadowCamera.cs" id="3_camera"]
+[ext_resource type="Script" uid="uid://bxi7remnibaec" path="res://input/PointerRouter.cs" id="4_input"]
+[ext_resource type="PackedScene" path="res://leaf/Leaf.tscn" id="5_leaf"]
+[ext_resource type="PackedScene" path="res://meadow/Destination.tscn" id="6_destination"]
+[ext_resource type="PackedScene" path="res://ui/Loupe.tscn" id="7_loupe"]
+[ext_resource type="PackedScene" path="res://ui/Wish.tscn" id="12_wish"]
+
+[sub_resource type="Shader" id="SoftShadow"]
+code = "shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+void fragment() {
+    float radius = length((UV - vec2(0.5)) * 2.0);
+    ALBEDO = vec3(0.045, 0.105, 0.028);
+    ALPHA = 0.66 * (1.0 - smoothstep(0.35, 1.0, radius));
+}"
+
+[sub_resource type="ShaderMaterial" id="LandingShade"]
+shader = SubResource("SoftShadow")
+
+[sub_resource type="PlaneMesh" id="ShadowPlane"]
+material = SubResource("LandingShade")
+size = Vector2(1.64, 1.04)
+
+[sub_resource type="CameraAttributesPractical" id="Focus"]
+resource_local_to_scene = true
+dof_blur_far_enabled = true
+dof_blur_far_distance = 19.0
+dof_blur_far_transition = 3.0
+dof_blur_near_enabled = true
+dof_blur_near_distance = 8.6
+dof_blur_near_transition = 1.2
+dof_blur_amount = 0.064
+
+[node name="World" type="Node3D"]
+script = ExtResource("stage")
+
+[node name="Greeting" parent="." instance=ExtResource("greeting")]
+
+[node name="MeadowAudio" parent="." instance=ExtResource("sound")]
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(0, 5.9, 11.4)
+rotation_degrees = Vector3(-24.5, 0, 0)
+current = true
+fov = 40.1
+attributes = SubResource("Focus")
+script = ExtResource("3_camera")
+
+[node name="Target" parent="." instance=ExtResource("5_leaf")]
+
+[node name="LandingShadow" type="MeshInstance3D" parent="."]
+visible = false
+cast_shadow = 0
+mesh = SubResource("ShadowPlane")
+
+[node name="Destination" parent="." instance=ExtResource("6_destination")]
+
+[node name="Meadow" parent="." instance=ExtResource("place")]
+
+[node name="PointerRouter" type="Node" parent="."]
+script = ExtResource("4_input")
+
+[node name="Loupe" parent="." instance=ExtResource("7_loupe")]
+
+[node name="Wish" parent="." instance=ExtResource("12_wish")]

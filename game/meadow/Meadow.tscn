@@ -1,25 +1,11 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://meadow/Greeting.tscn" id="greeting"]
-
-[ext_resource type="PackedScene" path="res://audio/MeadowAudio.tscn" id="sound"]
-
 [ext_resource type="Script" uid="uid://c804wjoiry40w" path="res://meadow/Meadow.cs" id="1_meadow"]
 [ext_resource type="Script" uid="uid://cr01nc15lgjqc" path="res://meadow/PlayArea.cs" id="2_area"]
-[ext_resource type="Script" uid="uid://cxihwgsvppu1p" path="res://meadow/MeadowCamera.cs" id="3_camera"]
-[ext_resource type="Script" uid="uid://bxi7remnibaec" path="res://input/PointerRouter.cs" id="4_input"]
-[ext_resource type="PackedScene" path="res://leaf/Leaf.tscn" id="5_leaf"]
-[ext_resource type="PackedScene" path="res://meadow/Destination.tscn" id="6_destination"]
-[ext_resource type="PackedScene" path="res://ui/Loupe.tscn" id="7_loupe"]
 [ext_resource type="PackedScene" path="res://care/Basket.tscn" id="8_basket"]
-
 [ext_resource type="PackedScene" path="res://care/Cup.tscn" id="10_cup"]
 [ext_resource type="Script" uid="uid://mfjxd8g2imud" path="res://care/FeedingView.cs" id="9_feeding"]
-
 [ext_resource type="PackedScene" path="res://ball/Ball.tscn" id="11_ball"]
-
-[ext_resource type="PackedScene" path="res://ui/Wish.tscn" id="12_wish"]
-
 [ext_resource type="PackedScene" path="res://meadow/props/house.glb" id="prop_house"]
 [ext_resource type="PackedScene" path="res://meadow/props/tree.glb" id="prop_tree"]
 [ext_resource type="PackedScene" path="res://meadow/props/fence.glb" id="prop_fence"]
@@ -28,7 +14,6 @@
 [ext_resource type="PackedScene" path="res://meadow/Rosette.tscn" id="trim"]
 [ext_resource type="Environment" path="res://meadow/Morning.tres" id="morning"]
 [ext_resource type="PackedScene" path="res://meadow/Atmosphere.tscn" id="air"]
-
 [ext_resource type="PackedScene" path="res://meadow/Visitors.tscn" id="guests"]
 [ext_resource type="Script" path="res://meadow/Foliage.cs" id="plants"]
 [ext_resource type="PackedScene" path="res://meadow/props/grass.glb" id="grass"]
@@ -72,16 +57,6 @@ shader = SubResource("SoftShadow")
 [sub_resource type="PlaneMesh" id="ShadowPlane"]
 material = SubResource("LandingShade")
 size = Vector2(1.64, 1.04)
-
-[sub_resource type="CameraAttributesPractical" id="Focus"]
-resource_local_to_scene = true
-dof_blur_far_enabled = true
-dof_blur_far_distance = 19.0
-dof_blur_far_transition = 3.0
-dof_blur_near_enabled = true
-dof_blur_near_distance = 8.6
-dof_blur_near_transition = 1.2
-dof_blur_amount = 0.064
 
 [sub_resource type="StandardMaterial3D" id="Grass"]
 albedo_color = Color(0.58, 0.8, 0.32, 1)
@@ -146,10 +121,6 @@ region_min_size = 16.0
 [node name="Meadow" type="Node3D"]
 script = ExtResource("1_meadow")
 
-[node name="Greeting" parent="." instance=ExtResource("greeting")]
-
-[node name="MeadowAudio" parent="." instance=ExtResource("sound")]
-
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = ExtResource("morning")
 
@@ -169,14 +140,6 @@ rotation_degrees = Vector3(-24, 31, 0)
 light_color = Color(1, 0.96, 0.78, 1)
 light_energy = 0.19
 light_specular = 0.0
-
-[node name="Camera" type="Camera3D" parent="."]
-position = Vector3(0, 5.9, 11.4)
-rotation_degrees = Vector3(-24.5, 0, 0)
-current = true
-fov = 40.1
-attributes = SubResource("Focus")
-script = ExtResource("3_camera")
 
 [node name="PlayArea" type="NavigationRegion3D" parent="."]
 script = ExtResource("2_area")
@@ -219,15 +182,6 @@ shape = SubResource("End")
 [node name="South" type="CollisionShape3D" parent="Perimeter"]
 position = Vector3(0, 2, 2.7)
 shape = SubResource("End")
-
-[node name="Target" parent="." instance=ExtResource("5_leaf")]
-
-[node name="LandingShadow" type="MeshInstance3D" parent="."]
-visible = false
-cast_shadow = 0
-mesh = SubResource("ShadowPlane")
-
-[node name="Destination" parent="." instance=ExtResource("6_destination")]
 
 [node name="BallShadow" type="MeshInstance3D" parent="."]
 cast_shadow = 0
@@ -353,13 +307,6 @@ position = Vector3(5.65, 0, 3.67)
 scale = Vector3(0.8, 0.8, 0.8)
 
 [node name="Visitors" parent="." instance=ExtResource("guests")]
-
-[node name="PointerRouter" type="Node" parent="."]
-script = ExtResource("4_input")
-
-[node name="Loupe" parent="." instance=ExtResource("7_loupe")]
-
-[node name="Wish" parent="." instance=ExtResource("12_wish")]
 
 [node name="Background" type="Node3D" parent="."]
 position = Vector3(0, 0, 0)

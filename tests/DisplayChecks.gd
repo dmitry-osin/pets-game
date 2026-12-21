@@ -88,7 +88,7 @@ func exercise(mode: String) -> void:
         await press("Options/Fullscreen")
         check(root.mode == Window.MODE_EXCLUSIVE_FULLSCREEN, "exclusive")
         var start := Time.get_ticks_msec()
-        var pet := current_scene.get_node("Meadow/Target") as Node3D
+        var pet := current_scene.get_node("World/Target") as Node3D
         var position := pet.position
         while display.get_node("Trial").visible and Time.get_ticks_msec() - start < 17000:
             await process_frame

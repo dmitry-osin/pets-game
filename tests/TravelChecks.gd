@@ -30,11 +30,11 @@ func run() -> void:
     root.size = Vector2i(1280, 800)
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
-    var meadow := main.get_node("Meadow")
+    var meadow := main.get_node("World")
     pet = meadow.get_node("Target")
     camera = meadow.get_node("Camera")
-    area = meadow.get_node("PlayArea")
-    ball = meadow.get_node("Ball")
+    area = meadow.get_node("Meadow/PlayArea")
+    ball = meadow.get_node("Meadow/Ball")
     travel = pet.get_node_or_null("Travel")
     marker = meadow.get_node_or_null("Destination")
     for i in 5: await physics_frame
@@ -160,7 +160,7 @@ func exercise() -> void:
     var meadow := pet.get_parent()
     var main := meadow.get_parent()
     # A route near the fence can start a chirp just before shutdown.
-    var chirp := meadow.get_node("Visitors/Chirp") as AudioStreamPlayer3D
+    var chirp := meadow.get_node("Meadow/Visitors/Chirp") as AudioStreamPlayer3D
     var deadline := Time.get_ticks_msec() + 1500
     while chirp.playing and Time.get_ticks_msec() < deadline:
         OS.delay_msec(12)

@@ -100,7 +100,7 @@ func rally() -> void:
     check(play.Hits == 2 and play.Activity == "Idle","returns to exploring")
     click(center())
     check(await until_phase("Wait",650) and play.Hits==3,"second rally from new pose")
-    var apple := main.get_node("Meadow/Basket/Apple1") as Node3D
+    var apple := main.get_node("World/Meadow/Basket/Apple1") as Node3D
     click(cam.unproject_position(apple.global_position))
     await frames(240)
     check(play.Hits==3 and play.Activity=="Idle","selected fruit beats invitation")
@@ -111,10 +111,10 @@ func fresh() -> void:
         await frames(2)
     main = load("res://app/Main.tscn").instantiate()
     root.add_child(main)
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
-    ball = main.get_node("Meadow/Ball")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
+    ball = main.get_node("World/Meadow/Ball")
     red = ball.get_node("RedBall")
     await frames(30)
     home = ball.global_position
@@ -214,7 +214,7 @@ func pursuit() -> void:
 func reenter() -> void:
     click(center())
     check(await until_phase("WindUp"),"prepare before removal")
-    var meadow := main.get_node("Meadow")
+    var meadow := main.get_node("World")
     main.remove_child(meadow)
     main.add_child(meadow)
     await frames(60)

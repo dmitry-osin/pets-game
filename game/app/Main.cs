@@ -31,8 +31,8 @@ public partial class Main : Node3D
         Sound.Bind(_settings, display);
         _session = new WorldSession(Hand, display);
         var mode = _session.Launch.Select(opened.Status, opened.State?.Mode == MeadowMode.Greeting);
-        var meadow = GetNode<Meadow>("Meadow");
-        _session.Attach(meadow);
+        var world = GetNode<WorldStage>("World");
+        _session.Attach(world.Active);
         if (mode == EntryMode.Error)
         {
             _saves.Bind(_session, opened);
@@ -45,21 +45,21 @@ public partial class Main : Node3D
 
         _start.Chosen += Choose;
         _saves.StartReady += ReturnToStart;
-        if (mode == EntryMode.Start) ShowTitle(meadow);
+        if (mode == EntryMode.Start) ShowTitle(world);
         else
         {
-            Begin(meadow);
+            Begin(world);
             _saves.Request(SaveReason.Result);
         }
-        CloseForeground.PrepareFirstFrame(meadow);
+        CloseForeground.PrepareFirstFrame(world.Active);
         var pet = _session.State.Pet;
         GD.Print($"PETS_READY day={pet.Day} stage={pet.Stage} mood={pet.Mood}");
     }
 
-    private void ShowTitle(Meadow meadow)
+    private void ShowTitle(WorldStage world)
     {
         _pause.SetPresentation(EntryMode.Start);
-        _start.Present(meadow);
+        _start.Present(world);
     }
 
     private void Choose(bool replay)
@@ -80,9 +80,9 @@ public partial class Main : Node3D
         else _start.Approach(next);
     }
 
-    private void Begin(Meadow meadow)
+    private void Begin(WorldStage world)
     {
-        var greeting = meadow.GetNode<GreetingDirector>("Greeting");
+        var greeting = world.GetNode<GreetingDirector>("Greeting");
         greeting.Finished += Done;
         greeting.Begin();
 

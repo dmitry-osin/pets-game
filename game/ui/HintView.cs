@@ -9,10 +9,10 @@ public partial class HintView : Control
     private PointerRouter _pointer = null!;
     private LeafActivity _activity = null!;
     private TouchZones _touch = null!;
-    private FeedingView _food = null!;
-    private BasketView _basket = null!;
-    private CupView _cup = null!;
-    private BallBody _ball = null!;
+    private FeedingView? _food;
+    private BasketView? _basket;
+    private CupView? _cup;
+    private BallBody? _ball;
     private MeadowCamera _camera = null!;
     private Node3D _head = null!, _mouth = null!;
     private TextureButton _cloud = null!;
@@ -28,17 +28,18 @@ public partial class HintView : Control
     public string WishName => _state.Wish.ToString();
     public int LearnedCount => _state.LearnedCount;
 
-    internal void Bind(Meadow meadow, LeafActivity activity, PointerRouter pointer, FeedingView food)
+    internal void Bind(LocationView place, LeafActivity activity, PointerRouter pointer)
     {
         _pointer = pointer;
         _activity = activity;
-        _food = food;
-        _basket = meadow.GetNode<BasketView>("Basket");
-        _cup = meadow.GetNode<CupView>("Cup");
-        _ball = meadow.GetNode<BallBody>("Ball");
-        _camera = meadow.GetNode<MeadowCamera>("Camera");
-        _lens = meadow.GetNode<Control>("Loupe/Button");
-        _clock = meadow.GetNodeOrNull<Control>("../Pause/Clock");
+        var world = place.Stage;
+        _food = place.Food;
+        _basket = _food?.Basket;
+        _cup = _food?.Cup;
+        _ball = place.Ball;
+        _camera = world.Camera;
+        _lens = world.GetNode<Control>("Loupe/Button");
+        _clock = world.GetNodeOrNull<Control>("../Pause/Clock");
         _touch = activity.GetNode<TouchZones>("../Touch");
         var model = activity.GetNode("../Model");
         _head = (Node3D)model.FindChild("Head", true, false);
@@ -47,20 +48,23 @@ public partial class HintView : Control
         _hand = GetNode<TextureRect>("Hand");
         _icon = (AtlasTexture)_cloud.GetNode<TextureRect>("Icon").Texture;
         _cloud.Pressed += Highlight;
-        _food.PortionTaken += Complete;
+        if (_food != null) _food.PortionTaken += Complete;
         _touch.Stroked += Stroke;
-        _ball.RolledToLeaf += Roll;
+        if (_ball != null) _ball.RolledToLeaf += Roll;
         _pointer.Pressed += Interrupt;
     }
 
-    public override void _ExitTree()
+    public override void _ExitTree() => Unbind();
+
+    internal void Unbind()
     {
         if (_pointer == null) return;
         _cloud.Pressed -= Highlight;
-        _food.PortionTaken -= Complete;
+        if (_food != null) _food.PortionTaken -= Complete;
         _touch.Stroked -= Stroke;
-        _ball.RolledToLeaf -= Roll;
+        if (_ball != null) _ball.RolledToLeaf -= Roll;
         _pointer.Pressed -= Interrupt;
+        _pointer = null!;
         _state.Advance(Activity.Idle, 0);
         Clear();
     }
@@ -104,12 +108,12 @@ public partial class HintView : Control
     private Activity Suggestion()
     {
         if (!_pointer.WideView || (_pointer.CapturedId != 0 && !_pointer.CapturingVisitor) || _pointer.Selected.Kind != TargetKind.None ||
-            _food.Busy || _ball.IsHeld)
+            _food?.Busy == true || _ball?.IsHeld == true)
             return Activity.Idle;
         return _activity.Wish switch
         {
-            Activity.Apple when !_basket.ApplePosition.HasValue => Activity.Idle,
-            Activity.Water when !_cup.Available => Activity.Idle,
+            Activity.Apple when _basket?.ApplePosition == null => Activity.Idle,
+            Activity.Water when _cup?.Available != true => Activity.Idle,
             var wish => wish
         };
     }
@@ -152,9 +156,9 @@ public partial class HintView : Control
 
     private Vector2 TargetPoint(Vector2 head) => _state.Wish switch
     {
-        Activity.Apple => _camera.UnprojectPosition(_basket.ApplePosition!.Value),
-        Activity.Water => _camera.UnprojectPosition(_cup.Model.GlobalPosition),
-        Activity.Invite => _camera.UnprojectPosition(_ball.GlobalPosition),
+        Activity.Apple when _basket?.ApplePosition is Vector3 fruit => _camera.UnprojectPosition(fruit),
+        Activity.Water when _cup != null => _camera.UnprojectPosition(_cup.Model.GlobalPosition),
+        Activity.Invite when _ball != null => _camera.UnprojectPosition(_ball.GlobalPosition),
         Activity.Belly => head + Vector2.Up * (_side * 0.22f),
         _ => head
     };

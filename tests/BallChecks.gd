@@ -51,10 +51,10 @@ func run() -> void:
     root.size = Vector2i(1280,800)
     main = load("res://app/Main.tscn").instantiate()
     root.add_child(main)
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
-    ball = main.get_node("Meadow/Ball")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
+    ball = main.get_node("World/Meadow/Ball")
     red = ball.get_node("RedBall")
     await frames(30)
     home = ball.global_position
@@ -102,7 +102,7 @@ func reset_ball(at: Vector3) -> void:
 
 func flight() -> void:
     await reset_ball(home)
-    var shadow := main.get_node("Meadow/BallShadow") as MeshInstance3D
+    var shadow := main.get_node("World/Meadow/BallShadow") as MeshInstance3D
     var shape := ball.get_node("Shape") as CollisionShape3D
     var mesh := red.get_node("StarBall") as MeshInstance3D
     var spin := mesh.quaternion
@@ -219,7 +219,7 @@ func route() -> void:
     await reset_ball(home)
     var destination := Vector3(3,0,-1)
     click(cam.unproject_position(destination))
-    var marker := main.get_node("Meadow/Destination") as Node3D
+    var marker := main.get_node("World/Destination") as Node3D
     check(marker.visible,"travel started")
     button(center(),true)
     var point := cam.unproject_position(destination + Vector3.UP*0.43)

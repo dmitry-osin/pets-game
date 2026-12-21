@@ -65,10 +65,10 @@ func run() -> void:
     root.size = Vector2i(1280, 800)
     main = load("res://app/Main.tscn").instantiate()
     root.add_child(main)
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
-    loupe = main.get_node_or_null("Meadow/Loupe/Button")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
+    loupe = main.get_node_or_null("World/Loupe/Button")
     check(loupe != null, "loupe on meadow")
     if loupe:
         await exercise()
@@ -96,7 +96,7 @@ func exercise() -> void:
     await frames(85)
     home_fov = cam.fov
     var initial := pet.position
-    var background := main.get_node("Meadow/Background")
+    var background := main.get_node("World/Meadow/Background")
     var motion := background.create_tween().set_loops()
     motion.tween_property(background.get_node("LeftBud"), "position:y", 0.63, 1)
     motion.tween_property(background.get_node("LeftBud"), "position:y", 0.47, 1)
@@ -113,7 +113,7 @@ func exercise() -> void:
         check(router.CapturedId == 0, "block background")
         button(p, false)
     await taps_and_tickles()
-    check(main.get_node("Meadow/Wish/View").LearnedCount == 0, "close view does not teach gestures")
+    check(main.get_node("World/Wish/View").LearnedCount == 0, "close view does not teach gestures")
     await tail_roll()
     key(KEY_SPACE)
     check(paused, "pause in close view")
@@ -227,7 +227,7 @@ func edges() -> void:
         var wide := cam.global_transform
         await toggle()
         framed(str(i))
-        var bush := pet.get_node("../PlayArea/Obstacles/Bush/Left") as MeshInstance3D
+        var bush := pet.get_node("../Meadow/PlayArea/Obstacles/Bush/Left") as MeshInstance3D
         if i == 0:
             check(not bush.visible or bush.transparency > 0.95, "left foreground clears tail")
         button(Vector2(50, 180), true, MOUSE_BUTTON_RIGHT)
@@ -246,7 +246,7 @@ func layout_and_cancel() -> void:
     root.size = Vector2i(1280, 800)
     pet.position = Vector3(2.2, 0, -0.05)
     await frames(90)
-    var ball := pet.get_node("../Ball/RedBall/StarBall") as MeshInstance3D
+    var ball := pet.get_node("../Meadow/Ball/RedBall/StarBall") as MeshInstance3D
     click(loupe.get_global_rect().get_center())
     key(KEY_ESCAPE)
     await frames(80)
@@ -255,8 +255,8 @@ func layout_and_cancel() -> void:
     await frames(90)
     await toggle()
     check(ball.transparency == 0, "no stale blockers")
-    var root_ball := pet.get_node("../Ball") as Node3D
-    var shadow := pet.get_node("../BallShadow") as MeshInstance3D
+    var root_ball := pet.get_node("../Meadow/Ball") as Node3D
+    var shadow := pet.get_node("../Meadow/BallShadow") as MeshInstance3D
     var start := root_ball.position
     root_ball.position = Vector3(0,0.43,1.8)
     await frames(15)

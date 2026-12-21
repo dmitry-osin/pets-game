@@ -87,12 +87,12 @@ public partial class Foliage : Node3D
 
     public override void _Ready()
     {
-        var meadow = GetParent();
+        var meadow = GetParent<LocationView>();
         _ball = meadow.GetNode<BallBody>("Ball");
         _drops = GetNode<CpuParticles3D>("Drops");
-        _sound = meadow.GetNode<MeadowAudio>("MeadowAudio");
-        _travel = meadow.GetNode<LeafTravel>("Target/Travel");
-        foreach (Node3D foot in meadow.GetNode("Target").FindChildren("Foot*", "MeshInstance3D", true, false))
+        _sound = meadow.Stage.Audio;
+        _travel = meadow.Stage.Pet.GetNode<LeafTravel>("Travel");
+        foreach (Node3D foot in meadow.Stage.Pet.FindChildren("Foot*", "MeshInstance3D", true, false))
             _feet.Add(foot);
 
         var patch = GetNode<MultiMeshInstance3D>("Blades");

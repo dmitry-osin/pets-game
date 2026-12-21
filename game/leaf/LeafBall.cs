@@ -11,7 +11,8 @@ public partial class LeafBall : Node
 
     private BallBody _ball = null!;
     private PointerRouter _pointer = null!;
-    private FeedingView _food = null!;
+    private FeedingView? _food;
+    private MeadowAudio _sound = null!;
     private LeafMotion _motion = null!;
     private LeafGaze _gaze = null!;
     private LeafFace _face = null!;
@@ -74,11 +75,12 @@ public partial class LeafBall : Node
 
     public override void _Ready() => SetPhysicsProcess(false);
 
-    internal void Bind(BallBody ball, PointerRouter pointer, FeedingView food)
+    internal void Bind(BallBody ball, PointerRouter pointer, FeedingView? food, MeadowAudio sound)
     {
         _ball = ball;
         _pointer = pointer;
         _food = food;
+        _sound = sound;
         _motion = GetNode<LeafMotion>("../Motion");
         _gaze = GetNode<LeafGaze>("../Gaze");
         _face = GetNode<LeafFace>("../Face");
@@ -100,12 +102,17 @@ public partial class LeafBall : Node
         SetPhysicsProcess(false);
     }
 
-    public override void _ExitTree()
+    public override void _ExitTree() => Unbind();
+
+    internal void Unbind()
     {
         if (_pointer == null) return;
         StopPlay();
         _pointer.Pressed -= Press;
         _ball.Resolved -= Release;
+        _pointer = null!;
+        _ball = null!;
+        _food = null;
     }
 
     internal bool CanObserve => _phase is Phase.Idle or Phase.Around or Phase.Peek
@@ -160,7 +167,7 @@ public partial class LeafBall : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (!_pointer.WideView || _food.Serving || _pointer.Selected.Kind != TargetKind.None)
+        if (!_pointer.WideView || _food?.Serving == true || _pointer.Selected.Kind != TargetKind.None)
         {
             StopPlay();
             return;
@@ -168,7 +175,7 @@ public partial class LeafBall : Node
 
         // Keep the new serve live while finishing one swallow or righting the body.
         // Another press cancels this rally immediately through Press().
-        if (_food.Finishing || _touch.Roll > 0) return;
+        if (_food?.Finishing == true || _touch.Roll > 0) return;
 
         float dt = (float)delta;
         _age += dt;
@@ -320,7 +327,7 @@ public partial class LeafBall : Node
         };
         _strikePoint = point;
         _ball.Apply(BallAction.Throw, velocity);
-        GetNode<MeadowAudio>("../../MeadowAudio").PlayAt("impact", point);
+        _sound.PlayAt("impact", point);
         Hits++;
         _face.React("Smile");
         Enter(pop ? Phase.Celebrate : Phase.Wait, _clip, false);

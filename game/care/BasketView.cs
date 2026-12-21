@@ -21,7 +21,7 @@ public partial class BasketView : Node3D
     private PlayArea _area = null!;
     private MeadowCamera _camera = null!;
     private CupView _cup = null!;
-    private Node3D _ball = null!;
+    private Node3D? _ball;
     private Vector3 _home, _drop;
     private int _chosen;
     private bool _dragging;
@@ -67,14 +67,14 @@ public partial class BasketView : Node3D
 
     public override void _Ready()
     {
-        var meadow = GetParent<Meadow>();
-        _camera = meadow.GetNode<MeadowCamera>("Camera");
+        var meadow = GetParent<LocationView>();
+        _camera = meadow.Stage.Camera;
         _cup = meadow.GetNode<CupView>("Cup");
-        _ball = meadow.GetNode<Node3D>("Ball");
+        _ball = meadow.Ball;
         _area = meadow.GetNode<PlayArea>("PlayArea");
         var prop = _area.GetNode<CollisionShape3D>("Obstacles/Basket");
         GlobalPosition = prop.GlobalPosition - Vector3.Up * (((CylinderShape3D)prop.Shape).Height / 2);
-        var pet = meadow.GetNode("Target");
+        var pet = meadow.Stage.Pet;
         for (int i = 0; i < _body.Length; i++)
             _body[i] = (Node3D)pet.FindChild(i == 0 ? "Head" : $"Body{i:00}", true, false);
         _avoid = _area.PlacementBuffer(_body.Length + LooseProps);
@@ -178,7 +178,7 @@ public partial class BasketView : Node3D
         if (burst)
         {
             _glow.Burst(slot, model.Position);
-            GetNode<MeadowAudio>("../MeadowAudio").PlayAt("refill", model.GlobalPosition);
+            GetParent<LocationView>().Stage.Audio.PlayAt("refill", model.GlobalPosition);
         }
     }
 
@@ -341,7 +341,7 @@ public partial class BasketView : Node3D
             var p = _area.ToLocal(world);
             _avoid[n++] = new(new(p.X, p.Z), radius);
         }
-        Exclude(_ball.GlobalPosition, 0.43f);
+        if (_ball != null) Exclude(_ball.GlobalPosition, 0.43f);
         for (int i = 0; i < _body.Length; i++)
             Exclude(_body[i].GlobalPosition, i == 0 ? 0.53f : 0.36f);
         for (int i = 0; i < _basket.Outside.Count; i++)

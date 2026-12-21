@@ -35,8 +35,8 @@ public partial class BallBody : CharacterBody3D
     {
         Control = GetNode<BallInput>("Control");
         Radius = ((SphereShape3D)GetNode<CollisionShape3D>("Shape").Shape).Radius;
-        _space = new(GetParent(), Radius);
-        _sound = GetNode<MeadowAudio>("../MeadowAudio");
+        _space = new(GetParent<LocationView>(), Radius);
+        _sound = GetParent<LocationView>().Stage.Audio;
         _visual = GetNode<Node3D>("RedBall");
         _mesh = _visual.GetNode<MeshInstance3D>("StarBall");
         _mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -57,6 +57,15 @@ public partial class BallBody : CharacterBody3D
         GlobalPosition = new(point.X, Radius, point.Z);
         Velocity = Vector3.Zero;
         DrawBall(0);
+    }
+
+    internal void Settle()
+    {
+        var ground = Capture();
+        _pending = BallAction.Cancel;
+        _landing = _impact = _squeeze = 0;
+        _preparing = _checkCatch = false;
+        Restore(ground);
     }
 
     internal void Catch()

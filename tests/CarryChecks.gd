@@ -55,7 +55,7 @@ func hold() -> void:
     await frames(30)
 
 func footprint() -> void:
-    var obstacles := pet.get_node("../PlayArea/Obstacles")
+    var obstacles := pet.get_node("../Meadow/PlayArea/Obstacles")
     for i in 5:
         var body := part("Body%02d" % (i + 1))
         var p := body.global_position * Vector3(1, 0, 1)
@@ -70,9 +70,9 @@ func run() -> void:
     root.size = Vector2i(1280, 800)
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
     await frames(12)
     var player := pet.find_child("AnimationPlayer", true, false) as AnimationPlayer
     check(player.has_animation("Carry"), "airborne animation")

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" uid="uid://dnfmit56ylxhd" path="res://app/Main.cs" id="1_main"]
-[ext_resource type="PackedScene" path="res://meadow/Meadow.tscn" id="2_meadow"]
+[ext_resource type="PackedScene" path="res://world/WorldStage.tscn" id="2_world"]
 [ext_resource type="PackedScene" path="res://ui/Pause.tscn" id="3_pause"]
 [ext_resource type="PackedScene" path="res://ui/Hand.tscn" id="4_hand"]
 [ext_resource type="Script" path="res://app/SaveCoordinator.cs" id="5_saves"]
@@ -13,7 +13,7 @@ script = ExtResource("1_main")
 Sound = NodePath("Pause/Panel/Settings")
 Hand = NodePath("Hand")
 
-[node name="Meadow" parent="." instance=ExtResource("2_meadow")]
+[node name="World" parent="." instance=ExtResource("2_world")]
 
 [node name="Pause" parent="." instance=ExtResource("3_pause")]
 

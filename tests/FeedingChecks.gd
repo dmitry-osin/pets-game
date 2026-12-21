@@ -58,13 +58,13 @@ func run() -> void:
     root.size = Vector2i(1280, 800)
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
-    destination = main.get_node("Meadow/Destination")
-    basket = main.get_node_or_null("Meadow/Basket")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
+    destination = main.get_node("World/Destination")
+    basket = main.get_node_or_null("World/Meadow/Basket")
     await frames(30)
-    var feeding := main.get_node_or_null("Meadow/Feeding")
+    var feeding := main.get_node_or_null("World/Meadow/Feeding")
     check(feeding != null, "feeding in main scene")
     if feeding:
         await serve()
@@ -77,10 +77,10 @@ func run() -> void:
         main.queue_free()
         var fresh := load("res://app/Main.tscn").instantiate() as Node
         root.add_child(fresh)
-        pet = fresh.get_node("Meadow/Target")
-        cam = fresh.get_node("Meadow/Camera")
-        destination = fresh.get_node("Meadow/Destination")
-        basket = fresh.get_node("Meadow/Basket")
+        pet = fresh.get_node("World/Target")
+        cam = fresh.get_node("World/Camera")
+        destination = fresh.get_node("World/Destination")
+        basket = fresh.get_node("World/Meadow/Basket")
         await frames(40)
         await facing_away()
         await switch_while_chewing()
@@ -137,7 +137,7 @@ func serve() -> void:
     await frames(12)
     check(weight("SoftFace", "Puff") > 0.4 and weight("CheekL", "Puff") > 0.4, "round cheeks")
     check(not pet.get_node("../Loupe/Button").visible, "no loupe")
-    var hearts := pet.get_node("../Feeding") as MeshInstance3D
+    var hearts := pet.get_node("../Meadow/Feeding") as MeshInstance3D
     check(hearts.mesh.get_surface_count() > 0, "hearts")
     click(point(1))
     await frames(100)
@@ -159,7 +159,7 @@ func exchange() -> void:
     check(not basket.has_node("Apple7"), "no extra refill")
     offer(1)
     await wait_bite(1,2)
-    check((pet.get_node("../Feeding") as MeshInstance3D).mesh.get_surface_count() > 0, "repeat hearts")
+    check((pet.get_node("../Meadow/Feeding") as MeshInstance3D).mesh.get_surface_count() > 0, "repeat hearts")
     await wait_bite(1,3)
     var lick := 0.0
     var smile := 0.0

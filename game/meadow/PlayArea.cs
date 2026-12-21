@@ -14,7 +14,8 @@ public partial class PlayArea : NavigationRegion3D
     {
         var floor = (BoxShape3D)GetNode<CollisionShape3D>("Floor/Surface").Shape;
         HalfSize = new Vector2(floor.Size.X, floor.Size.Z) / 2;
-        var shapes = GetNode<StaticBody3D>("Obstacles");
+        var shapes = GetNodeOrNull<StaticBody3D>("Obstacles");
+        if (shapes == null) return;
         _obstacles = new Obstacle[shapes.GetChildCount()];
         for (int i = 0; i < _obstacles.Length; i++)
         {
@@ -47,9 +48,15 @@ public partial class PlayArea : NavigationRegion3D
 
     internal Vector3? DroppedCup { get; set; }
 
-    private Obstacle[] TravelObstacles(Vector3 ball, float clearance = 0)
+    private Obstacle[] TravelObstacles(Vector3? ball, float clearance = 0)
     {
-        var center = ToLocal(ball);
+        if (ball == null)
+        {
+            if (DroppedCup is not { } dropped) return _obstacles;
+            var at = ToLocal(dropped);
+            return [.. _obstacles, new(new(at.X, at.Z), CupView.Radius)];
+        }
+        var center = ToLocal(ball.Value);
         Obstacle toy = new(new(center.X, center.Z), 0.43f + clearance);
         if (DroppedCup is not Vector3 point)
             return [.. _obstacles, toy];
@@ -58,14 +65,14 @@ public partial class PlayArea : NavigationRegion3D
         return [.. _obstacles, toy, new(new(cup.X, cup.Z), CupView.Radius)];
     }
 
-    internal Vector3[] Route(Vector3 start, Vector3 requested, Vector3 ball)
+    internal Vector3[] Route(Vector3 start, Vector3 requested, Vector3? ball)
     {
         if (!requested.IsFinite())
             return [];
 
         // Leave room for the head's idle sway at the end of a route.
-        var gap = (requested - ball) with { Y = 0 };
-        _routeObstacles = TravelObstacles(ball, gap.Length() < HeadRadius + 0.43f ? 0.035f : 0);
+        bool nearBall = ball is Vector3 center && requested.DistanceTo(center with { Y = requested.Y }) < HeadRadius + 0.43f;
+        _routeObstacles = TravelObstacles(ball, nearBall ? 0.035f : 0);
         var destination = FindFree(requested, HeadRadius, Edge, _routeObstacles);
         // A rolling ball may have entered the route margin since the last step.
         // Leave its footprint before searching for a clear path across the lawn.
@@ -98,7 +105,7 @@ public partial class PlayArea : NavigationRegion3D
 
     // Each segment limits the same root translation. Intersect the permitted
     // rectangles and expand the obstacles in root space once per pickup.
-    internal Landing LandingFor(ReadOnlySpan<Obstacle> segments, Vector3 ball)
+    internal Landing LandingFor(ReadOnlySpan<Obstacle> segments, Vector3? ball)
     {
         var min = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
         var max = -min;

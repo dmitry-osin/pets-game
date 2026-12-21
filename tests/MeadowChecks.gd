@@ -18,10 +18,10 @@ func run() -> void:
     root.add_child(view)
     var main := load("res://app/Main.tscn").instantiate() as Node3D
     view.add_child(main)
-    var meadow := main.get_node("Meadow")
+    var meadow := main.get_node("World")
     for frame in 4:
         await physics_frame
-    var area := meadow.get_node("PlayArea") as NavigationRegion3D
+    var area := meadow.get_node("Meadow/PlayArea") as NavigationRegion3D
     check(check_positions(area), "positions completed")
     check(check_footprints(area), "footprints completed")
     check(check_physics(area), "physics completed")

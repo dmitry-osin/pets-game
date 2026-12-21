@@ -14,15 +14,15 @@ internal sealed class BallSpace
     private readonly Vector2 _limit;
     private const int LooseProps = 5;
 
-    internal BallSpace(Node meadow, float radius)
+    internal BallSpace(LocationView meadow, float radius)
     {
         _area = meadow.GetNode<PlayArea>("PlayArea");
-        _pointer = meadow.GetNode<PointerRouter>("PointerRouter");
+        _pointer = meadow.Stage.Pointer;
         _basket = meadow.GetNode<BasketView>("Basket");
         _radius = radius;
         _limit = _area.HalfSize - Vector2.One * radius;
         _avoid = _area.PlacementBuffer(_segments.Length + LooseProps);
-        var pet = meadow.GetNode("Target");
+        var pet = meadow.Stage.Pet;
         for (int i = 0; i < _segments.Length; i++)
             _segments[i] = (Node3D)pet.FindChild(i == 0 ? "Head" : $"Body{i:00}", true, false);
     }

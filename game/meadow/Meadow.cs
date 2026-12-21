@@ -2,30 +2,19 @@ using Godot;
 
 namespace Pets;
 
-public partial class Meadow : Node3D
+public partial class Meadow : LocationView
 {
-    private PointerRouter _pointer = null!;
-    private LeafTravel _travel = null!;
-
-    public override void _Ready()
+    public override void _EnterTree()
     {
-        var area = GetNode<PlayArea>("PlayArea");
-        var leaf = GetNode<Node3D>("Target");
-        GetNode<MeadowCamera>("Camera").Follow(leaf, area.HalfSize);
-        _travel = leaf.GetNode<LeafTravel>("Travel");
-        _travel.Bind(area, GetNode<BallBody>("Ball"), GetNode<Destination>("Destination"));
-        _pointer = GetNode<PointerRouter>("PointerRouter");
-        _pointer.GroundClicked += _travel.GoTo;
-        var food = GetNode<FeedingView>("Feeding");
-        leaf.GetNode<LeafBall>("BallPlay").Bind(GetNode<BallBody>("Ball"), _pointer, food);
-        var activity = leaf.GetNode<LeafActivity>("Activity");
-        activity.Bind(_pointer, food, GetNode<Visitors>("Visitors"));
-        GetNode<HintView>("Wish/View").Bind(this, activity, _pointer, food);
+        Ball = GetNode<BallBody>("Ball");
+        Guests = GetNode<Visitors>("Visitors");
+        Plants = GetNode<Foliage>("Foliage");
     }
 
-    public override void _ExitTree()
+    internal void PrepareTitle()
     {
-        _pointer.GroundClicked -= _travel.GoTo;
-        RequestReady();
+        Guests!.ProcessMode = ProcessModeEnum.Disabled;
+        foreach (string path in new[] { "Basket", "Cup", "Ball", "BallShadow", "Visitors" })
+            GetNode<Node3D>(path).Hide();
     }
 }

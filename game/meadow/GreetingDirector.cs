@@ -28,18 +28,18 @@ public partial class GreetingDirector : CanvasLayer
     {
         if (Visible || _clock.IsComplete) return;
 
-        var meadow = GetParent();
-        var pet = meadow.GetNode("Target");
-        _camera = meadow.GetNode<MeadowCamera>("Camera");
-        _audio = meadow.GetNode<MeadowAudio>("MeadowAudio");
+        var world = GetParent<WorldStage>();
+        var pet = world.Pet;
+        _camera = world.Camera;
+        _audio = world.Audio;
         _shade = GetNode<ColorRect>("Shade");
         _model = pet.GetNode<Node3D>("Model");
         _player = _model.GetNode<AnimationPlayer>("AnimationPlayer");
         _face = pet.GetNode<LeafFace>("Face");
         _motion = pet.GetNode<LeafMotion>("Motion");
         _gameplay = [
-            _camera, meadow.GetNode("PointerRouter"), meadow.GetNode("Loupe"),
-            meadow.GetNode("Wish"), meadow.GetNode("Visitors"), pet.GetNode("Activity"),
+            _camera, world.Pointer, world.GetNode("Loupe"),
+            world.GetNode("Wish"), world.Active.Guests!, pet.GetNode("Activity"),
             pet.GetNode("BallPlay"), pet.GetNode("Gaze"), pet.GetNode("Touch")
         ];
         foreach (var node in _gameplay)
@@ -47,7 +47,7 @@ public partial class GreetingDirector : CanvasLayer
 
         _motion.Active = false;
         _player.Play("Idle");
-        _foliage = meadow.GetNode<Foliage>("Foliage");
+        _foliage = world.Active.Plants!;
         _foliage.BeginGreeting();
         _audio.BeginGreeting();
         ProcessMode = ProcessModeEnum.Inherit;

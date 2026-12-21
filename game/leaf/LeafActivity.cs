@@ -8,16 +8,16 @@ public partial class LeafActivity : Node
     private const float QuietSeconds = 5.5f;
     private const int AfterPlay = 3;
     private PointerRouter _pointer = null!;
-    private Visitors _visitors = null!;
-    private FeedingView _food = null!;
+    private Visitors? _visitors;
+    private FeedingView? _food;
     private LeafBall _play = null!;
     private LeafTravel _travel = null!;
     private TouchZones _touch = null!;
     private LeafGaze _gaze = null!;
     private LeafFace _face = null!;
     private LeafMotion _motion = null!;
-    private CupView _cup = null!;
-    private BasketView _basket = null!;
+    private CupView? _cup;
+    private BasketView? _basket;
     private Activity _current, _last;
     private float _age, _duration, _delay;
     private int _step;
@@ -37,7 +37,7 @@ public partial class LeafActivity : Node
 
     public override void _Ready() => SetPhysicsProcess(false);
 
-    internal void Bind(PointerRouter pointer, FeedingView food, Visitors visitors)
+    internal void Bind(PointerRouter pointer, FeedingView? food, Visitors? visitors)
     {
         _visitors = visitors;
         _pointer = pointer;
@@ -48,19 +48,27 @@ public partial class LeafActivity : Node
         _gaze = GetNode<LeafGaze>("../Gaze");
         _face = GetNode<LeafFace>("../Face");
         _motion = GetNode<LeafMotion>("../Motion");
-        _cup = food.GetNode<CupView>("../Cup");
-        _basket = food.GetNode<BasketView>("../Basket");
+        _cup = food?.Cup;
+        _basket = food?.Basket;
         _delay = QuietSeconds;
         _pointer.Pressed += Interrupt;
         ProcessPhysicsPriority = 2;
         SetPhysicsProcess(true);
     }
 
-    public override void _ExitTree()
+    public override void _ExitTree() => Unbind();
+
+    internal void Unbind()
     {
         if (_pointer == null) return;
         _pointer.Pressed -= Interrupt;
         Interrupt(0);
+        _pointer = null!;
+        _visitors = null;
+        _food = null;
+        _cup = null;
+        _basket = null;
+        SetPhysicsProcess(false);
     }
 
     private void Interrupt(ulong id)
@@ -79,15 +87,15 @@ public partial class LeafActivity : Node
 
     private ActivityContext Context() => new(
         Available: _pointer.WideView && (_travel.Resting || _travel.Wandering || _travel.Playing),
-        Direct: (_pointer.CapturedId != 0 && !_pointer.CapturingVisitor) || _touch.Stroking || _food.Serving,
-        Finishing: _food.Finishing,
+        Direct: (_pointer.CapturedId != 0 && !_pointer.CapturingVisitor) || _touch.Stroking || _food?.Serving == true,
+        Finishing: _food?.Finishing == true,
         Selected: _pointer.Selected.Kind != TargetKind.None,
         BallFree: _travel.BallSettled,
         Last: _last);
 
     internal void ObserveVisitor()
     {
-        if (!_play.CanObserve || _touch.Roll > 0 || !_visitors.TryFocus(out _))
+        if (!_play.CanObserve || _touch.Roll > 0 || _visitors?.TryFocus(out _) != true)
             return;
 
         var choice = ActivityChoice.Next(Context() with { Event = true, Wish = Wish });
@@ -155,9 +163,9 @@ public partial class LeafActivity : Node
             0 or 4 => c with { Suggestion = (turn == 0) == _sniffFirst ? Activity.Sniff : Activity.Survey },
             1 or 5 => c with { Wish = (turn == 1) == _restFirst ? Activity.Rest : Activity.Belly },
             2 => c with { Invite = true },
-            AfterPlay when c.Last == Activity.Explore && _cup.Available => c with { Wish = Activity.Water },
+            AfterPlay when c.Last == Activity.Explore && _cup?.Available == true => c with { Wish = Activity.Water },
             6 => c with { Suggestion = Activity.Explore },
-            7 when c.Last == Activity.Explore && _basket.ApplePosition != null => c with { Wish = Activity.Apple },
+            7 when c.Last == Activity.Explore && _basket?.ApplePosition != null => c with { Wish = Activity.Apple },
             _ => c
         };
     }
@@ -206,7 +214,7 @@ public partial class LeafActivity : Node
         if (_current == Activity.Sniff && _age < 0.56f && _age + dt >= 0.56f)
             _face.React("Sniff");
         Vector3 point = default;
-        if (_current == Activity.Observe && !_visitors.TryFocus(out point))
+        if (_current == Activity.Observe && _visitors?.TryFocus(out point) != true)
         {
             Interrupt(0);
             return;
@@ -219,8 +227,8 @@ public partial class LeafActivity : Node
         {
             Activity.Observe => _gaze.Track(point),
             Activity.Sniff => new Vector2(0.16f, -0.91f),
-            Activity.Apple when _basket.ApplePosition is Vector3 fruit => _gaze.Track(fruit),
-            Activity.Water => _gaze.Track(_cup.Model.GlobalPosition),
+            Activity.Apple when _basket?.ApplePosition is Vector3 fruit => _gaze.Track(fruit),
+            Activity.Water when _cup != null => _gaze.Track(_cup.Model.GlobalPosition),
             Activity.Survey or Activity.Explore => new Vector2(0.66f * Mathf.Sin(Mathf.Tau * t), 0.23f),
             _ => Vector2.Zero
         });

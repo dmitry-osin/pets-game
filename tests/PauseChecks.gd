@@ -54,8 +54,8 @@ func run() -> void:
         event.button_index = binding[1]
         event.pressed = true
         check(event.is_action_pressed(binding[0]), "binding " + binding[0])
-    var camera := main.get_node("Meadow/Camera") as Camera3D
-    var target := main.get_node("Meadow/Target") as Node3D
+    var camera := main.get_node("World/Camera") as Camera3D
+    var target := main.get_node("World/Target") as Node3D
     target.position = Vector3(4, 0, 2)
     var start := camera.position
     key(KEY_SPACE)

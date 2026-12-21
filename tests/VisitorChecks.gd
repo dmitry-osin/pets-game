@@ -51,14 +51,14 @@ func fresh(start := Vector3.ZERO) -> void:
         main.queue_free()
         await frames(2)
     main = load("res://app/Main.tscn").instantiate()
-    main.get_node('Meadow/Target').position = start
+    main.get_node('World/Target').position = start
     root.add_child(main)
-    visitors = main.get_node('Meadow/Visitors')
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
-    cup = main.get_node("Meadow/Cup")
-    apple = main.get_node("Meadow/Basket/Apple1")
+    visitors = main.get_node('World/Meadow/Visitors')
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
+    cup = main.get_node("World/Meadow/Cup")
+    apple = main.get_node("World/Meadow/Basket/Apple1")
     head = pet.find_child("Head",true,false)
     activity = pet.get_node_or_null("Activity")
     await frames(30)
@@ -91,7 +91,7 @@ func ladybug() -> void:
     await frames(40)
     var cover = bug.find_child("LadybugShellL", true, false)
     check(activity.Current == "Observe" and cover.rotation.y > 0.6, "watch ladybug opening wings")
-    check(visitors.get_node("../MeadowAudio/wings").global_position.distance_to(start) < 0.5, "wing sound at ladybug departure")
+    check(visitors.get_node("../../MeadowAudio/wings").global_position.distance_to(start) < 0.5, "wing sound at ladybug departure")
     var midway := bug.position
     paused = true
     await frames(8)
@@ -121,7 +121,7 @@ func bee() -> void:
         right = maxf(right, guest.position.x - start.x)
         if i == 42:
             check(activity.Current == "Observe", "free pet follows bee")
-            var buzz := visitors.get_node("../MeadowAudio/bee") as AudioStreamPlayer3D
+            var buzz := visitors.get_node("../../MeadowAudio/bee") as AudioStreamPlayer3D
             check(buzz.playing and buzz.global_position.distance_to(guest.global_position) < 0.14, "buzz follows bee")
     check(jump < 0.18, "bee banks smoothly")
     check(left < -0.75 and right > 0.75 and guest.position.distance_to(start) < 0.15, "bee loops back")
@@ -171,7 +171,7 @@ func meal(kind: String, drink: bool) -> void:
 func priority() -> void:
     seed(1801)
     await fresh()
-    var hints := main.get_node("Meadow/Wish/View")
+    var hints := main.get_node("World/Wish/View")
     for i in 2000:
         if pet.get_node("BallPlay").Activity == "Wait":
             break
@@ -235,7 +235,7 @@ func rotation() -> void:
 func child_pop() -> void:
     await fresh()
     var guest := await meet("Bee")
-    var ball := main.get_node("Meadow/Ball/RedBall") as Node3D
+    var ball := main.get_node("World/Meadow/Ball/RedBall") as Node3D
     var centre := cam.unproject_position(ball.global_position)
     button(centre, true)
     OS.delay_msec(525)

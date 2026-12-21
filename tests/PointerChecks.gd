@@ -45,10 +45,10 @@ func key(code: Key) -> void:
 func run() -> void:
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
-    camera = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
-    marker = main.get_node("Meadow/Target")
-    destination = main.get_node("Meadow/Destination")
+    camera = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
+    marker = main.get_node("World/Target")
+    destination = main.get_node("World/Destination")
     travel = marker.get_node("Travel")
     clock = main.get_node("Pause/Clock")
     resume = main.get_node("Pause/Panel/Resume")
@@ -62,7 +62,7 @@ func run() -> void:
         check_cancel()
         travel.Stop()
     # Let the sound from the bush hit finish on the real-time audio mixer.
-    var rustle := main.get_node("Meadow/Foliage/Rustle") as AudioStreamPlayer3D
+    var rustle := main.get_node("World/Meadow/Foliage/Rustle") as AudioStreamPlayer3D
     var deadline := Time.get_ticks_msec() + 1500
     while rustle.playing and Time.get_ticks_msec() < deadline:
         OS.delay_msec(12)
@@ -84,7 +84,7 @@ func check_selection() -> void:
             Vector3(-1.85, 0.3, 1.55), Vector3(-2.55, 0.5, -0.85), Vector3(0, 0, -5)]:
         click(camera.unproject_position(target))
         check(destination.position == before and marker.position == Vector3.ZERO, "no ground click through " + str(target))
-    var ball := marker.get_node("../Ball") as Node3D
+    var ball := marker.get_node("../Meadow/Ball") as Node3D
     marker.global_position = ball.global_position - Vector3.UP * 0.43
     var overlap := camera.unproject_position(ball.global_position)
     button(overlap, true)
@@ -105,7 +105,7 @@ func check_capture() -> void:
     var point := camera.unproject_position(Vector3(1.2, 0, 0))
     var hours := clock.get_global_rect().get_center()
     button(point, true)
-    var floor_id := marker.get_node("../PlayArea").get_instance_id()
+    var floor_id := marker.get_node("../Meadow/PlayArea").get_instance_id()
     check(router.CapturedId == floor_id, "ground owns initial press")
     move(hours)
     check(router.CapturedId == floor_id, "gesture stays captured over UI")

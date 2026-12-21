@@ -16,7 +16,7 @@ public partial class BallInput : Node
     {
         _body = GetParent<BallBody>();
         _mesh = _body.GetNode<MeshInstance3D>("RedBall/StarBall");
-        _camera = _body.GetNode<Camera3D>("../Camera");
+        _camera = _body.GetParent<LocationView>().Stage.Camera;
     }
 
     internal void Press(Vector2 point)

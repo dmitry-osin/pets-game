@@ -30,6 +30,8 @@ public partial class FeedingView : MeshInstance3D
     private float _tilt;
     private float _exhale = 1;
     internal event System.Action<Activity, Intent>? PortionTaken;
+    internal BasketView Basket => _basket;
+    internal CupView Cup => _cup;
     internal bool Serving => _basket.Serving || _cup.Serving;
     internal bool Finishing => _meal.Chewing || _lickAge < 0.48f || _exhale < 1;
     internal bool Busy => Serving || _cup.Choosing || _meal.Chewing || _lickAge < 0.48f;
@@ -37,11 +39,11 @@ public partial class FeedingView : MeshInstance3D
     public override void _Ready()
     {
         Mesh = _hearts;
-        _sound = GetNode<MeadowAudio>("../MeadowAudio");
-        _camera = GetNode<MeadowCamera>("../Camera");
+        _sound = GetParent<LocationView>().Stage.Audio;
+        _camera = GetParent<LocationView>().Stage.Camera;
         _cup = GetNode<CupView>("../Cup");
         _basket = GetNode<BasketView>("../Basket");
-        var pet = GetNode("../Target");
+        var pet = GetParent<LocationView>().Stage.Pet;
         _face = pet.GetNode<LeafFace>("Face");
         _gaze = pet.GetNode<LeafGaze>("Gaze");
         _travel = pet.GetNode<LeafTravel>("Travel");
@@ -93,6 +95,7 @@ public partial class FeedingView : MeshInstance3D
 
     internal void Withdraw()
     {
+        _gaze.FruitAim = null;
         if (!Serving)
             return;
         _meal.Withdraw();
@@ -109,7 +112,6 @@ public partial class FeedingView : MeshInstance3D
         _gaze.DrinkLift = _face.Sip = 0;
         _travel.FaceTreat(false);
         _gaze.Reach = _face.Nibble = 0;
-        _gaze.FruitAim = null;
     }
 
     internal void BeforeLift()

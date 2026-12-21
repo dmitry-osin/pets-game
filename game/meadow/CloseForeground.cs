@@ -10,13 +10,13 @@ internal sealed class CloseForeground
     private readonly List<MeshInstance3D> _blockers = [];
 
     private readonly List<MeshInstance3D> _visitors = [];
-    private BallBody _ball = null!;
+    private BallBody? _ball;
     private Vector3 _focus, _right, _toward;
     private BasketView? _hiddenBasket;
 
     // Prime the transparent variants under the greeting's opening shade.
     // Only the initial scene needs this pass, even when the child restarts.
-    internal static void PrepareFirstFrame(Meadow meadow)
+    internal static void PrepareFirstFrame(LocationView meadow)
     {
         if (DisplayServer.GetName() == "headless")
             return;
@@ -27,7 +27,8 @@ internal sealed class CloseForeground
             "Background", "Scenery", "House", "Foliage"];
         foreach (var group in groups)
         {
-            foreach (MeshInstance3D mesh in meadow.GetNode(group).FindChildren("*", "MeshInstance3D", true, false))
+            if (meadow.GetNodeOrNull(group) is not { } root) continue;
+            foreach (MeshInstance3D mesh in root.FindChildren("*", "MeshInstance3D", true, false))
             {
                 if (mesh.Transparency != 0)
                     continue;
@@ -50,7 +51,7 @@ internal sealed class CloseForeground
         }
     }
 
-    public void Select(Node meadow, Vector3 focus, float yaw)
+    public void Select(LocationView meadow, Vector3 focus, float yaw)
     {
         _blockers.Clear();
         var right = Vector3.Right.Rotated(Vector3.Up, yaw);
@@ -62,34 +63,32 @@ internal sealed class CloseForeground
             return offset.Dot(toward) > 0.18f && Mathf.Abs(offset.Dot(right)) < 1.28f + radius;
         }
 
-        foreach (CollisionShape3D prop in meadow.GetNode("PlayArea/Obstacles").GetChildren())
+        if (meadow.Area.GetNodeOrNull("Obstacles") is { } obstacles)
+            foreach (CollisionShape3D prop in obstacles.GetChildren())
+                if (InFront(prop, ((CylinderShape3D)prop.Shape).Radius)) Add(prop);
+
+        _hiddenBasket = null;
+        if (meadow.Food is { } food)
         {
-            if (InFront(prop, ((CylinderShape3D)prop.Shape).Radius))
-                Add(prop);
+            var basket = food.Basket;
+            if (InFront(basket, 0.6f))
+            {
+                _hiddenBasket = basket;
+                Add(basket.GetNode<Node3D>("Willow"));
+            }
+            foreach (var apple in basket.Outside)
+                if (InFront(apple, 0.25f)) Add(apple);
+            if (InFront(food.Cup.Model, CupView.Radius)) Add(food.Cup);
         }
-
-        var basket = meadow.GetNode<BasketView>("Basket");
-        _hiddenBasket = InFront(basket, 0.6f) ? basket : null;
-        if (_hiddenBasket != null)
-            Add(basket.GetNode<Node3D>("Willow"));
-        foreach (var apple in basket.Outside)
-            if (InFront(apple, 0.25f))
-                Add(apple);
-
-        var cup = meadow.GetNode<CupView>("Cup");
-        if (InFront(cup.Model, CupView.Radius))
-            Add(cup);
-
-        _ball = meadow.GetNode<BallBody>("Ball");
+        _ball = meadow.Ball;
         _visitors.Clear();
-        foreach (MeshInstance3D mesh in meadow.GetNode("Visitors").FindChildren("*", "MeshInstance3D", true, false))
-            _visitors.Add(mesh);
+        if (meadow.Guests is { } guests)
+            foreach (MeshInstance3D mesh in guests.FindChildren("*", "MeshInstance3D", true, false))
+                _visitors.Add(mesh);
         (_focus, _right, _toward) = (focus, right, toward);
 
-        CollectScenery(meadow.GetNode("Background"));
-        CollectScenery(meadow.GetNode("Scenery"));
-        CollectScenery(meadow.GetNode("House"));
-        CollectScenery(meadow.GetNode("Foliage"));
+        foreach (string group in new[] { "Background", "Scenery", "House", "Foliage" })
+            if (meadow.GetNodeOrNull(group) is { } root) CollectScenery(root);
     }
 
     private void CollectScenery(Node group)
@@ -113,9 +112,17 @@ internal sealed class CloseForeground
             _blockers.Add(part);
     }
 
+    internal void Clear()
+    {
+        Fade(0);
+        _visitors.Clear();
+        _ball = null;
+        _hiddenBasket = null;
+    }
+
     public void FadeMoving(float blend)
     {
-        _ball.Fade(blend * Occlusion(_ball.GlobalPosition, _ball.Radius));
+        _ball?.Fade(blend * Occlusion(_ball.GlobalPosition, _ball.Radius));
         foreach (var mesh in _visitors)
             mesh.Transparency = blend * Occlusion(mesh.GlobalPosition, 0.6f);
     }

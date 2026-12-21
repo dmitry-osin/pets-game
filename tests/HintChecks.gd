@@ -50,16 +50,16 @@ func fresh() -> void:
         await frames(2)
     main = load("res://app/Main.tscn").instantiate()
     root.add_child(main)
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
-    cup = main.get_node("Meadow/Cup")
-    apple = main.get_node("Meadow/Basket/Apple1")
-    ball = main.get_node("Meadow/Ball")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
+    cup = main.get_node("World/Meadow/Cup")
+    apple = main.get_node("World/Meadow/Basket/Apple1")
+    ball = main.get_node("World/Meadow/Ball")
     head = pet.find_child("Head",true,false)
     play = pet.get_node("BallPlay")
     activity = pet.get_node_or_null("Activity")
-    view = main.get_node_or_null("Meadow/Wish/View")
+    view = main.get_node_or_null("World/Wish/View")
     await frames(30)
 
 var view: Control
@@ -109,7 +109,7 @@ func observe() -> void:
     var demos := []
     var fruit := apple.global_position
     var clock := main.get_node("Pause/Clock") as Control
-    var lens := main.get_node("Meadow/Loupe/Button") as Control
+    var lens := main.get_node("World/Loupe/Button") as Control
     var rest_checked := false
     for i in 5500:
         await process_frame
@@ -127,7 +127,7 @@ func observe() -> void:
             click(rect.get_center())
             await process_frame
             check(view.Stage=="Sparkles" and view.WishName==kind,"same target after click " + kind)
-            check(router.CapturedId==0 and not main.get_node("Meadow/Destination").visible,"no world click")
+            check(router.CapturedId==0 and not main.get_node("World/Destination").visible,"no world click")
             if kind=="Rest":
                 rest_checked = true
                 root.size=Vector2i(1024,768)
@@ -188,7 +188,7 @@ func learn() -> void:
     click(cam.unproject_position(ball.global_position))
     await frames(5)
     check(view.LearnedCount==4, "rolled ball")
-    var meadow := main.get_node("Meadow")
+    var meadow := main.get_node("World")
     main.remove_child(meadow)
     main.add_child(meadow)
     await frames(25)

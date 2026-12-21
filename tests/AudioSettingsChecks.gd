@@ -181,5 +181,5 @@ func exercise() -> void:
     click(panel.get_node("Restart"))
     click(panel.get_node("Confirm/Accept"))
     await wait_for(0.18)
-    check(not paused and current_scene.get_node("Meadow/Greeting").visible, "new greeting")
+    check(not paused and current_scene.get_node("World/Greeting").visible, "new greeting")
     verify([65, 33, 71, 0], ["Effects"])

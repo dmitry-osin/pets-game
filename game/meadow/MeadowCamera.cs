@@ -43,10 +43,24 @@ public partial class MeadowCamera : Camera3D
     internal bool Available => !_interacting && _travel.Resting;
     internal bool Stroking => _touch.Stroking;
 
-    public void Follow(Node3D target, Vector2 halfSize)
+    private LocationView _place = null!;
+
+    internal void ResetView()
+    {
+        if (View.Close) SetClose(false);
+        _foreground.Clear();
+        _interacting = false;
+        _zoom = _roll = _nuzzle = 0;
+        _correction = Vector3.Zero;
+        Transform = new(_homeBasis, _home);
+        UpdateLens(0);
+    }
+
+    internal void Follow(Node3D target, LocationView place)
     {
         _target = target;
-        _halfSize = halfSize;
+        _place = place;
+        _halfSize = place.Area.HalfSize;
         _travel = target.GetNode<LeafTravel>("Travel");
         _touch = target.GetNode<TouchZones>("Touch");
     }
@@ -105,7 +119,7 @@ public partial class MeadowCamera : Camera3D
         if (restoring)
             center = _travel.Front.Lerp(_travel.Tail, 0.40f) with { Y = center.Y };
         _focus = GetParent<Node3D>().ToLocal(center) with { Y = _target.Position.Y + 0.91f };
-        _foreground.Select(GetParent(), center, _yaw);
+        _foreground.Select(_place, center, _yaw);
     }
 
     public override void _Process(double delta)

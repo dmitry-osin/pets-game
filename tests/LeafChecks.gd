@@ -61,9 +61,9 @@ func check_placement(pet: Node3D, camera: Camera3D) -> void:
 func check_view() -> void:
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
-    var pet := main.get_node("Meadow/Target") as Node3D
+    var pet := main.get_node("World/Target") as Node3D
     check_details(pet)
-    var camera := main.get_node("Meadow/Camera") as Camera3D
+    var camera := main.get_node("World/Camera") as Camera3D
     camera.set_process(false)
     var home := camera.position
     var vertices := PackedVector3Array()

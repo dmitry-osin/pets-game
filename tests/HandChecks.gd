@@ -69,13 +69,13 @@ func exercise(size: Vector2i) -> void:
     await hover(part("Head", 0.25), "Stroke")
     await hover(part("Body04", 0.22), "Stroke")
     await hover(part("Body04"), "Tickle")
-    var apple := main.get_node("Meadow/Basket/Apple1") as Node3D
+    var apple := main.get_node("World/Meadow/Basket/Apple1") as Node3D
     await hover(cam.unproject_position(apple.global_position), "Reach")
     await frames(10)
     check(glove.modulate.a > 0.99, "full contrast away from the face")
-    var mug := main.get_node("Meadow/Cup/Mug") as Node3D
+    var mug := main.get_node("World/Meadow/Cup/Mug") as Node3D
     await hover(cam.unproject_position(mug.global_position), "Reach")
-    var ball := main.get_node("Meadow/Ball/RedBall") as Node3D
+    var ball := main.get_node("World/Meadow/Ball/RedBall") as Node3D
     var p := cam.unproject_position(ball.global_position)
     await hover(p, "Reach")
     var clock := main.get_node("Pause/Clock") as TextureButton
@@ -105,7 +105,7 @@ func stationary() -> void:
     expect(p, "Support")
     button(p, false)
     await frames(72)
-    var loupe := main.get_node("Meadow/Loupe/Button") as TextureButton
+    var loupe := main.get_node("World/Loupe/Button") as TextureButton
     var where := loupe.get_global_rect().get_center()
     await hover(where, "Point")
     click(where)
@@ -139,7 +139,7 @@ func stable_stroke() -> void:
     await frames(30)
 
 func inactive_items() -> void:
-    var basket := main.get_node("Meadow/Basket")
+    var basket := main.get_node("World/Meadow/Basket")
     var willow := basket.get_node("Willow")
     var p := cam.unproject_position(Vector3(-3.15, 0.2, 1.57))
     button(p, true)
@@ -178,9 +178,9 @@ func run() -> void:
     for size in [Vector2i(1280,800), Vector2i(1024,768), Vector2i(1920,1080), Vector2i(2560,1600)]:
         main = load("res://app/Main.tscn").instantiate()
         root.add_child(main)
-        cam = main.get_node("Meadow/Camera")
-        pet = main.get_node("Meadow/Target")
-        router = main.get_node("Meadow/PointerRouter")
+        cam = main.get_node("World/Camera")
+        pet = main.get_node("World/Target")
+        router = main.get_node("World/PointerRouter")
         hand = main.get_node_or_null("Hand")
         check(hand != null, "hand layer")
         if not hand:

@@ -32,9 +32,9 @@ internal sealed class DisplayController
         SetShadows(Graphics.Shadows);
     }
 
-    internal void Bind(Meadow meadow)
+    internal void Bind(WorldStage world)
     {
-        _camera = meadow.GetNode<MeadowCamera>("Camera");
+        _camera = world.Camera;
         _camera.SetBlur(Graphics.Blur);
     }
 

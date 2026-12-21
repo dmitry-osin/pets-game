@@ -60,9 +60,9 @@ func run() -> void:
     change_scene_to_file("res://app/Main.tscn")
     await scene_changed
     var main := current_scene
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
     voice = pet.get_node_or_null("Voice")
     for bus in ["Master", "Leaf", "Effects", "Ambience"]:
         check(AudioServer.get_bus_index(bus) >= 0, "bus " + bus)
@@ -87,8 +87,8 @@ func check_imports() -> void:
     check(clips.size() == 23, "all voice clips imported")
 
 func exercise() -> void:
-    check(pet.get_node("../Foliage/Rustle").bus == &"Effects", "rustle bus")
-    check(pet.get_node("../Visitors/Chirp").bus == &"Ambience", "bird bus")
+    check(pet.get_node("../Meadow/Foliage/Rustle").bus == &"Effects", "rustle bus")
+    check(pet.get_node("../Meadow/Visitors/Chirp").bus == &"Ambience", "bird bus")
     # Isolate the voice on Master while the new ambient loops and action sounds run.
     var ambience := AudioServer.get_bus_index("Ambience")
     var effects := AudioServer.get_bus_index("Effects")
@@ -170,7 +170,7 @@ func tickle(cue: String, audible: bool) -> Array[float]:
     return animation
 
 func meal() -> void:
-    var fruit := pet.get_node("../Basket/Apple1") as Node3D
+    var fruit := pet.get_node("../Meadow/Basket/Apple1") as Node3D
     click(cam.unproject_position(fruit.global_position))
     click(screen("Head"))
     await frames(28)
@@ -184,11 +184,11 @@ func meal() -> void:
     await frames(253)
     expect("apple_2")
     await frames(100)
-    var cup := pet.get_node("../Cup/Mug") as Node3D
+    var cup := pet.get_node("../Meadow/Cup/Mug") as Node3D
     click(cam.unproject_position(cup.global_position))
     click(screen("Head"))
     await frames(301)
-    check(pet.get_node("../Cup").Level == 0, "last sip")
+    check(pet.get_node("../Meadow/Cup").Level == 0, "last sip")
     expect("exhale_1")
     await frames(110)
 

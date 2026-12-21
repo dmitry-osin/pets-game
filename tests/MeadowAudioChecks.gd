@@ -30,7 +30,7 @@ func run() -> void:
     root.size = Vector2i(1280, 800)
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
-    meadow = main.get_node("Meadow")
+    meadow = main.get_node("World")
     sound = meadow.get_node_or_null("MeadowAudio")
     check(sound != null, "meadow has a spatial sound layer")
     if sound:
@@ -106,7 +106,7 @@ func check_mix() -> void:
         AudioServer.set_bus_mute(bus, false)
 
 func check_contacts() -> void:
-    var ball := meadow.get_node("Ball") as CharacterBody3D
+    var ball := meadow.get_node("Meadow/Ball") as CharacterBody3D
     ball.Apply(2, Vector3.ZERO)
     var bounce := sound.get_node("bounce") as AudioStreamPlayer3D
     for i in 95:
@@ -151,7 +151,7 @@ func click(target: Node3D) -> void:
         root.push_input(event, true)
 
 func check_drink() -> void:
-    var cup := meadow.get_node("Cup")
+    var cup := meadow.get_node("Meadow/Cup")
     var sip := sound.get_node("sip") as AudioStreamPlayer3D
     var head := meadow.get_node("Target").find_child("Head", true, false) as Node3D
     click(cup.get_node("Mug"))

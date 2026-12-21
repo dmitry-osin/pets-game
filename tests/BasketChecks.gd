@@ -58,11 +58,11 @@ func run() -> void:
     root.size = Vector2i(1280, 800)
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
-    destination = main.get_node("Meadow/Destination")
-    basket = main.get_node_or_null("Meadow/Basket")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
+    destination = main.get_node("World/Destination")
+    basket = main.get_node_or_null("World/Meadow/Basket")
     check(basket != null, "basket in main scene")
     if basket:
         await frames(20)
@@ -100,7 +100,7 @@ func reserve() -> void:
     check(glow.get_aabb().size.x > 4, "landing guide on grass")
     click(cam.unproject_position(Vector3(-2.55, 0.45, -0.85)))
     # The audio mixer runs in real time even when rendering fixed frames headlessly.
-    var rustle := pet.get_node("../Foliage/Rustle") as AudioStreamPlayer3D
+    var rustle := pet.get_node("../Meadow/Foliage/Rustle") as AudioStreamPlayer3D
     check(rustle.playing, "the bush reacts without taking the apple")
     var until := Time.get_ticks_msec() + 1500
     while rustle.playing and Time.get_ticks_msec() < until:

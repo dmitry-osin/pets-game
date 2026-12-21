@@ -20,11 +20,11 @@ public partial class HandView : CanvasLayer
 
     public string Pose => _shape.ToString();
 
-    internal void Bind(Meadow meadow)
+    internal void Bind(WorldStage world)
     {
-        _router = meadow.GetNode<PointerRouter>("PointerRouter");
-        _camera = meadow.GetNode<Camera3D>("Camera");
-        _head = (Node3D)meadow.GetNode("Target/Model").FindChild("Head", true, false);
+        _router = world.Pointer;
+        _camera = world.Camera;
+        _head = (Node3D)world.Pet.GetNode("Model").FindChild("Head", true, false);
         _shape = Shape.Relax;
         _beat = 0;
         _blend = 1;

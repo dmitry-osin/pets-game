@@ -15,11 +15,11 @@ func run() -> void:
     var main := load("res://app/Main.tscn").instantiate() as Node3D
     root.add_child(main)
     await process_frame
-    var meadow := main.get_node("Meadow")
-    var world := meadow.get_node("WorldEnvironment") as WorldEnvironment
+    var meadow := main.get_node("World")
+    var world := meadow.get_node("Meadow/WorldEnvironment") as WorldEnvironment
     check(world.environment.fog_enabled and world.environment.resource_path == "res://meadow/Morning.tres", "morning haze")
-    check(meadow.has_node("Atmosphere/Pollen") and meadow.has_node("Atmosphere/Clouds"), "ambient effects")
-    check(meadow.get_node("Sun").shadow_enabled, "sun shadows")
+    check(meadow.has_node("Meadow/Atmosphere/Pollen") and meadow.has_node("Meadow/Atmosphere/Clouds"), "ambient effects")
+    check(meadow.get_node("Meadow/Sun").shadow_enabled, "sun shadows")
     var counts := {"house": 0, "tree": 0, "fence": 0, "rocks": 0, "mushroom": 0}
     var play := Rect2(-4.5, -2.6, 9.0, 5.2)
     for prop in meadow.find_children("*", "Node3D", true, false):
@@ -55,8 +55,8 @@ func run() -> void:
             if tint.resource_name == "Body" and tint.rim_enabled:
                 contour = true
     check(glints >= 2 and contour, "eye light and rim")
-    var clouds := meadow.get_node("Atmosphere/Clouds") as Node3D
-    var lawn := meadow.get_node("Atmosphere/Grass") as MeshInstance3D
+    var clouds := meadow.get_node("Meadow/Atmosphere/Clouds") as Node3D
+    var lawn := meadow.get_node("Meadow/Atmosphere/Grass") as MeshInstance3D
     var start := clouds.position
     for i in 12: await process_frame
     check(start != clouds.position, "clouds drift")

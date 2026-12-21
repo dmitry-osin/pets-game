@@ -14,8 +14,8 @@ func check(ok: bool, label: String) -> void:
 func run() -> void:
     change_scene_to_file("res://app/Main.tscn")
     await scene_changed
-    var meadow := current_scene.get_node("Meadow")
-    var crown := meadow.get_node("PlayArea/Obstacles/Bush/Crown") as MeshInstance3D
+    var meadow := current_scene.get_node("World")
+    var crown := meadow.get_node("Meadow/PlayArea/Obstacles/Bush/Crown") as MeshInstance3D
     var model := meadow.get_node("Target/Model") as Node3D
     check(not model.visible and meadow.get_node("Greeting/Shade").is_visible_in_tree(), "covered opening")
     check(crown.transparency > 0.0, "prepare transparent pass before first draw")
@@ -30,13 +30,13 @@ func run() -> void:
         check(is_zero_approx(mesh.transparency), "restore " + str(mesh.name))
     check(not model.visible, "no early reveal")
     current_scene.RestartMeeting()
-    var fresh := current_scene.get_node("Meadow/PlayArea/Obstacles/Bush/Crown") as MeshInstance3D
+    var fresh := current_scene.get_node("World/Meadow/PlayArea/Obstacles/Bush/Crown") as MeshInstance3D
     check(is_zero_approx(fresh.transparency), "no warmup on replay")
     await process_frame
     change_scene_to_file("res://app/Main.tscn")
     await scene_changed
     var leaving := current_scene
-    crown = leaving.get_node("Meadow/PlayArea/Obstacles/Bush/Crown")
+    crown = leaving.get_node("World/Meadow/PlayArea/Obstacles/Bush/Crown")
     check(crown.transparency > 0.0, "pending first draw")
     root.remove_child(leaving)
     check(is_zero_approx(crown.transparency), "restore on early exit")

@@ -60,11 +60,11 @@ func run() -> void:
     root.size = Vector2i(1280, 800)
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
-    pet = main.get_node("Meadow/Target")
-    cam = main.get_node("Meadow/Camera")
-    router = main.get_node("Meadow/PointerRouter")
-    cup = main.get_node_or_null("Meadow/Cup")
-    basket = main.get_node_or_null("Meadow/Basket")
+    pet = main.get_node("World/Target")
+    cam = main.get_node("World/Camera")
+    router = main.get_node("World/PointerRouter")
+    cup = main.get_node_or_null("World/Meadow/Cup")
+    basket = main.get_node_or_null("World/Meadow/Basket")
     await frames(30)
     check(cup != null, "cup in meadow")
     if cup:
@@ -81,7 +81,7 @@ func run() -> void:
         var fresh := load("res://app/Main.tscn").instantiate() as Node
         root.add_child(fresh)
         await frames(30)
-        cup = fresh.get_node("Meadow/Cup")
+        cup = fresh.get_node("World/Meadow/Cup")
         check(cup.Level == 1 and cup.get_node("Mug").global_position.is_equal_approx(home), "new meeting starts full")
     print("14/Cup failures=", failures)
     await preload("AudioDrain.gd").finish(self)

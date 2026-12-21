@@ -18,7 +18,9 @@ public partial class LeafCarry : Node
     private PlayArea _area = null!;
     private PlayArea.Landing _footprint;
     private Phase _phase;
-    private Vector3 _target, _landing, _ballAtLift;
+    private Vector3 _target, _landing;
+    private Vector3? _ballAtLift;
+    private MeadowAudio _sound = null!;
     private float _lift;
     private Vector2 _tilt, _angularSpeed;
 
@@ -40,10 +42,11 @@ public partial class LeafCarry : Node
         SetPhysicsProcess(false);
     }
 
-    internal void Bind(PlayArea area, Node3D shadow)
+    internal void Bind(PlayArea area, Node3D shadow, MeadowAudio sound)
     {
         _area = area;
         _shadow = shadow;
+        _sound = sound;
     }
 
     internal void Lift()
@@ -78,7 +81,7 @@ public partial class LeafCarry : Node
 
     private void RefreshLanding()
     {
-        if (_ballAtLift.IsEqualApprox(_travel.BallPosition))
+        if (_travel.BallPosition is not { } ball || _ballAtLift is { } at && at.IsEqualApprox(ball))
             return;
         _ballAtLift = _travel.BallPosition;
         _footprint = _travel.Footprint();
@@ -95,6 +98,11 @@ public partial class LeafCarry : Node
         RefreshLanding();
         _phase = Phase.Landing;
         _target = _landing;
+    }
+
+    internal void Interrupt()
+    {
+        if (_phase != Phase.Grounded) Finish(false);
     }
 
     public override void _Notification(int what)
@@ -163,7 +171,7 @@ public partial class LeafCarry : Node
         if (animate)
         {
             _motion.PlayReaction("Settle");
-            GetNode<MeadowAudio>("../../MeadowAudio").PlayAt("land", _landing);
+            _sound.PlayAt("land", _landing);
         }
     }
 }

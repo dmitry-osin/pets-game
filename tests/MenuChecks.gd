@@ -50,7 +50,7 @@ func run() -> void:
     await scene_changed
     panel = current_scene.get_node("Pause/Panel")
     clock = current_scene.get_node("Pause/Clock")
-    meadow = current_scene.get_node("Meadow")
+    meadow = current_scene.get_node("World")
     check(not auto_accept_quit, "window close requires permission")
     check(panel.has_node("Restart") and panel.has_node("Confirm"), "menu exists")
     if failures == 0:
@@ -66,7 +66,7 @@ func run() -> void:
         await restart()
         await frames(562)
         check(not meadow.get_node("Greeting").visible, "new greeting finished")
-        check(not meadow.has_node("Basket/Apple4"), "no late refills")
+        check(not meadow.has_node("Meadow/Basket/Apple4"), "no late refills")
         check(not meadow.get_node("Target/Voice").playing, "no late voice")
         close_request()
         press("Confirm/Cancel")
@@ -94,7 +94,7 @@ func dialogs() -> void:
         click(clock.get_global_rect().get_center())
         press("Restart")
         press("Confirm/Cancel")
-        check(paused and current_scene.get_node("Meadow") == meadow, "reject restart")
+        check(paused and current_scene.get_node("World") == meadow, "reject restart")
         press("Exit")
         key(KEY_ESCAPE)
         check(paused and panel.get_node("Resume").is_visible_in_tree(), "manual pause preserved")
@@ -146,9 +146,9 @@ func dialogs() -> void:
 
 func care_and_restart(index: int) -> void:
     var cam := meadow.get_node("Camera") as Camera3D
-    var basket := meadow.get_node("Basket")
+    var basket := meadow.get_node("Meadow/Basket")
     var apple := basket.get_node("Apple1") as Node3D
-    var cup := meadow.get_node("Cup")
+    var cup := meadow.get_node("Meadow/Cup")
     var head := meadow.get_node("Target/Model").find_child("Head", true, false) as Node3D
     var mug := cup.get_node("Mug") as Node3D
     var view := meadow.get_node("Wish/View")
@@ -198,10 +198,10 @@ func restart() -> void:
     press("Restart")
     press("Confirm/Accept")
     await frames(4)
-    meadow = current_scene.get_node("Meadow")
+    meadow = current_scene.get_node("World")
     check(not paused and old.get_ref() == null, "old meadow disposed")
     check(meadow.get_node("Greeting").visible and meadow.get_node("Greeting").Elapsed < 0.2, "fresh intro")
-    check(meadow.get_node("Cup").Level == 1 and not meadow.has_node("Basket/Apple4"), "fresh food")
+    check(meadow.get_node("Meadow/Cup").Level == 1 and not meadow.has_node("Meadow/Basket/Apple4"), "fresh food")
     check(meadow.get_node("Wish/View").LearnedCount == 0, "no learned gestures")
     check(current_scene.find_children("wind", "AudioStreamPlayer3D", true, false).size() == 1, "one wind loop")
     check(current_scene.find_children("Cloud", "TextureButton", true, false).size() == 1, "one hint")

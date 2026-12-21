@@ -40,7 +40,7 @@ func exit_during_greeting() -> void:
     change_scene_to_file("res://app/Main.tscn")
     await scene_changed
     var main := current_scene
-    var voice := main.get_node("Meadow/Target/Voice") as AudioStreamPlayer
+    var voice := main.get_node("World/Target/Voice") as AudioStreamPlayer
     var mode := OS.get_cmdline_user_args()[0]
     await create_timer(6.3).timeout
     if not voice.playing or not voice.stream.resource_path.get_file().begins_with("hello_"):

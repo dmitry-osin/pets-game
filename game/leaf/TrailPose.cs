@@ -76,7 +76,17 @@ internal partial class TrailPose : SkeletonModifier3D
         _started = _hasHeading = true;
     }
 
-    internal PlayArea.Landing LandingFor(PlayArea area, Vector3 ball)
+    internal void Replant()
+    {
+        foreach (var link in _links)
+        {
+            link.Point = GlobalPosition + link.Rest + link.Offset;
+            link.Left.Grounded = link.Right.Grounded = false;
+            link.Left.Step = link.Right.Step = 0;
+        }
+    }
+
+    internal PlayArea.Landing LandingFor(PlayArea area, Vector3? ball)
     {
         System.Span<PlayArea.Obstacle> footprint = stackalloc PlayArea.Obstacle[_links.Length];
         for (int i = 0; i < _links.Length; i++)

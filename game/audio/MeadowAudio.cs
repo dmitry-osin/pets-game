@@ -18,8 +18,9 @@ public partial class MeadowAudio : Node
 
     private readonly Dictionary<string, Source> _sources = new();
     private readonly RandomNumberGenerator _random = new();
-    private BallBody _ball = null!;
-    private Node3D _bee = null!;
+    private BallBody? _ball;
+    private Node3D? _bee;
+    private bool _outdoors;
     private Source _roll = null!, _buzz = null!;
     private static readonly string[] Beds = ["wind", "leaves", "insects"];
     private double _time, _songAt = 3.8;
@@ -32,6 +33,35 @@ public partial class MeadowAudio : Node
         _fade = 0;
         _silent = true;
         _roll.Gain = _buzz.Gain = 0;
+    }
+
+    internal void Bind(LocationView place)
+    {
+        _ball = place.Ball;
+        _bee = place.Guests?.GetNode<Node3D>("Bee");
+        _outdoors = place is Meadow;
+        _songAt = _time + 3.8;
+        if (place.Plants is { } plants)
+            Register("rustle", plants.GetNode<AudioStreamPlayer3D>("Rustle"), .29f);
+        if (place.Guests is { } guests)
+            Register("chirp", guests.GetNode<AudioStreamPlayer3D>("Chirp"), .5f);
+    }
+
+    internal void Unbind()
+    {
+        foreach (var source in _sources.Values)
+        {
+            source.Player.Stop();
+            source.Player.VolumeLinear = source.Trim;
+            source.Next = _time;
+        }
+        _roll.Gain = _buzz.Gain = _fade = 0;
+        _silent = true;
+        _outdoors = false;
+        _ball = null;
+        _bee = null;
+        _sources.Remove("rustle");
+        _sources.Remove("chirp");
     }
 
     internal void BeginGreeting() => _songAt = _time + 0.4;
@@ -49,10 +79,6 @@ public partial class MeadowAudio : Node
     private void Configure()
     {
         _random.Randomize();
-        _ball = GetNode<BallBody>("../Ball");
-        _bee = GetNode<Node3D>("../Visitors/Bee");
-        Register("rustle", GetNode<AudioStreamPlayer3D>("../Foliage/Rustle"), .29f);
-        Register("chirp", GetNode<AudioStreamPlayer3D>("../Visitors/Chirp"), .5f);
 
         foreach (string cue in new[] { "antenna", "crunch", "chew", "sip", "slosh", "fill",
                                       "land", "spark", "refill", "dew" })
@@ -126,17 +152,21 @@ public partial class MeadowAudio : Node
         if (paused) return;
 
         _time += delta;
-        float speed = _ball.Velocity.Length();
-        bool rolling = !_ball.IsHeld && _ball.Velocity.Y == 0 &&
-            _ball.GlobalPosition.Y <= _ball.Radius + .04f;
-        float amount = rolling ? Mathf.Clamp(speed / 3, 0, 1) : 0;
-        Follow(_roll, _ball, amount, .72f + .46f * amount, dt);
-        Follow(_buzz, _bee, _bee.Visible ? 1 : 0, 1, dt);
-
-        if (_time < _songAt) return;
+        if (_bee != null) Follow(_buzz, _bee, _bee.Visible ? 1 : 0, 1, dt);
+        if (_ball != null) FollowBall(_ball, dt);
+        if (!_outdoors || _time < _songAt) return;
         _songAt = _time + _random.RandfRange(6.7f, 12.5f);
         float side = _random.Randf() < .5f ? -1 : 1;
         PlayAt("song", new(side * 5, 3, -3));
+    }
+
+    private void FollowBall(BallBody ball, float dt)
+    {
+        float speed = ball.Velocity.Length();
+        bool rolling = !ball.IsHeld && ball.Velocity.Y == 0 &&
+            ball.GlobalPosition.Y <= ball.Radius + .04f;
+        float amount = rolling ? Mathf.Clamp(speed / 3, 0, 1) : 0;
+        Follow(_roll, ball, amount, .72f + .46f * amount, dt);
     }
 
     private void Follow(Source source, Node3D actor, float target, float pitch, float dt)
@@ -155,7 +185,7 @@ public partial class MeadowAudio : Node
     {
         float target = paused ? 0 : 1;
         if (_fade == target && _silent == paused) return;
-        if (_silent && !paused)
+        if (_silent && !paused && _outdoors)
         {
             foreach (string cue in Beds)
             {
@@ -182,6 +212,7 @@ public partial class MeadowAudio : Node
             active |= source.Player.HasStreamPlayback();
             source.Player.Stop();
         }
+        Unbind();
         if (active) AudioShutdown.WaitForMix();
         RequestReady();
     }

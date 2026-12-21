@@ -35,6 +35,8 @@ public partial class TouchZones : Node
     internal Vector2 Pointer => _point;
     internal Vector3 Contact => (_zone is Zone.Head or Zone.Nose or Zone.Antenna ? _head : _segments[_nearest]).GlobalPosition;
 
+    internal MeadowAudio Sound { get; set; } = null!;
+
     public override void _Ready()
     {
         _motion = GetNode<LeafMotion>("../Motion");
@@ -132,7 +134,7 @@ public partial class TouchZones : Node
         if (start.Kind == Response.Flick)
         {
             _face.Voice.PlayCue("question");
-            GetNode<MeadowAudio>("../../MeadowAudio").PlayAt("antenna", (_side == 1 ? _left : _right).GlobalPosition);
+            Sound.PlayAt("antenna", (_side == 1 ? _left : _right).GlobalPosition);
         }
         // Even a drag and release dispatched in one frame gets a visible reply.
         _face.React("Smile");

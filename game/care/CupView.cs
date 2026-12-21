@@ -40,11 +40,11 @@ public partial class CupView : Node3D
     public override void _Ready()
     {
         _basket = GetNode<BasketView>("../Basket");
-        _camera = GetNode<MeadowCamera>("../Camera");
+        _camera = GetParent<LocationView>().Stage.Camera;
         _area = GetNode<PlayArea>("../PlayArea");
         var seat = _area.GetNode<CollisionShape3D>("Obstacles/Cup");
         _home = seat.GlobalPosition + Vector3.Up * (Height - ((CylinderShape3D)seat.Shape).Height / 2);
-        _sound = GetNode<MeadowAudio>("../MeadowAudio");
+        _sound = GetParent<LocationView>().Stage.Audio;
         Model = GetNode<Node3D>("Mug");
         Model.GlobalPosition = _rest = _home;
         _rim = Model.GetNode<Node3D>("RimContact");
@@ -58,7 +58,7 @@ public partial class CupView : Node3D
             Roughness = 0.19f
         };
         glass.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        var pet = GetNode("../Target");
+        var pet = GetParent<LocationView>().Stage.Pet;
         _nose = (Node3D)pet.FindChild("Nose", true, false);
         _left = (Node3D)pet.FindChild("PawL", true, false);
         _right = (Node3D)pet.FindChild("PawR", true, false);
@@ -151,6 +151,15 @@ public partial class CupView : Node3D
             _fall = 1;
             Model.GlobalTransform = new(Basis.Identity, _rest);
         }
+    }
+
+    internal void ReleaseGrip()
+    {
+        _grasp = 0;
+        Paws();
+        if (!Available) return;
+        _fall = 1;
+        Model.GlobalTransform = new(Basis.Identity, _rest);
     }
 
     internal void Serve()

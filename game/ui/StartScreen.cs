@@ -91,20 +91,19 @@ public partial class StartScreen : CanvasLayer
         control.Position = center - size / 2;
     }
 
-    internal void Present(Meadow meadow)
+    internal void Present(WorldStage world)
     {
         // A fresh diorama runs ambient animation only, never the saved activities.
-        foreach (string path in new[] { "Camera", "PointerRouter", "Loupe", "Wish", "Visitors",
+        foreach (string path in new[] { "Camera", "PointerRouter", "Loupe", "Wish",
             "Target/Activity", "Target/BallPlay", "Target/Touch", "Target/Travel" })
-            meadow.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
-        foreach (string path in new[] { "Basket", "Cup", "Ball", "BallShadow", "Visitors" })
-            meadow.GetNode<Node3D>(path).Hide();
-        meadow.GetNode<CanvasLayer>("Loupe").Hide();
-        meadow.GetNode<CanvasLayer>("Wish").Hide();
-        var pet = meadow.GetNode<Node3D>("Target");
+            world.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
+        if (world.Active is Meadow meadow) meadow.PrepareTitle();
+        world.GetNode<CanvasLayer>("Loupe").Hide();
+        world.GetNode<CanvasLayer>("Wish").Hide();
+        var pet = world.Pet;
         pet.Position = new Vector3(-0.2f, 0, 2.0f);
         pet.GetNode<LeafFace>("Face").React("Smile");
-        _camera = meadow.GetNode<MeadowCamera>("Camera");
+        _camera = world.Camera;
         _camera.FrameGreeting(TitleOffset, 0.24f, 1);
         _elapsed = 0;
         Show();
@@ -119,9 +118,9 @@ public partial class StartScreen : CanvasLayer
         Hide();
     }
 
-    internal void Approach(Meadow meadow)
+    internal void Approach(WorldStage world)
     {
-        _camera = meadow.GetNode<MeadowCamera>("Camera");
+        _camera = world.Camera;
         if (_camera.View.Close)
         {
             SetProcess(false);

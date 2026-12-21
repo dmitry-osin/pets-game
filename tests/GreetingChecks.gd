@@ -39,7 +39,7 @@ func click(point: Vector2, index := MOUSE_BUTTON_LEFT) -> void:
 func start() -> void:
     change_scene_to_file("res://app/Main.tscn")
     await scene_changed
-    meadow = current_scene.get_node("Meadow")
+    meadow = current_scene.get_node("World")
     greeting = meadow.get_node("Greeting")
     camera = meadow.get_node("Camera")
     model = meadow.get_node("Target/Model")
@@ -60,7 +60,7 @@ func run() -> void:
         check(greeting.visible and not router.can_process(), "input locked at %d" % frame)
         var point := camera.unproject_position(Vector3(1.2, 0, -0.5))
         if frame == 265:
-            point = camera.unproject_position(meadow.get_node("Ball").global_position)
+            point = camera.unproject_position(meadow.get_node("Meadow/Ball").global_position)
         click(point)
         await playable()
         print("26/Skip frame ", frame)
@@ -91,7 +91,7 @@ func uninterrupted() -> void:
     check(not meadow.get_node("MeadowAudio/brush").playing, "no contact before emergence")
     check(meadow.get_node("MeadowAudio/song").playing, "bird calls in opening")
     await frames(83)
-    check(model.visible and meadow.get_node("Foliage/Rustle").playing, "bush stirs")
+    check(model.visible and meadow.get_node("Meadow/Foliage/Rustle").playing, "bush stirs")
     var player := model.get_node("AnimationPlayer") as AnimationPlayer
     check(player.current_animation == &"GreetingPeek", "peeking")
     button(point, true)
@@ -132,7 +132,7 @@ func check_walk(player: AnimationPlayer) -> void:
     var back := model.find_child("Body02", true, false) as Node3D
     var tail := model.find_child("Body05", true, false) as Node3D
     var foot := model.find_child("Foot01L", true, false) as Node3D
-    var crown := meadow.get_node("PlayArea/Obstacles/Bush/Crown") as MeshInstance3D
+    var crown := meadow.get_node("Meadow/PlayArea/Obstacles/Bush/Crown") as MeshInstance3D
     var bounds := crown.global_transform * crown.get_aabb()
     check(bounds.end.y > 1.48, "cover above the crouching pet")
     check(foot.global_position.y >= 0.0, "starts on the grass")
@@ -165,11 +165,11 @@ func playable() -> void:
     check(meadow.get_node("Target/Motion").active and not model.get_node("AnimationPlayer").is_playing(), "animation control")
     check(camera.transform == home and is_equal_approx(camera.fov, wide), "camera restored")
     check(is_equal_approx(camera.attributes.dof_blur_far_distance, focus), "lens restored")
-    check(not voice.playing and not meadow.get_node("Foliage/Rustle").playing, "greeting stopped")
-    var crown := meadow.get_node("PlayArea/Obstacles/Bush/Crown") as MeshInstance3D
+    check(not voice.playing and not meadow.get_node("Meadow/Foliage/Rustle").playing, "greeting stopped")
+    var crown := meadow.get_node("Meadow/PlayArea/Obstacles/Bush/Crown") as MeshInstance3D
     check(is_zero_approx(crown.get_instance_shader_parameter("shake")), "bush settled after skip")
-    check(meadow.get_node("Cup").Level == 1, "full cup")
-    var basket := meadow.get_node("Basket")
+    check(meadow.get_node("Meadow/Cup").Level == 1, "full cup")
+    var basket := meadow.get_node("Meadow/Basket")
     for slot in 3:
         var apple := basket.get_node("Apple%d" % (slot + 1))
         var seat := basket.get_node("Willow/Seat%d" % slot)
@@ -177,7 +177,7 @@ func playable() -> void:
     await frames(96)
     check(finishes == 1 and camera.transform == home and not voice.playing, "one finish, no late movement or voice")
     check(router.CapturedId == 0 and not meadow.get_node("Destination").visible, "no click through")
-    check(meadow.get_node("Ball").position.is_equal_approx(Vector3(2.2, 0.43, 1.2)), "stationary ball")
+    check(meadow.get_node("Meadow/Ball").position.is_equal_approx(Vector3(2.2, 0.43, 1.2)), "stationary ball")
     var point := camera.unproject_position(model.find_child("Head", true, false).global_position)
     button(point, true)
     check(router.CapturedId == meadow.get_node("Target").get_instance_id(), "pet reachable")
