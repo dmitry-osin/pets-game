@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Pets.Rules/Pets.Rules.csproj" />
+    <Compile Include="../../game/storage/*.cs" Link="Storage/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
