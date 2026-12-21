@@ -52,11 +52,12 @@ public partial class CupView : Node3D
             _home = place.ToLocal(place.GetNode<Node3D>("Furniture/PantryTable/MugSeat").GlobalPosition);
             Hide();
         }
-        else
+        else if (place is Meadow)
         {
             var seat = _area.GetNode<CollisionShape3D>("Obstacles/Cup");
             _home = seat.Position + Vector3.Up * (Height - ((CylinderShape3D)seat.Shape).Height / 2);
         }
+        else Hide();
         _sound = _world.Audio;
         Model = GetNode<Node3D>("Mug");
         Model.Position = _rest = _home;
@@ -92,9 +93,9 @@ public partial class CupView : Node3D
         return new(_cup.Remaining, position == _home ? null : new(position.X, position.Z));
     }
 
-    internal void Restore(CupSnapshot state, MeadowChoice choice)
+    internal void Restore(CupSnapshot state, MeadowChoice choice, bool present)
     {
-        Visible = (Sink != null) == (_world.KitchenSeen || !Available);
+        Visible = present;
         if (!Visible) return;
         _rest = state.Position is { } p ? new(p.X, Height, p.Z) : _home;
         _area.DroppedCup = state.Position.HasValue ? ToGlobal(_rest) : null;
@@ -132,8 +133,9 @@ public partial class CupView : Node3D
         Sink.Install(restore);
     }
 
-    internal void Leave()
+    internal void Leave(bool taking)
     {
+        if (taking) Sink?.RemoveCup();
         Sink?.Stop(StopKind.Leave);
         if (!Visible || Sink?.Docked == true) return;
         if (_cup.Returning)
@@ -142,7 +144,7 @@ public partial class CupView : Node3D
             if (Sink == null)
             {
                 Hide();
-                _area.Retire("Cup");
+                _world.Layout.Resolve(Location.Meadow).Area.Retire("Cup");
             }
             _world.KitchenFood.Cup.Show();
         }
@@ -323,7 +325,8 @@ public partial class CupView : Node3D
         float t = (float)_cup.ReturnProgress;
         // Give the pet time to peek into the mug before it floats home.
         float flight = Mathf.SmoothStep(.22f, 1, t);
-        Lower(flight, _home);
+        var destination = Sink != null || GetParent() is Meadow ? _home : _start + Vector3.Up*.32f;
+        Lower(flight, destination);
         Model.GlobalPosition += Vector3.Up * (0.32f * Mathf.Sin(Mathf.Pi * flight));
         if (_cup.Returning) return false;
         Model.Position = _rest = _home;
@@ -332,7 +335,7 @@ public partial class CupView : Node3D
         if (Sink == null)
         {
             Hide();
-            _area.Retire("Cup");
+            _world.Layout.Resolve(Location.Meadow).Area.Retire("Cup");
             _world.KitchenFood.Cup.Show();
             _world.GetNode<HintView>("Wish/View").InviteTap();
         }

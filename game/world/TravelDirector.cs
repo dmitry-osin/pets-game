@@ -153,6 +153,7 @@ public partial class TravelDirector : Node
         if (starting && !world.Pointer.CanProcess()) return 0;
         if (!_route.Confirm(target, source)) return 0;
         _pending = ++_nextTicket;
+        world.Transfer.Confirm(_pending, world.Pointer.Choice);
         if (starting) world.BeginTravel();
         Changed?.Invoke();
         return _pending;
@@ -170,19 +171,23 @@ public partial class TravelDirector : Node
             world.Camera.FollowPath(Vector3.Zero, 1, 0);
         }
         world.EndTravel(Target);
+        world.Transfer.Commit(trip);
         Moving = false;
         return StopAtTarget();
     }
 
     // Only a continued world resolves an interrupted trip. A pause keeps the live ticket.
-    internal void Restore(RouteSnapshot saved)
+    internal void Restore(RouteSnapshot saved, MeadowChoice transfer)
     {
         _route = new(saved);
         if (Target != Location.Meadow || InTransit)
         {
             var world = GetParent<WorldStage>();
-            world.BeginTravel();
+            long ticket = ++_nextTicket;
+            if (InTransit) world.Transfer.Confirm(ticket, transfer);
+            world.BeginTravel(restoring: true);
             world.EndTravel(Target);
+            if (InTransit) world.Transfer.Commit(ticket);
         }
         if (InTransit) StopAtTarget();
     }

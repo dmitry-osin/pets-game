@@ -73,7 +73,7 @@ internal sealed class HousePassages
         _hover = Available && _world.Pointer.Preview(at) is { Kind: TargetKind.Decoration } hit ? Find(hit.Id) : null;
     }
 
-    private bool Available => _world.Pointer.CanProcess() && _world.Pointer.PageFree &&
+    private bool Available => _world.Pointer.CanProcess() && _world.Pointer.CanChooseDestination &&
         !_world.Travel.InTransit && _world.Pointer.CapturedId == 0;
 
     internal void Clear()

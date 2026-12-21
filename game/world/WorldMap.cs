@@ -14,6 +14,8 @@ public partial class WorldMap : CanvasLayer
     private TextureButton _back = null!;
     private Camera3D _lens = null!;
     private Node3D _pet = null!;
+    private Node3D? _item;
+    private MeadowChoice _choice;
     private AnimationPlayer _wave = null!;
     private MapScenery? _garden;
     private readonly Node3D[] _sets = new Node3D[6];
@@ -40,6 +42,7 @@ public partial class WorldMap : CanvasLayer
         _wide = _lens.Position;
         _picture = GetNode<TextureRect>("Picture");
         _picture.Texture = _stage.GetTexture();
+        _picture.Draw += DrawDestinations;
         _back = GetNode<TextureButton>("Back");
         _back.Pressed += Cancel;
         _pet = _stage.GetNode<Node3D>("Leaf");
@@ -122,7 +125,7 @@ public partial class WorldMap : CanvasLayer
 
     public void Open()
     {
-        if (Opened || !_world.Pointer.CanProcess() || !_world.Pointer.MapFree ||
+        if (Opened || !_world.Pointer.CanProcess() || !_world.Pointer.CanChooseDestination ||
             _world.Pointer.CapturedId != 0 || _world.Travel.InTransit) return;
         _world.GetNode<HintView>("Wish/View").EndInvitation();
         Prepare();
@@ -131,10 +134,62 @@ public partial class WorldMap : CanvasLayer
         _pet.Position = _start;
         _pet.Scale = Vector3.One*_petSize;
         _pet.Show();
+        ShowSelection();
         _wave.Play("GreetingWave");
         _phase = Phase.Browse;
         _back.Show();
         Present();
+    }
+
+    private void ShowSelection()
+    {
+        _choice = _world.Pointer.Choice;
+        if (_choice == MeadowChoice.None || _world.Active.Food is not { } food) return;
+        bool mug = _choice == MeadowChoice.Cup;
+        var model = mug ? food.Cup.Model : food.Basket.Chosen;
+        _item = new Node3D { Name = "TravelItem" };
+        _stage.AddChild(_item);
+        var icon = (Node3D)model.Duplicate();
+        _item.AddChild(icon);
+        icon.Transform = new(Basis.Identity.Scaled(Vector3.One * (mug ? 2.8f : 3.8f)), Vector3.Zero);
+        // Keep the silhouette legible against red toys and the mushroom roof.
+        var backing = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 1.65f, Height = 3.3f },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new("fff6cd") },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = -_lens.Basis.Z * 1.3f,
+            Basis = _lens.Basis * Basis.FromScale(new Vector3(1, 1, .2f))
+        };
+        _item.AddChild(backing);
+        FollowPet();
+        _picture.QueueRedraw();
+    }
+
+    private void FollowPet()
+    {
+        if (_item == null) return;
+        float height = HouseEntry.IsRoom(Here) ? 3.65f : 5.2f;
+        _item.Position = _pet.Position + _lens.Basis * new Vector3(.1f, height + .13f * Mathf.Sin(_age * 4), 5);
+    }
+
+    private void DrawDestinations()
+    {
+        if (_phase != Phase.Browse || _item == null) return;
+        float unit = _size.Y / _extent;
+        for (int i = 0; i < _sets.Length; i++)
+        {
+            var place = (Location)i;
+            if (place == Here || !_world.Transfer.Allowed(_choice, new(place))) continue;
+            bool room = HouseEntry.IsRoom(place);
+            float radius = unit * (room ? 8 : 10);
+            var center = Point(place) + Vector2.Down * (unit * (room ? 2.5f : 5.25f) - radius);
+            float span = room ? .42f : .68f;
+            float mid = Mathf.Pi / 2;
+            _picture.DrawArc(center, radius, mid-span, mid+span, 40, new Color("50ae4290"), unit*.62f, true);
+            _picture.DrawArc(center, radius, mid-span, mid+span, 40, new Color("c2ff8a"), unit*.32f, true);
+            _picture.DrawArc(center, radius, mid-span, mid+span, 40, new Color("f6ffd6"), unit*.1f, true);
+        }
     }
 
     private void Present()
@@ -175,6 +230,7 @@ public partial class WorldMap : CanvasLayer
         _destination = _world.Travel.State.Target;
         _goal = Anchor(_destination.Place);
         _phase = Phase.Fly;
+        _picture.QueueRedraw();
         _back.Hide();
         _elapsed = 0;
         Hovered = (int)_destination.Place;
@@ -194,6 +250,7 @@ public partial class WorldMap : CanvasLayer
     {
         if (_phase != Phase.Browse) return;
         _phase = Phase.Cancel;
+        _picture.QueueRedraw();
         _elapsed = 0;
         _back.Hide();
     }
@@ -261,6 +318,7 @@ public partial class WorldMap : CanvasLayer
             if (_elapsed >= 0.18f) Finish();
         }
         else _pet.Position = _start + Vector3.Up*(0.12f*Mathf.Sin(_age*3));
+        FollowPet();
         _picture.Modulate = new Color(1,1,1,opacity);
     }
 
@@ -311,6 +369,11 @@ public partial class WorldMap : CanvasLayer
     private void Finish(bool keepHouse = false)
     {
         _phase = Phase.Closed;
+        if (_item != null)
+        {
+            _item.QueueFree();
+            _item = null;
+        }
         _wave.Stop();
         Hide();
         _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;

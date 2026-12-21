@@ -120,7 +120,7 @@ public partial class HouseView : CanvasLayer
     }
 
     private bool ReadyForEntry => !Opened && !_world.Travel.InTransit && _world.Pointer.CanProcess()
-        && _world.Pointer.PageFree && _world.Pointer.CapturedId == 0;
+        && _world.Pointer.CanChooseDestination && _world.Pointer.CapturedId == 0;
 
     public void OpenHome()
     {

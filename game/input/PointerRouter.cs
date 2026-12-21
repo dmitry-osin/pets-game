@@ -10,8 +10,8 @@ public partial class PointerRouter : Node
     internal HouseView House { get; private set; } = null!;
     internal WorldHud? Pages { get; set; }
     internal bool PageOwner { get; private set; }
-    internal bool MapFree => WideView && !_carry.Landing && _feeding?.Serving != true && _feeding?.Finishing != true;
-    internal bool PageFree => MapFree && !Choosing;
+    internal bool CanChooseDestination => WideView && !_carry.Landing && _feeding?.Serving != true && _feeding?.Finishing != true;
+    internal bool PageFree => CanChooseDestination && !Choosing;
     private MeadowCamera _camera = null!;
     private PlayArea _area = null!;
     internal event System.Action<ulong>? Pressed;
@@ -103,7 +103,7 @@ public partial class PointerRouter : Node
         var hit = _picker.Pick(point, Selected, out ground, fruit);
         if (WideView && hit.Kind != TargetKind.Leaf && hit != Cup?.Target &&
             Cup?.Sink?.Pick(point) is { } sink) return sink;
-        if (PageFree && hit.Kind is TargetKind.None or TargetKind.Ground
+        if (CanChooseDestination && hit.Kind is TargetKind.None or TargetKind.Ground
             && House.Pick(point) is { } passage)
             return passage;
         return hit;

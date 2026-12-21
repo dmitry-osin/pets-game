@@ -59,6 +59,7 @@ internal static class KitchenTests
 
     internal static void Legacy(JsonNode doc)
     {
+        doc.AsObject().Remove("Transfer");
         var full = new AppleSeat(4, 0);
         doc["Basket"] = JsonSerializer.SerializeToNode(new BasketSnapshot(full, full, full, null, null, null));
         doc["Cup"] = JsonSerializer.SerializeToNode(new { Portions = 4, Position = (MeadowPoint?)null, RefillElapsed = 0 });
@@ -75,7 +76,7 @@ internal static class KitchenTests
         doc["Cup"]!["Portions"] = 0;
         doc["Cup"]!["RefillElapsed"] = 1.75;
         var loaded = WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).State!;
-        Check(loaded.Version == 6 && loaded.Revision == 7 && loaded.Cup.Portions == 0, "Cancel automatic timers.");
+        Check(loaded.Version == WorldSnapshot.CurrentVersion && loaded.Revision == 7 && loaded.Cup.Portions == 0, "Cancel automatic timers.");
         var pantry = Pantry.Restore(loaded.Basket);
         Check(pantry.Count(FruitKind.Apple) == 1 && pantry.Outside.Select(f => f.Remaining).SequenceEqual([3,2]),
             "Keep both bitten apples without healing or refilling empty seats.");

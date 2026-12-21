@@ -3,6 +3,11 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-19", TransferTests.AllowedMatrix),
+    ("02-19", TransferTests.OneArrival),
+    ("02-19", TransferTests.LocalAge),
+    ("02-19", TransferTests.SavedSelection),
+    ("02-19", TransferTests.LegacyMug),
     ("02-18", KitchenTests.FirstVisit),
     ("02-18", KitchenTests.LegacySupplies),
     ("02-18", KitchenTests.EmptyBeforeHome),

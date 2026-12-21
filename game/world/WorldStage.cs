@@ -12,7 +12,7 @@ public partial class WorldStage : Node3D
     internal Cup Water { get; set; } = new();
     internal Feeding Meal { get; } = new();
     internal bool KitchenSeen { get; set; }
-    internal bool CarryCup { get; set; }
+    internal ItemTransfer Transfer { get; private set; } = null!;
     internal FeedingView MeadowFood => Layout.Resolve(Location.Meadow).Food!;
     internal FeedingView KitchenFood => Layout.Resolve(Location.Kitchen).Food!;
     internal event Action? Leaving;
@@ -36,6 +36,7 @@ public partial class WorldStage : Node3D
 
     public override void _EnterTree()
     {
+        Transfer = new(this);
         Pet = GetNode<Node3D>("Target");
         Camera = GetNode<MeadowCamera>("Camera");
         Pointer = GetNode<PointerRouter>("PointerRouter");
@@ -66,7 +67,7 @@ public partial class WorldStage : Node3D
             Layout.Settle(place);
             if (place == Location.Kitchen)
             {
-                var move = FirstKitchen.Arrive(CarryCup, KitchenSeen);
+                var move = FirstKitchen.Arrive(Transfer.TakingCup, KitchenSeen);
                 KitchenSeen = true;
                 if (move.BasketToTable)
                 {
@@ -77,10 +78,9 @@ public partial class WorldStage : Node3D
                     area.Retire("Cup");
                     area.Retire("Basket");
                 }
-                KitchenFood.Cup.Arrive(CarryCup, move.CupToTable);
+                if (move.CupToTable) KitchenFood.Cup.Arrive(false, true);
             }
             if (place == Location.Kitchen && !Water.Available) KitchenFood.Cup.Sink!.Highlight();
-            CarryCup = false;
             Bind(next);
             _travel.EnterSurface();
             Entered?.Invoke(next);
@@ -94,13 +94,10 @@ public partial class WorldStage : Node3D
     }
 
     // Keep scenery alive while the camera passes through. Retargeting doesn't rebind gameplay.
-    internal void BeginTravel()
+    internal void BeginTravel(bool restoring = false)
     {
-        if (Travel.Target == Location.Kitchen && Active == Layout.Resolve(Location.Meadow)
-            && Active.Food?.Cup is { Choosing: true, Available: true, Serving: false })
-            CarryCup = true;
         ReleaseInteraction();
-        Active.Food?.Cup.Leave();
+        if (!restoring) Transfer.Leave();
         Active.ProcessMode = ProcessModeEnum.Disabled;
         Pointer.ProcessMode = ProcessModeEnum.Disabled;
         _hints.SetProcess(false);

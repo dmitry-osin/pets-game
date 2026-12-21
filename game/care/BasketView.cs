@@ -6,7 +6,7 @@ namespace Pets;
 
 public partial class BasketView : Node3D
 {
-    private const int LooseProps = 9;
+    private const int LooseProps = 16;
     private const float RestHeight = 0.19f;
     private readonly Dictionary<int, Node3D> _fruit = [];
     private readonly Dictionary<int, System.Guid> _loose = [];
@@ -72,14 +72,14 @@ public partial class BasketView : Node3D
         _cup = meadow.GetNode<CupView>("Cup");
         _ball = meadow.Ball;
         _area = meadow.GetNode<PlayArea>("PlayArea");
-        _place = meadow is Meadow ? Location.Meadow : Location.Kitchen;
+        _place = System.Enum.Parse<Location>(meadow.Name.ToString());
         _willow = GetNode<Node3D>("Willow");
         if (_place == Location.Meadow)
         {
             var prop = _area.GetNode<CollisionShape3D>("Obstacles/Basket");
             Position = prop.Position with { Y = 0 };
         }
-        else Position = meadow.ToLocal(meadow.GetNode<Node3D>("Furniture/PantryTable/BasketSeat").GlobalPosition);
+        else if (_place == Location.Kitchen) Position = meadow.ToLocal(meadow.GetNode<Node3D>("Furniture/PantryTable/BasketSeat").GlobalPosition);
         var pet = meadow.Stage.Pet;
         for (int i = 0; i < _body.Length; i++)
             _body[i] = (Node3D)pet.FindChild(i == 0 ? "Head" : $"Body{i:00}", true, false);
@@ -115,7 +115,7 @@ public partial class BasketView : Node3D
 
     internal void Refresh(bool home, bool sparkle = false)
     {
-        bool show = home == (_place == Location.Kitchen);
+        bool show = _place == (home ? Location.Kitchen : Location.Meadow);
         _willow.Visible = show;
         int available = show ? (int)System.Numerics.BigInteger.Min(3, Stock.Count(FruitKind.Apple)) : 0;
         for (int i = 0; i < 3; i++)
@@ -143,13 +143,44 @@ public partial class BasketView : Node3D
         }
     }
 
+    internal void Reconcile()
+    {
+        foreach (var (id, guid) in _loose)
+        {
+            bool local = false;
+            foreach (var fruit in Stock.Outside)
+                if (fruit.Id == guid && fruit.Place == _place) { local = true; break; }
+            if (!local) RemoveApple(id);
+        }
+    }
+
+    internal void Receive(LooseFruit fruit, Vector3 beside)
+    {
+        var rest = Landing(beside) + Vector3.Up * RestHeight;
+        foreach (var (existing, guid) in _loose)
+        {
+            if (guid != fruit.Id) continue;
+            _fruit[existing].GlobalPosition = rest;
+            Choose(existing);
+            return;
+        }
+        _nextId = System.Math.Max(_nextId, 3);
+        int id = Create(fruit.Remaining, ToLocal(rest));
+        _loose.Add(id, fruit.Id);
+        Choose(id);
+    }
+
     internal void RestoreChoice(MeadowChoice choice)
     {
         if (choice >= MeadowChoice.Loose1)
         {
             int index = 0;
-            foreach (var id in _loose.Keys)
-                if (choice == MeadowChoice.Loose1 + index++) { Choose(id); break; }
+            foreach (var apple in Stock.Outside)
+            {
+                if (apple.Place != _place || choice != MeadowChoice.Loose1 + index++) continue;
+                foreach (var (id, guid) in _loose)
+                    if (guid == apple.Id) { Choose(id); return; }
+            }
         }
         if (choice is >= MeadowChoice.Seat1 and <= MeadowChoice.Seat3)
             Choose(_seats[choice - MeadowChoice.Seat1]);

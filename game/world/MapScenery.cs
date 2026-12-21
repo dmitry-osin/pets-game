@@ -86,7 +86,7 @@ internal sealed class MapScenery
         _ball.Position = new(-3.89f+preview.Ball.X*0.38f,2.01f,-0.65f+preview.Ball.Z*0.72f);
         preview.Kitchen(_house);
         _basket.Visible = !preview.KitchenSeen;
-        _cup.Visible = _basket.Visible && preview.Cup.Portions > 0;
+        _cup.Visible = preview.CupAtHome && _basket.Visible && preview.Cup.Portions > 0;
         for (int i = 0; i < 3; i++) _apples[i].Visible = _basket.Visible && i < preview.Apples;
     }
 

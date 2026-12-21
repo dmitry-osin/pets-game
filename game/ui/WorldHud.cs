@@ -96,12 +96,12 @@ public partial class WorldHud : CanvasLayer
 
     private void GoBack()
     {
-        if (Available && !Busy && !Tracking) _world.Map.Return();
+        if (Available && _world.Pointer.CapturedId == 0 && !Tracking) _world.Map.Return();
     }
 
     private void OpenHome()
     {
-        if (Available && !Busy) _world.House.OpenHome();
+        if (Available && !_steering && !Tracking) _world.House.OpenHome();
     }
 
     private void Previous() => Step(-1);
@@ -109,7 +109,8 @@ public partial class WorldHud : CanvasLayer
 
     internal void Step(int direction)
     {
-        if (direction == 0 || !Available || Busy) return;
+        if (direction == 0 || !Available || _steering || _world.Pointer.CapturedId != 0 ||
+            (_trip == 0 && !_world.Pointer.CanChooseDestination)) return;
         long trip = _world.Travel.Page(direction);
         if (trip != 0) _trip = trip;
     }

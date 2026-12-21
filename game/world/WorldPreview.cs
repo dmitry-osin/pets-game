@@ -10,6 +10,7 @@ internal sealed class WorldPreview
     internal DayPhase Phase { get; private set; }
     internal MeadowPoint Ball { get; private set; }
     internal bool KitchenSeen { get; private set; }
+    internal bool CupAtHome { get; private set; }
     internal int Apples { get; private set; }
     internal CupSnapshot Cup { get; private set; }
 
@@ -20,7 +21,11 @@ internal sealed class WorldPreview
         Ball = state.Ball;
         KitchenSeen = state.Route.Visited(new(Location.Kitchen));
         Cup = state.Cup;
-        Apples = (int)System.Numerics.BigInteger.Min(3, Pantry.Restore(state.Basket).Count(FruitKind.Apple));
+        var choice = state.Route.InTransit ? state.Transfer : state.Choice;
+        CupAtHome = Cup.Position == null && choice != MeadowChoice.Cup;
+        var count = Pantry.Restore(state.Basket).Count(FruitKind.Apple);
+        if (choice is >= MeadowChoice.Seat1 and <= MeadowChoice.Seat3) count--;
+        Apples = (int)System.Numerics.BigInteger.Min(3, count);
     }
 
     internal void Kitchen(Node3D cottage)
@@ -43,7 +48,7 @@ internal sealed class WorldPreview
         basket.Visible = KitchenSeen;
         for (int i = 0; i < 3; i++) basket.GetChild<Node3D>(i+1).Visible = i < Apples;
         var mug = set.GetNode<Node3D>("Mug");
-        mug.Visible = KitchenSeen || Cup.Portions == 0;
+        mug.Visible = CupAtHome && (KitchenSeen || Cup.Portions == 0);
         mug.GlobalPosition = set.GetNode<Node3D>(Cup.AtSink ? "Daisy/Dock" : "PantryTable/MugSeat").GlobalPosition;
         mug.GetNode<Node3D>("Water").Visible = Cup.Portions != 0;
     }

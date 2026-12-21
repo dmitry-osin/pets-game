@@ -64,7 +64,10 @@ public static class WorldCodec
                 if (version < 4)
                     upgraded[nameof(WorldSnapshot.Route)] = JsonSerializer.SerializeToNode(RouteSnapshot.Initial, Options);
                 if (version < 5) upgraded[nameof(WorldSnapshot.HouseSeen)] = false;
-                if (!UpgradeKitchen(upgraded)) return new(ReadStatus.Invalid);
+                if (upgraded.ContainsKey("Transfer")) return new(ReadStatus.Invalid);
+                upgraded["Transfer"] = (int)MeadowChoice.None;
+                if (version < 6 ? !UpgradeKitchen(upgraded) : !UpgradeTransfer(upgraded))
+                    return new(ReadStatus.Invalid);
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
             }
             else state = root.Deserialize<WorldSnapshot>(Options);
@@ -74,6 +77,28 @@ public static class WorldCodec
         {
             return new(ReadStatus.Invalid);
         }
+    }
+
+    private static bool UpgradeTransfer(JsonObject doc)
+    {
+        if (doc["Cup"] is not JsonObject cup || cup["ToKitchen"] is not JsonValue flag ||
+            !flag.TryGetValue<bool>(out bool held)) return false;
+        cup.Remove("ToKitchen");
+        var route = doc["Route"]?.Deserialize<RouteSnapshot>(Options);
+        if (route is not { Valid: true } || doc["Choice"] is not JsonValue field ||
+            !field.TryGetValue<int>(out int choice) || choice > (int)MeadowChoice.Loose6) return false;
+        if (route.InTransit && choice != 0) return false;
+        var saved = cup.Deserialize<CupSnapshot>(Options);
+        if (!saved.Valid || held && saved.Position.HasValue) return false;
+        if (!held)
+        {
+            var home = route.Visited(new(Location.Kitchen)) ? Location.Kitchen : Location.Meadow;
+            if (route.InTransit || route.Origin.Place != home) cup["Position"] = null;
+            return true;
+        }
+        if (!route.InTransit || route.Target.Place != Location.Kitchen) return false;
+        doc["Transfer"] = (int)MeadowChoice.Cup;
+        return true;
     }
 
     private static bool UpgradeKitchen(JsonObject doc)
@@ -118,7 +143,9 @@ public static class WorldCodec
         if (route.InTransit || route.Origin.Place != Location.Meadow ||
             relocated && selection is >= MeadowChoice.Cup and <= MeadowChoice.Seat3)
             doc["Choice"] = (int)MeadowChoice.None;
-        doc["Cup"] = JsonSerializer.SerializeToNode(new CupSnapshot(cup.Portions, relocated ? null : cup.Position), Options);
+        // Until v6 all saved cup coordinates were relative to the meadow.
+        bool onMeadow = !relocated && !route.InTransit && route.Origin.Place == Location.Meadow;
+        doc["Cup"] = JsonSerializer.SerializeToNode(new CupSnapshot(cup.Portions, onMeadow ? cup.Position : null), Options);
         return true;
     }
 }

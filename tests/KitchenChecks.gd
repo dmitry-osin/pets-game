@@ -319,7 +319,7 @@ func partial(previous: Dictionary, held: bool) -> void:
             await process_frame
             var data := read_save()
             if !data.is_empty() and data.Route.InTransit and data.Route.Target.Place == 1:
-                check(data.Cup.ToKitchen == held and data.Cup.Portions == 3, "committed travel with water")
+                check((data.Transfer == 1) == held and data.Cup.Portions == 3, "committed travel with water")
                 return
         check(false, "trip not saved")
         return

@@ -7,6 +7,10 @@
 [ext_resource type="PackedScene" path="res://garden/Pots.tscn" id="Pots"]
 [ext_resource type="PackedScene" path="res://garden/Orchard.tscn" id="Orchard"]
 
+[ext_resource type="PackedScene" path="res://care/Basket.tscn" id="basket"]
+[ext_resource type="PackedScene" path="res://care/Cup.tscn" id="cup"]
+[ext_resource type="PackedScene" path="res://care/Feeding.tscn" id="feeding"]
+
 [node name="Layout" type="Node3D"]
 script = ExtResource("layout")
 
@@ -24,6 +28,30 @@ position = Vector3(64, 0, 0)
 
 [node name="Orchard" parent="." instance=ExtResource("Orchard")]
 position = Vector3(80, 0, 0)
+
+[node name="Basket" parent="Bedroom" instance=ExtResource("basket")]
+
+[node name="Cup" parent="Bedroom" instance=ExtResource("cup")]
+
+[node name="Feeding" parent="Bedroom" instance=ExtResource("feeding")]
+
+[node name="Basket" parent="Studio" instance=ExtResource("basket")]
+
+[node name="Cup" parent="Studio" instance=ExtResource("cup")]
+
+[node name="Feeding" parent="Studio" instance=ExtResource("feeding")]
+
+[node name="Basket" parent="Pots" instance=ExtResource("basket")]
+
+[node name="Cup" parent="Pots" instance=ExtResource("cup")]
+
+[node name="Feeding" parent="Pots" instance=ExtResource("feeding")]
+
+[node name="Basket" parent="Orchard" instance=ExtResource("basket")]
+
+[node name="Cup" parent="Orchard" instance=ExtResource("cup")]
+
+[node name="Feeding" parent="Orchard" instance=ExtResource("feeding")]
 
 [node name="StairsPassage" type="Marker3D" parent="Bedroom"]
 position = Vector3(4.09, 1.67, -4)

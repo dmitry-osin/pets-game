@@ -60,14 +60,14 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     {
         var world = _current ?? throw new InvalidOperationException("No stage is attached.");
         // The travelling pose is relative to the moving camera, never a saved landing.
-        var cup = new CupSnapshot(world.Water.Remaining, null, world.KitchenFood.Cup.Sink!.Docked,
-            world.CarryCup && world.Travel.InTransit && world.Travel.Target == Location.Kitchen);
+        var cup = new CupSnapshot(world.Water.Remaining, null, world.KitchenFood.Cup.Sink!.Docked);
         if (world.Travel.InTransit || world.Travel.Moving || world.Active != world.Layout.Resolve(world.Travel.Current))
             return _state with
             {
                 ActiveSeconds = _clock.ActiveSeconds, Route = world.Travel.State,
                 HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
-                Basket = world.Stock.Capture() with { Reserved = null }, Cup = cup, Choice = MeadowChoice.None
+                Basket = world.Stock.Capture() with { Reserved = null }, Cup = cup,
+                Choice = MeadowChoice.None, Transfer = world.Transfer.Pending
             };
         var position = world.GetNode<LeafCarry>("Target/Carry").RestPosition;
         var mode = world.GetNode<GreetingDirector>("Greeting").Visible ? MeadowMode.Greeting
@@ -83,7 +83,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             Ball = world.Active.Ball?.Capture() ?? _state.Ball,
             Basket = world.Active.Food?.Basket.Capture() ?? world.Stock.Capture(),
             Cup = world.Active.Food?.Cup is { Visible: true } view ? view.Capture() : cup,
-            Choice = world.Pointer.Choice
+            Choice = world.Pointer.Choice, Transfer = MeadowChoice.None
         };
         if (!snapshot.IsValid()) throw new InvalidOperationException("Inconsistent meadow snapshot.");
         return snapshot;
@@ -126,7 +126,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         hand.Bind(world);
         if (snapshot != null)
         {
-            world.Travel.Restore(snapshot.Route);
+            world.Travel.Restore(snapshot.Route, snapshot.Transfer);
             restoring = false;
             world.Active.Food?.Basket.RestoreChoice(snapshot.Choice);
             if (snapshot.Cup.Portions == 0 && world.Travel.Current == Location.Meadow)
@@ -172,7 +172,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
 
         void Leave()
         {
-            if (!restoring && _epochs.Accepts(epoch) && Launch.CanSave) SaveRequested?.Invoke(SaveReason.Boundary);
+            if (!restoring && !world.Travel.InTransit && _epochs.Accepts(epoch) && Launch.CanSave) SaveRequested?.Invoke(SaveReason.Boundary);
             disconnect?.Invoke();
             disconnect = null;
         }
@@ -215,15 +215,15 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.Stock = Pantry.Restore(snapshot.Basket);
         world.Water = Cup.Restore(snapshot.Cup);
         world.KitchenSeen = snapshot.Route.Visited(new(Location.Kitchen));
-        world.CarryCup = snapshot.Cup.ToKitchen;
+        var cupPlace = snapshot.Cup.Position.HasValue ? snapshot.Route.Origin.Place : world.Transfer.CupHome;
         if (world.KitchenSeen) place.Area.Retire("Basket");
         if (world.KitchenSeen || !world.Water.Available) place.Area.Retire("Cup");
-        foreach (var location in new[] { Location.Meadow, Location.Kitchen })
+        foreach (var location in Enum.GetValues<Location>())
         {
             var food = world.Layout.Resolve(location).Food!;
             var choice = location == snapshot.Route.Origin.Place ? snapshot.Choice : MeadowChoice.None;
             food.Basket.Restore(world.KitchenSeen);
-            food.Cup.Restore(snapshot.Cup, choice);
+            food.Cup.Restore(snapshot.Cup, choice, location == cupPlace && snapshot.Transfer != MeadowChoice.Cup);
         }
     }
 
