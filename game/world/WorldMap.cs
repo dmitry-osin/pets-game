@@ -88,9 +88,13 @@ public partial class WorldMap : CanvasLayer
     public Vector2 Point(Location place) =>
         _lens.UnprojectPosition(Center(place)) * _size / (Vector2)_stage.Size;
 
+    private static readonly Vector3 Pond = new(1, 1.9f, 16.3f);
+    public Vector2 SpringPoint() => _lens.UnprojectPosition(Pond) * _size / (Vector2)_stage.Size;
+
     public int Hit(Vector2 at)
     {
         if (_phase != Phase.Browse || _back.GetGlobalRect().HasPoint(at)) return -1;
+        if (((at-SpringPoint()) * (_extent/_size.Y) / new Vector2(6.7f,3.7f)).LengthSquared() <= 1) return 6;
         for (int i = 0; i < _sets.Length; i++)
         {
             var place = (Location)i;
@@ -117,7 +121,7 @@ public partial class WorldMap : CanvasLayer
         Prepare();
         _pet.Hide();
         _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
-        var center = Point(previous.Place) * (Vector2)_stage.Size / _size;
+        var center = (previous.Spring ? SpringPoint() : Point(previous.Place)) * (Vector2)_stage.Size / _size;
         var pixels = (HouseEntry.IsRoom(previous.Place) ? 8.3f : 13.5f) * _stage.Size.Y / _extent;
         return new AtlasTexture { Atlas = _stage.GetTexture(),
             Region = new Rect2(center-Vector2.One*pixels/2, Vector2.One*pixels) };
@@ -130,7 +134,7 @@ public partial class WorldMap : CanvasLayer
         _world.GetNode<HintView>("Wish/View").EndInvitation();
         Prepare();
         _petSize = HouseEntry.IsRoom(Here) ? 1.56f : 2.05f;
-        _start = Anchor(Here);
+        _start = Preview.Here.Spring ? Pond + new Vector3(-.25f,-1.55f,4.24f) : Anchor(Here);
         _pet.Position = _start;
         _pet.Scale = Vector3.One*_petSize;
         _pet.Show();
@@ -144,14 +148,15 @@ public partial class WorldMap : CanvasLayer
     private void ShowSelection()
     {
         _choice = _world.Pointer.Choice;
-        if (_choice == MeadowChoice.None || _world.Active.Food is not { } food) return;
+        bool can = _world.Spring.Can.Selected;
+        if ((!can && _choice == MeadowChoice.None) || _world.Active.Food is not { } food) return;
         bool mug = _choice == MeadowChoice.Cup;
-        var model = mug ? food.Cup.Model : food.Basket.Chosen;
+        var model = can ? _world.Spring.Can.Model : mug ? food.Cup.Model : food.Basket.Chosen;
         _item = new Node3D { Name = "TravelItem" };
         _stage.AddChild(_item);
         var icon = (Node3D)model.Duplicate();
         _item.AddChild(icon);
-        icon.Transform = new(Basis.Identity.Scaled(Vector3.One * (mug ? 2.8f : 3.8f)), Vector3.Zero);
+        icon.Transform = new(Basis.Identity.Scaled(Vector3.One * (can ? 2.05f : mug ? 2.8f : 3.8f)), Vector3.Zero);
         // Keep the silhouette legible against red toys and the mushroom roof.
         var backing = new MeshInstance3D
         {
@@ -175,12 +180,22 @@ public partial class WorldMap : CanvasLayer
 
     private void DrawDestinations()
     {
+        if (_phase != Phase.Browse && _phase != Phase.Fly) return;
+        bool canReach = _item != null && !Preview.Here.Spring && _phase == Phase.Browse;
+        if (Hovered == 6 || canReach)
+        {
+            float radius = 5.45f * _size.Y / _extent;
+            _picture.DrawArc(SpringPoint(),radius,.35f,Mathf.Pi-.35f,40,
+                Hovered == 6 ? new Color("ffdd68") : new Color("aeff6d"),radius*.105f,true);
+        }
         if (_phase != Phase.Browse || _item == null) return;
         float unit = _size.Y / _extent;
         for (int i = 0; i < _sets.Length; i++)
         {
             var place = (Location)i;
-            if (place == Here || !_world.Transfer.Allowed(_choice, new(place))) continue;
+            if (new RoutePoint(place) == Preview.Here || (_world.Spring.Can.Selected
+                ? place is not (Location.Pots or Location.Orchard) || _world.Spring.Can.Portions == 0
+                : !_world.Transfer.Allowed(_choice, new(place)))) continue;
             bool room = HouseEntry.IsRoom(place);
             float radius = unit * (room ? 8 : 10);
             var center = Point(place) + Vector2.Down * (unit * (room ? 2.5f : 5.25f) - radius);
@@ -212,6 +227,16 @@ public partial class WorldMap : CanvasLayer
         if (trip != 0) Fly(trip);
     }
 
+    private void ChooseSpring()
+    {
+        if (Preview.Here.Spring) { Cancel(); return; }
+        _world.ProcessMode = _previous;
+        var side = Here == Location.Orchard ? Location.Orchard : Location.Pots;
+        long trip = _world.Travel.ConfirmSpring(side, TravelSource.Map);
+        _world.ProcessMode = ProcessModeEnum.Disabled;
+        if (trip != 0) Fly(trip);
+    }
+
     internal void Return()
     {
         if (Opened || !_world.Pointer.CanProcess() || !_world.Travel.CanReturn) return;
@@ -228,12 +253,12 @@ public partial class WorldMap : CanvasLayer
     {
         _trip = ticket;
         _destination = _world.Travel.State.Target;
-        _goal = Anchor(_destination.Place);
+        _goal = _destination.Spring ? Pond + new Vector3(-.25f,-1.55f,4.24f) : Anchor(_destination.Place);
         _phase = Phase.Fly;
         _picture.QueueRedraw();
         _back.Hide();
         _elapsed = 0;
-        Hovered = (int)_destination.Place;
+        Hovered = _destination.Spring ? 6 : (int)_destination.Place;
         _wave.Play("GreetingWave");
         _wave.Seek(0,true);
     }
@@ -272,7 +297,9 @@ public partial class WorldMap : CanvasLayer
         }
         else if (_phase == Phase.Browse && input is InputEventMouse mouse)
         {
-            Hovered = Hit(mouse.Position);
+            int next = Hit(mouse.Position);
+            if (next != Hovered) _picture.QueueRedraw();
+            Hovered = next;
             if (input.IsActionPressed("primary")) _pressed = Hovered;
             if (input.IsCanceled()) _pressed = -1;
             if (input.IsActionReleased("primary"))
@@ -280,7 +307,8 @@ public partial class WorldMap : CanvasLayer
                 int pressed = _pressed;
                 _pressed = -1;
                 if (pressed < 0 || pressed != Hovered) return;
-                Choose((Location)pressed);
+                if (pressed == 6) ChooseSpring();
+                else Choose((Location)pressed);
             }
             else return;
         }
@@ -334,7 +362,7 @@ public partial class WorldMap : CanvasLayer
         _pet.Position = _start.Lerp(_goal,step) + bend*bob;
         _pet.Scale = Vector3.One * _petSize * (1 + 0.15f*Mathf.Sin(Mathf.Pi*Mathf.Min(t*5,1)));
         float zoom = Mathf.SmoothStep(0.12f,1,t);
-        var focus = room ? new Vector3(0,7,-2.7f) : Center(_destination.Place);
+        var focus = room ? new Vector3(0,7,-2.7f) : _destination.Spring ? Pond : Center(_destination.Place);
         _lens.Position = _wide + (focus - Vector3.Up*4.5f)*zoom;
         _lens.Size = Mathf.Lerp(_extent,room ? 18.8f : 10.6f,zoom);
         return room ? EnterHouse() : EnterOutdoors(t);
@@ -374,6 +402,7 @@ public partial class WorldMap : CanvasLayer
             _item.QueueFree();
             _item = null;
         }
+        _picture.QueueRedraw();
         _wave.Stop();
         Hide();
         _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;

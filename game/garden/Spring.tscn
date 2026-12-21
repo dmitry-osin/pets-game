@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bf81ymdujbul3" path="res://garden/SpringView.cs" id="spring"]
+[ext_resource type="Script" uid="uid://c377wowkn223u" path="res://garden/CanView.cs" id="can"]
+[ext_resource type="PackedScene" path="res://garden/spring.glb" id="bank"]
+[ext_resource type="PackedScene" path="res://garden/can.glb" id="jug"]
+
+[node name="Spring" type="Node3D"]
+script = ExtResource("spring")
+
+[node name="Bank" parent="." instance=ExtResource("bank")]
+
+[node name="Can" type="Node3D" parent="."]
+top_level = true
+visible = false
+script = ExtResource("can")
+
+[node name="Model" parent="Can" instance=ExtResource("jug")]

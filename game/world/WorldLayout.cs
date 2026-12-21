@@ -60,7 +60,6 @@ public partial class WorldLayout : Node3D
         _shortcut = new Node3D { Name = "KitchenShortcut" };
         AddChild(_shortcut);
         sets.Bridge(_shortcut, Path(Location.Meadow, Location.Kitchen), Location.Meadow);
-        sets.Spring(_spring);
         Settle(Location.Meadow);
     }
 
@@ -201,16 +200,33 @@ public partial class WorldLayout : Node3D
         }
     }
 
-    internal void Settle(Location location)
+    internal const float BankX = Pitch * 4.5f;
+    private Node3D? _shifted;
+
+    internal void Settle(Location location, bool spring = false)
     {
         Direct = false;
-        Frame(Centre(location).X);
+        Frame(spring ? BankX : Centre(location).X);
+        // Keep the side's local play surface at the origin while the background
+        // follows the camera. The bank does not create a seventh inventory.
+        if (spring)
+        {
+            var active = Resolve(location);
+            _shifted = active.GetNode<Node3D>("Scenery");
+            _shifted.Position = active.Position;
+            active.Position = Vector3.Zero;
+        }
         foreach (var view in _places)
             view.ProcessMode = view == Resolve(location) ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
     }
 
     internal void Frame(float x)
     {
+        if (_shifted != null)
+        {
+            _shifted.Position = Vector3.Zero;
+            _shifted = null;
+        }
         Origin = new(x, Floor(x), 0);
         float Offset(float at) => Mathf.PosMod(at - x + Lap / 2, Lap) - Lap / 2;
         _shortcut.Visible = Direct;
@@ -229,7 +245,10 @@ public partial class WorldLayout : Node3D
             _links[i].Visible = Mathf.Abs(bridge) < 20;
         }
         _air.GlobalPosition = Vector3.Down * Origin.Y;
-        _spring.Position = new(Offset(4.5f * Pitch), -Origin.Y, -3.2f);
+        float bank = Offset(BankX);
+        float distance = Mathf.Clamp(bank/8,-1,1);
+        _spring.Position = new(bank - distance*1.22f, -Origin.Y, -3.05f);
+        _spring.Scale = Vector3.One * (1 - .27f*Mathf.SmoothStep(2,8,Mathf.Abs(bank)));
         _spring.Visible = Mathf.Abs(_spring.Position.X) < 18;
         // Lower the near foliage on the side we are crossing, then restore it.
         float meadow = Offset(0);

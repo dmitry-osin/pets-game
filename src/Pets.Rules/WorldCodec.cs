@@ -64,10 +64,15 @@ public static class WorldCodec
                 if (version < 4)
                     upgraded[nameof(WorldSnapshot.Route)] = JsonSerializer.SerializeToNode(RouteSnapshot.Initial, Options);
                 if (version < 5) upgraded[nameof(WorldSnapshot.HouseSeen)] = false;
-                if (upgraded.ContainsKey("Transfer")) return new(ReadStatus.Invalid);
-                upgraded["Transfer"] = (int)MeadowChoice.None;
-                if (version < 6 ? !UpgradeKitchen(upgraded) : !UpgradeTransfer(upgraded))
-                    return new(ReadStatus.Invalid);
+                if (version < 7)
+                {
+                    if (upgraded.ContainsKey("Transfer")) return new(ReadStatus.Invalid);
+                    upgraded["Transfer"] = (int)MeadowChoice.None;
+                    if (version < 6 ? !UpgradeKitchen(upgraded) : !UpgradeTransfer(upgraded))
+                        return new(ReadStatus.Invalid);
+                }
+                if (upgraded.ContainsKey("Can")) return new(ReadStatus.Invalid);
+                upgraded["Can"] = JsonSerializer.SerializeToNode(default(CanPlacement), Options);
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
             }
             else state = root.Deserialize<WorldSnapshot>(Options);

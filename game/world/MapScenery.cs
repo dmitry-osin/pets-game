@@ -11,7 +11,7 @@ internal sealed class MapScenery
     private readonly ToySets _toys;
     private readonly Node3D _land;
     private readonly List<Node3D> _trees = [];
-    private readonly MeshInstance3D[] _ripples = new MeshInstance3D[6];
+    private readonly Node3D _can, _waterfall, _foam;
     private readonly Node3D _ball, _basket, _cup;
     private readonly DirectionalLight3D _sun;
     private readonly Node3D _house;
@@ -23,6 +23,11 @@ internal sealed class MapScenery
         _sun = stage.GetNode<DirectionalLight3D>("Sun");
         _toys = new ToySets(_house.GetNode<Node3D>("Interior"));
         Garden();
+        _waterfall = Model(_land,"garden/spring",new(1,.17f,16.3f),1.85f);
+        _waterfall.GetNode<Node3D>("LeftPath").Hide();
+        _waterfall.GetNode<Node3D>("RightPath").Hide();
+        _foam = _waterfall.GetNode<Node3D>("Foam");
+        _can = Model(_land, "garden/can", Vector3.Zero, 2.3f);
         var meadow = stage.GetNode<Node3D>("Meadow");
         var orchard = stage.GetNode<Node3D>("Orchard");
         var pots = stage.GetNode<Node3D>("Pots");
@@ -85,14 +90,28 @@ internal sealed class MapScenery
         _basket.Visible = !preview.KitchenSeen;
         _cup.Visible = preview.CupAtHome && _basket.Visible && preview.Cup.Portions > 0;
         if (_basket.Visible) preview.FillBasket(_basket);
+        var can = preview.Can;
+        _can.Visible = can.Site != GardenSite.Outside && !can.Selected;
+        if (!_can.Visible) return;
+        _can.Position = can.Site switch
+        {
+            GardenSite.Pots => new(-12.15f,.34f,12),
+            GardenSite.Orchard => new(-20,.34f,-10.65f),
+            _ => _waterfall.Position + new Vector3(can.Docked ? 2.8f : -3.9f,.23f,3.8f)
+        };
+        for (int i = 0; i < 4; i++)
+        {
+            _can.GetNode<MeshInstance3D>($"Drop{i}").Transparency = i < can.Portions ? 0 : .82f;
+            _can.GetNode<Node3D>($"Shine{i}").Visible = i < can.Portions;
+        }
+        _can.GetNode<Node3D>("Water").Visible = can.Portions > 0;
     }
 
     internal void Animate(float age)
     {
         for (int i = 0; i < _trees.Count; i++)
             _trees[i].Rotation = new(0,0,0.021f*Mathf.Sin(age*1.6f+i));
-        for (int i = 0; i < _ripples.Length; i++)
-            _ripples[i].Scale = new(0.82f+0.74f*Mathf.Sin(age*3+i*1.8f),0.065f,0.22f);
+        _foam.Scale = Vector3.One*(1 + .045f*Mathf.Sin(age*7));
     }
 
     private void Island(Node3D zone, float width, float depth)
@@ -134,7 +153,7 @@ internal sealed class MapScenery
             float angle = i*0.28f+0.32f;
             Prop(_land,"flower", new(Mathf.Cos(angle)*8.86f,0,Mathf.Sin(angle)*5.25f-1),1.25f+0.29f*Mathf.Cos(i*2));
         }
-        Pond();
+        _toys.Orb(_land,"ffe8ac",new(1,-.03f,16.3f),new(14.4f,.4f,9.3f));
     }
 
     private void Path(Vector2 a, Vector2 control, Vector2 b)
@@ -154,26 +173,5 @@ internal sealed class MapScenery
         Prop(tree,"tree",Vector3.Zero,size);
         Prop(_land,"bush",new(x-1,0,z+1.9f),1.5f*size);
         _trees.Add(tree);
-    }
-
-    private void Pond()
-    {
-        var water = new Node3D { Position = new(1,0,16.3f) };
-        _land.AddChild(water);
-        _toys.Orb(water,"ffe8ac",Vector3.Zero,new(15,0.45f,9.3f));
-        _toys.Orb(water,"54cddd",new(0,0.1f,0),new(14.2f,0.48f,8.52f));
-        _toys.Orb(water,"27a9cf",new(0,0.21f,0),new(11.9f,0.35f,6.7f));
-        for (int side = -1; side<=1; side+=2)
-        {
-            Prop(water,"bush",new(side*5.7f,0,-2.36f),1.73f);
-            Prop(water,"flower",new(side*4.74f,0.27f,-2.11f),1.44f);
-            _toys.Disc(water,"6eaf38",new(side*3.4f,0.42f,1.85f),new(2.07f,0.09f,1.42f));
-            Prop(water,"flower",new(side*3.4f,0.36f,1.85f),1.04f);
-        }
-        for (int i = 0; i < 6; i++)
-        {
-            _ripples[i] = _toys.Orb(water,"ddfffa",new(i*1.62f-4.1f,0.41f,1.65f*Mathf.Sin(i*2)),Vector3.One);
-            Prop(water,"rocks",new((i<3?-1:1)*(4.7f+i%3),0,i%3*2.1f-2.2f),1.05f);
-        }
     }
 }

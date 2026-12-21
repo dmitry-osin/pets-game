@@ -66,6 +66,7 @@ internal static class TransferTests
         var start = WorldSnapshot.New(Guid.NewGuid()) with { Mode = MeadowMode.Explore };
         var doc = JsonNode.Parse(WorldCodec.Encode(start))!.AsObject();
         doc.Remove("Transfer");
+        doc.AsObject().Remove("Can");
         doc["Version"] = 5;
         doc["Basket"] = JsonSerializer.SerializeToNode(new BasketSnapshot(new(4,0), new(4,0), new(4,0), null, null, null));
         doc["Cup"] = JsonSerializer.SerializeToNode(new { Portions = 2, Position = new MeadowPoint(1,1), RefillElapsed = 0 });
@@ -91,6 +92,7 @@ internal static class TransferTests
         var doc = JsonNode.Parse(WorldCodec.Encode(state))!;
         doc["Version"] = 6;
         doc.AsObject().Remove("Transfer");
+        doc.AsObject().Remove("Can");
         doc["Route"]!["Target"]!["Place"] = (int)Location.Kitchen;
         doc["Cup"]!["ToKitchen"] = true;
         var legacy = WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).State;

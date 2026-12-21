@@ -37,8 +37,10 @@ public partial class PointerRouter : Node
     private CupView? Cup => _feeding?.Cup;
     private bool _holdingCup;
     private int _apple;
+    private SpringView _spring = null!;
+    private CanView Can => _spring.Can;
 
-    public Target Selected => Cup is { Choosing: true } cup ? cup.Target : Basket?.Selected ?? default;
+    public Target Selected => _spring?.Can is { Selected:true } can ? can.Target : Cup is { Choosing: true } cup ? cup.Target : Basket?.Selected ?? default;
     // An interrupted edge transfer restores a selection, never a mouse press.
     private bool _resumed;
     internal MeadowChoice Choice
@@ -85,7 +87,7 @@ public partial class PointerRouter : Node
             Covered(Vector2.Left) || Covered(Vector2.Right);
     }
 
-    private bool Choosing => Cup?.Choosing == true || Basket?.Choosing == true;
+    private bool Choosing => Can.Selected || Cup?.Choosing == true || Basket?.Choosing == true;
     public ulong CapturedId => _gesture.Owner.Id;
     public Intent CurrentIntent { get; private set; }
     public float EndSpeed => _speed.Value;
@@ -93,6 +95,7 @@ public partial class PointerRouter : Node
     internal void Bind(LocationView place)
     {
         var world = place.Stage;
+        _spring = world.Spring;
         Map = world.Map;
         _panel = world.PantryPanel;
         House = world.House;
@@ -134,6 +137,8 @@ public partial class PointerRouter : Node
     {
         var fruit = _camera.View.Close ? default : Basket?.Pick(point) ?? default;
         var hit = _picker.Pick(point, Selected, out ground, fruit);
+        if (WideView && _spring.Pick(point) is { } garden &&
+            (garden == Can.Target || Can.Selected && _spring.AtDock(point) || hit.Kind is not (TargetKind.Object or TargetKind.Leaf))) return garden;
         if (WideView && hit.Kind != TargetKind.Leaf && hit != Cup?.Target &&
             Cup?.Sink?.Pick(point) is { } sink) return sink;
         if (CanChooseDestination && hit.Kind is TargetKind.None or TargetKind.Ground
@@ -153,7 +158,7 @@ public partial class PointerRouter : Node
             return _panel.Hovering ? new(TargetKind.Object, _panel.GetInstanceId()) : default;
         if (_gesture.Active) return VisibleTarget(_gesture.Owner);
         var hit = Hover(point, out var floor);
-        if (Choosing && _feeding is { Serving: false })
+        if (!Can.Selected && Choosing && _feeding is { Serving: false })
         {
             Vector3? goal = hit.Kind == TargetKind.Ground ? floor : null;
             Vector3? pet = hit.Kind == TargetKind.Leaf && Cup is not { Choosing: true, Available: false } ? _carry.GetParent<Node3D>().GlobalPosition : null;
@@ -177,7 +182,7 @@ public partial class PointerRouter : Node
 
     private Target VisibleTarget(Target hit)
     {
-        if (hit.Kind == TargetKind.Object && hit.Id != _ball?.GetInstanceId() &&
+        if (hit.Kind == TargetKind.Object && hit.Id != _ball?.GetInstanceId() && hit != Can.Target &&
             hit != Cup?.Target && Basket?.IsBowl(hit) != true && (Basket?.Identify(hit) ?? 0) == 0)
             return default;
         return hit;
@@ -222,6 +227,8 @@ public partial class PointerRouter : Node
         _speed.Reset(now);
         _apple = Basket?.Identify(target) ?? 0;
         _holdingCup = target == Cup?.Target;
+        if (Can.Selected && target != Can.Target && !_spring.Owns(target.Id) && target.Kind != TargetKind.Ground)
+            Can.Select(false);
         CapturingVisitor = _visitors?.Owns(target.Id) == true;
         if (!CapturingVisitor && _feeding?.Serving == true)
         {
@@ -336,6 +343,12 @@ public partial class PointerRouter : Node
             return;
         }
 
+        if (owner == Can.Target)
+        {
+            MoveCan(point, released);
+            if (released) EndCapture();
+            return;
+        }
         if (_holdingCup || _apple != 0)
             MoveTreat(point, released);
         else if (carrying || _gesture.Carrying)
@@ -347,6 +360,12 @@ public partial class PointerRouter : Node
 
         if (CurrentIntent == Intent.Click && _apple == 0 && !_holdingCup)
         {
+            if (_spring.Owns(owner.Id))
+            {
+                EndCapture();
+                if (_spring.Pick(point)?.Id == owner.Id) _spring.Click(owner.Id);
+                return;
+            }
             if (owner.Kind == TargetKind.Decoration && House.Owns(owner.Id))
             {
                 EndCapture();
@@ -368,8 +387,32 @@ public partial class PointerRouter : Node
     private void CancelChoice(bool retain = false)
     {
         if (!retain)
+        {
             Cup?.Cancel();
+            if (Can.Visible && Can.Selected && !_spring.World.Travel.InTransit) Can.Select(false);
+        }
         Basket?.Cancel(retain);
+    }
+
+    private void MoveCan(Vector2 point, bool released)
+    {
+        Cup?.Cancel();
+        Basket?.Cancel();
+        if (!_gesture.Moved)
+        {
+            if (released) Can.Select(!Can.Selected);
+            return;
+        }
+        bool edge = Pages?.AtLeaf(point) == true;
+        Can.Drag(edge ? Pages!.ItemPoint(point) : point);
+        if (Pages?.TrackItem(point, false, can:true) == true)
+        {
+            if (released) Pages.EndEdge();
+            return;
+        }
+        if (!released) return;
+        if (Pages?.EndEdge() == DropPolicy.Origin || edge) Can.Select(false);
+        else Can.Drop(point);
     }
 
     private void MoveTreat(Vector2 point, bool released)
@@ -473,7 +516,9 @@ public partial class PointerRouter : Node
         if (owner.Kind != TargetKind.Ground)
             return;
         if (PageOwner) Pressed?.Invoke(owner.Id);
-        if (Cup is { Choosing: true } cup)
+        if (Can.Selected)
+            Can.Place(_ground);
+        else if (Cup is { Choosing: true } cup)
             cup.Place(_ground);
         else if (Basket is { Choosing: true } basket)
             basket.Place(_ground);
@@ -515,6 +560,7 @@ public partial class PointerRouter : Node
         if (!_gesture.Active)
             return;
 
+        if (Can.Dragging) Can.Select(_spring.World.Travel.InTransit);
         if (_gesture.Owner.Id == _ball?.GetInstanceId())
             _ball.Control.Release(Intent.None, false, _lastPoint, Vector2.Zero);
         if (_gesture.Carrying)

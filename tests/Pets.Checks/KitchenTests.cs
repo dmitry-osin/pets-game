@@ -60,6 +60,7 @@ internal static class KitchenTests
     internal static void Legacy(JsonNode doc)
     {
         doc.AsObject().Remove("Transfer");
+        doc.AsObject().Remove("Can");
         var full = new AppleSeat(4, 0);
         doc["Basket"] = JsonSerializer.SerializeToNode(new BasketSnapshot(full, full, full, null, null, null));
         doc["Cup"] = JsonSerializer.SerializeToNode(new { Portions = 4, Position = (MeadowPoint?)null, RefillElapsed = 0 });

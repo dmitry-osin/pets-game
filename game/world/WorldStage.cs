@@ -8,6 +8,7 @@ namespace Pets;
 public partial class WorldStage : Node3D
 {
     private readonly HashSet<LocationView> _inactive = [];
+    internal SpringView Spring { get; private set; } = null!;
     internal Pantry Stock { get; set; } = new();
     internal Cup Water { get; set; } = new();
     internal Feeding Meal { get; } = new();
@@ -55,6 +56,7 @@ public partial class WorldStage : Node3D
         Audio = GetNode<MeadowAudio>("MeadowAudio");
         Travel = GetNode<TravelDirector>("Travel");
         Layout = GetNode<WorldLayout>("Layout");
+        Spring = Layout.GetNode<SpringView>("Spring");
         Map = GetNode<WorldMap>("WorldMap");
         House = GetNode<HouseView>("HouseView");
         PantryPanel = GetNode<PantryPanel>("PantryPanel");
@@ -73,11 +75,13 @@ public partial class WorldStage : Node3D
     internal void Enter(Location place)
     {
         var next = Layout.Resolve(place);
+        Active.Area.AtBank = false;
+        next.Area.AtBank = Travel.State.Target.Spring;
         if (next != Active)
         {
             Audio.Unbind();
             Leaving?.Invoke();
-            Layout.Settle(place);
+            Layout.Settle(place, Travel.State.Target.Spring);
             if (place == Location.Kitchen)
             {
                 var move = FirstKitchen.Arrive(Transfer.TakingCup, KitchenSeen);
@@ -100,7 +104,7 @@ public partial class WorldStage : Node3D
         }
         else
         {
-            Layout.Settle(place);
+            Layout.Settle(place, Travel.State.Target.Spring);
             BindInteraction(Active);
             _travel.EnterSurface();
         }
@@ -109,6 +113,7 @@ public partial class WorldStage : Node3D
     // Keep scenery alive while the camera passes through. Retargeting doesn't rebind gameplay.
     internal void BeginTravel(bool restoring = false)
     {
+        Spring.Leave();
         ReleaseInteraction();
         if (!restoring) Transfer.Leave();
         Active.ProcessMode = ProcessModeEnum.Disabled;
@@ -125,6 +130,9 @@ public partial class WorldStage : Node3D
         _hints.SetProcess(true);
         GetNode<Loupe>("Loupe").SetProcess(true);
         Enter(place);
+        if (place is Location.Pots or Location.Orchard)
+            Active.Food!.Basket.Refresh(KitchenSeen);
+        Spring.Arrive(Travel.State.Target);
     }
 
     private void ReleaseInteraction()

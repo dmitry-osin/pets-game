@@ -142,7 +142,9 @@ public partial class BasketView : Node3D
 
     internal void Refresh(bool home, bool sparkle = false)
     {
-        bool show = PileView.AvailableAt(_place, home);
+        var world = GetParent<LocationView>().Stage;
+        bool show = PileView.AvailableAt(_place, home) &&
+            !(world.Travel.State.Target.Spring && world.Travel.Target == _place);
         _willow.Visible = show;
         var seats = show ? FruitLibrary.Seats(Stock) : new FruitKind?[3];
         for (int i = 0; i < 3; i++)

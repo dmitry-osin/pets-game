@@ -24,6 +24,7 @@ public partial class HintView : Control
     private float _inviteTime = -1, _tapDelay = 12;
     public bool Inviting { get; private set; }
 
+    private bool _canHint;
     public bool TapHint { get; private set; }
 
     internal void InviteTap()
@@ -100,9 +101,11 @@ public partial class HintView : Control
     {
         if (Inviting)
         {
+            bool can = _canHint;
             bool kitchen = TapHint;
             EndInvitation();
-            if (kitchen && _cup?.Sink is { } sink) sink.Highlight();
+            if (can) _world.Travel.ApproachSpring(TravelSource.Hint);
+            else if (kitchen && _cup?.Sink is { } sink) sink.Highlight();
             else if (kitchen) _world.House.OpenRoom(Location.Kitchen, TravelSource.Hint);
             else _world.House.OpenOverview(TravelSource.Hint);
             return;
@@ -155,6 +158,8 @@ public partial class HintView : Control
     internal void EndInvitation()
     {
         _inviteTime = -1;
+        if (_canHint) _world.Spring.ClearTrail();
+        _canHint = false;
         TapHint = false;
         if (!Inviting) return;
         Inviting = false;
@@ -180,14 +185,20 @@ public partial class HintView : Control
         {
             Inviting = true;
             _age = _pulse = 0;
-            _picture.Texture = GD.Load<Texture2D>(TapHint ? "res://ui/tap.svg" : "res://ui/home.svg");
+            if (_canHint)
+            {
+                _world.Spring.Can.Home.Invited();
+                _world.Spring.Publish();
+            }
+            _picture.Texture = GD.Load<Texture2D>(_canHint ? "res://ui/can.svg" : TapHint ? "res://ui/tap.svg" : "res://ui/home.svg");
         }
         _age += dt;
         bool here = TapHint && _cup?.Sink != null;
-        var direction = _gaze.Track(here ? _cup!.Sink!.Seat : cottage.GlobalPosition + Vector3.Up*2.35f);
+        var direction = _gaze.Track(_canHint ? _world.Spring.GlobalPosition : here ? _cup!.Sink!.Seat : cottage.GlobalPosition + Vector3.Up*2.35f);
         float glance = 1 - Mathf.SmoothStep(1.05f,1.58f,_age%3.1f);
         _gaze.HomeGlance = new Vector2(direction.X*0.68f,0.54f)*glance;
-        if (!here) WorldPreview.Windows(cottage, 1.2f + 0.4f*Mathf.Sin(3*_age));
+        if (_canHint) _world.Spring.Trail(_head.GlobalPosition, _age);
+        if (!here && !_canHint) WorldPreview.Windows(cottage, 1.2f + 0.4f*Mathf.Sin(3*_age));
         _side = Mathf.Clamp(Size.Y * 0.145f, 84, 236);
         PlaceCloud(_camera.UnprojectPosition(_head.GlobalPosition));
         return true;
@@ -200,6 +211,13 @@ public partial class HintView : Control
         {
             _tapDelay -= (float)delta;
             if (_tapDelay <= 0) InviteTap();
+        }
+        if (!_canHint && !Inviting && _world.Spring.Can.Home.State.Invite &&
+            _world.Travel.Current is Location.Pots or Location.Orchard && !_world.Travel.AtSpring &&
+            _pointer.PageFree && _pointer.CapturedId == 0 && _food?.Busy != true)
+        {
+            _canHint = true;
+            _inviteTime = 0;
         }
         if (HomeInvitation((float)delta)) return;
         var wish = Suggestion();

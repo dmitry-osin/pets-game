@@ -228,13 +228,4 @@ internal sealed class ToySets(Node3D interior)
         });
         leaf.Dispose();
     }
-
-    public void Spring(Node3D root)
-    {
-        Orb(root, Blue, new(0, 0.12f, 0), new(5.1f, 0.4f, 3.1f));
-        for (int i = -2; i <= 2; i++)
-            Orb(root, "929bb0", new(i, 0.51f, -1.12f), new(1.61f, 1.88f-0.44f*Mathf.Abs(i), 1.21f));
-        Orb(root, "6ad7fa", new(0, 0.87f, -0.66f), new(1.18f, 1.63f, 1.02f));
-        Prop(root, "flower", new(1.74f, 0.18f, 0.85f), 1.1f);
-    }
 }

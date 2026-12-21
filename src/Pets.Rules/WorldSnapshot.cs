@@ -78,7 +78,8 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
     SessionStart Pet, MeadowMode Mode, MeadowPoint Position, TrailSnapshot? Trail, MeadowPoint Ball,
     PantrySnapshot Basket, CupSnapshot Cup, MeadowChoice Choice, bool Ate, bool Drank)
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
+    public CanPlacement Can { get; init; }
     public MeadowChoice Transfer { get; init; }
     public bool HouseSeen { get; init; }
     public RouteSnapshot Route { get; init; } = RouteSnapshot.Initial;
@@ -102,7 +103,8 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
         Audio is { Master.Percent: >= 0 and <= 100, Leaf.Percent: >= 0 and <= 100,
             Effects.Percent: >= 0 and <= 100, Ambience.Percent: >= 0 and <= 100 } &&
         Position.Inside() && Trail is not { Valid: false } && Ball.Inside(0.43f) &&
-        Cup.Valid && Enum.IsDefined(Mode) &&
+        Cup.Valid && Can.Valid() && (!Can.Selected || Can.Site == CanHome.SiteOf(Route.Origin) &&
+            Choice == MeadowChoice.None && Transfer == MeadowChoice.None) && Enum.IsDefined(Mode) &&
         (!Cup.AtSink || Route.Visited(new(Location.Kitchen))) && ValidFood();
 
     private bool ValidFood()

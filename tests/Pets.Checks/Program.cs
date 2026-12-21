@@ -6,6 +6,8 @@ var checks = new (string Group, Action Run)[]
     ("02-22", TasteTests.TasteOnce),
     ("02-22", TasteTests.ReturnBanana),
     ("02-22", TasteTests.TravellingSelection),
+    ("02-23", CanHomeTests.FirstCan),
+    ("02-23", CanHomeTests.SaveCan),
     ("02-21", PileTests.PileBoundaries),
     ("02-21", PileTests.BasketOpen),
     ("02-21", PileTests.SharedReserve),

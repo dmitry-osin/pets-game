@@ -133,11 +133,12 @@ public partial class WorldHud : CanvasLayer
         return new(leaf.Position.X + leaf.Size.X * (.5f - side * .99f), point.Y);
     }
 
-    internal bool TrackItem(Vector2 point, bool cup)
+    internal bool TrackItem(Vector2 point, bool cup, bool can = false)
     {
         var current = _world.Travel.Current;
         var kind = cup ? ItemKind.Cup : ItemKind.Fruit;
-        bool Allowed(int side) => TransferPolicy.Resolve(kind, WorldRoute.Step(current, side),
+        bool Allowed(int side) => can ? _world.Spring.Can.Portions > 0 && (_world.Travel.AtSpring ||
+            WorldRoute.Step(current, side) is Location.Pots or Location.Orchard) : TransferPolicy.Resolve(kind, WorldRoute.Step(current, side),
             _world.Water.Remaining) == TransferResult.Carry;
         _leftAllowed = Allowed(-1);
         _rightAllowed = Allowed(1);
@@ -273,6 +274,8 @@ public partial class WorldHud : CanvasLayer
         _home.Visible = !_world.Travel.InTransit && HouseEntry.IsRoom(_world.Travel.Current);
         if (_home.Visible) Animate(_home, (float)delta);
         if (_trip != 0) _world.Transfer.Follow(_edge.Travelling ? ItemPoint(_edge.Point) : null, (float)delta);
+        if (_edge.Travelling && _world.Spring.Can.Selected)
+            _world.Spring.Can.Follow(_world.Camera.ProjectPosition(ItemPoint(_edge.Point), 9.4f) - Vector3.Up*.34f);
         _left.Modulate = _leftAllowed ? Colors.White : new Color(1,1,1,.38f);
         _right.Modulate = _rightAllowed ? Colors.White : new Color(1,1,1,.38f);
         Animate(_left, (float)delta, _edge.Highlight < 0);

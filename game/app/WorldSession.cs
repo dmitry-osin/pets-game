@@ -33,6 +33,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (step == 0 || world.Travel.Moving || world.Active.Food is not { } food) return;
 
         // A result captures immediately. Finish every timer before publishing the frame.
+        world.Spring.Advance(step);
         bool filled = food.Cup.Sink?.Advance(step) == true;
         if (food.Cup.Advance(step) || filled) SaveRequested?.Invoke(SaveReason.Result);
     }
@@ -66,7 +67,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             return _state with
             {
                 ActiveSeconds = _clock.ActiveSeconds, Route = world.Travel.State,
-                HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
+                Can = world.Spring.Can.Home.State, HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
                 Basket = world.Stock.Capture() with { Reserved = null }, Cup = cup,
                 Choice = MeadowChoice.None, Transfer = world.Transfer.Pending
             };
@@ -77,7 +78,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         {
             ActiveSeconds = _clock.ActiveSeconds,
             Route = world.Travel.State,
-            HouseSeen = world.House.Seen,
+            Can = world.Spring.Can.Home.State, HouseSeen = world.House.Seen,
             Mode = mode,
             Position = new(position.X, position.Z),
             Trail = world.GetNode<LeafTravel>("Target/Travel").Capture(),
@@ -100,7 +101,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         var before = _state;
         _state = next;
         bool movement = next.Ball != before.Ball || next.Cup != before.Cup ||
-            next.Basket != before.Basket || next.Choice != before.Choice;
+            next.Can != before.Can || next.Basket != before.Basket || next.Choice != before.Choice;
         SaveRequested?.Invoke(movement ? SaveReason.Burst : SaveReason.Changed);
     }
 
@@ -121,6 +122,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.Entered += Connect;
         world.Travel.Changed += RecordRoute;
         world.House.Revealed += RecordRoute;
+        world.Spring.Changed += RecordRoute;
         display.Bind(world);
         if (snapshot != null) Restore(snapshot);
         Connect(place);
@@ -186,6 +188,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Entered -= Connect;
             world.Travel.Changed -= RecordRoute;
             world.House.Revealed -= RecordRoute;
+            world.Spring.Changed -= RecordRoute;
             if (!_epochs.Detach(epoch)) return;
             hand.Unbind();
             display.Unbind();
@@ -213,6 +216,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         pet.Position = new(snapshot.Position.X, 0, snapshot.Position.Z);
         pet.GetNode<LeafTravel>("Travel").Restore(snapshot.Trail);
         place.Ball!.Restore(snapshot.Ball);
+        world.Spring.Can.Home.Restore(snapshot.Can, snapshot.Route.Origin);
         world.Stock = Pantry.Restore(snapshot.Basket);
         world.Water = Cup.Restore(snapshot.Cup);
         world.KitchenSeen = snapshot.Route.Visited(new(Location.Kitchen));

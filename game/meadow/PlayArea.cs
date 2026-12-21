@@ -9,6 +9,11 @@ public partial class PlayArea : NavigationRegion3D
 
     private Obstacle[] _obstacles = [];
     private int _originalCount;
+    internal bool AtBank { get; set; }
+    private static readonly Obstacle[] Bank = [new(new(0,-3.65f), 2.85f),
+        new(new(-2,-2.61f),1.52f), new(new(2,-2.61f),1.52f),
+        // Keep the filling station and its four drops in view from the gameplay camera.
+        new(new(1.52f,-.58f),.82f)];
     public Vector2 HalfSize { get; private set; }
     internal Vector3 Gate(int direction) => GetNode<Marker3D>(direction < 0 ? "Left" : "Right").Position;
 
@@ -41,7 +46,7 @@ public partial class PlayArea : NavigationRegion3D
 
     // Work on the floor plane in local metres. The caller supplies and receives world positions.
     public Vector3 NearestFree(Vector3 point, float radius) =>
-        FindFree(point, radius, radius, _obstacles);
+        FindFree(point, radius, radius, AtBank ? Bank : _obstacles);
 
     // Temporary obstacles share the same floor-space solver as fixed props.
     internal Obstacle[] PlacementBuffer(int extra)
@@ -78,6 +83,7 @@ public partial class PlayArea : NavigationRegion3D
 
     private Obstacle[] TravelObstacles(Vector3? ball, float clearance = 0)
     {
+        if (AtBank) return Bank;
         if (ball == null)
         {
             if (DroppedCup is not { } dropped) return _obstacles;
