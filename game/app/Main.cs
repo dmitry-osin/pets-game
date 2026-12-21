@@ -44,6 +44,7 @@ public partial class Main : Node3D
         if (_saves.LoadFailed || GetTree().CurrentScene != this) return;
 
         _start.Chosen += Choose;
+        _saves.StartReady += ReturnToStart;
         if (mode == EntryMode.Start) ShowTitle(meadow);
         else
         {
@@ -89,14 +90,16 @@ public partial class Main : Node3D
         {
             greeting.Finished -= Done;
             if (_session.Launch.FinishGreeting() == EntryMode.Start)
-                Callable.From(ReturnFromReplay).CallDeferred();
+                Callable.From(ReturnToStart).CallDeferred();
             else _saves.Request(SaveReason.Result);
         }
     }
 
-    private void ReturnFromReplay()
+    private void ReturnToStart()
     {
-        if (IsInsideTree()) ShowTitle(_session.Replace());
+        if (!IsInsideTree()) return;
+        _session.Launch.ReturnToStart();
+        ShowTitle(_session.Replace());
     }
 
     public override void _ExitTree()
@@ -104,7 +107,7 @@ public partial class Main : Node3D
         if (_session == null) return;
         _settings.AudioChanged -= _session.ChangeAudio;
         _start.Chosen -= Choose;
-        if (!_saves.LoadFailed) _settings.Save();
+        _saves.StartReady -= ReturnToStart;
         _session.Finish();
     }
 }

@@ -13,12 +13,14 @@ public partial class PauseController : CanvasLayer
     private Control _shade = null!;
     private SaveCoordinator _saves = null!;
     private bool _away;
+    private bool _minimized;
     private bool _discardRelease;
     private bool _atStart;
 
     internal void SetPresentation(EntryMode mode)
     {
         _atStart = mode == EntryMode.Start;
+        if (_atStart) _state.Resume();
         _panel.SetPresentation(mode);
         Apply();
     }
@@ -60,7 +62,7 @@ public partial class PauseController : CanvasLayer
     public override void _Input(InputEvent input)
     {
         if (_saves.Blocked) return;
-        if (_away || CheckInterruption())
+        if (CheckInterruption() || _away)
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -82,10 +84,15 @@ public partial class PauseController : CanvasLayer
 
     private bool CheckInterruption()
     {
-        if (_away || !_events.TakeInterruption())
-            return false;
-
-        Restore(true);
+        if (_events.Minimized)
+        {
+            _minimized = true;
+            if (!_away) LoseFocus();
+            return true;
+        }
+        if (_minimized && GetWindow().HasFocus()) ReturnToWindow();
+        if (_away || _events.TakeInterruption() is not { } cause) return false;
+        Restore(cause);
         return true;
     }
 
@@ -107,8 +114,7 @@ public partial class PauseController : CanvasLayer
     {
         if (_saves.LoadFailed || (_atStart && !GetTree().Paused))
         {
-            if (_saves.LoadFailed) GetTree().Quit();
-            else _saves.ConfirmExit();
+            _saves.ConfirmExit();
             return;
         }
         if (_saves.Blocked) return;
@@ -118,9 +124,9 @@ public partial class PauseController : CanvasLayer
 
     private void Decide(MenuAction action)
     {
-        if (action == MenuAction.Exit)
+        if (action != MenuAction.None)
         {
-            _saves.ConfirmExit();
+            _saves.Leave(action);
             return;
         }
         Apply();
@@ -140,29 +146,35 @@ public partial class PauseController : CanvasLayer
 
     private void LoseFocus()
     {
+        if (_away) return;
         _away = true;
         _state.LoseFocus((long)Time.GetTicksMsec());
-        Apply();
+        Apply(boundary: true);
     }
 
     private void ReturnToWindow()
     {
-        Restore(_events.TakeInterruption() || (_away && _events.RequireConfirmationOnReturn));
+        if (_events.Minimized) return;
+        var cause = _events.TakeInterruption() ?? (_away && _events.RequireConfirmationOnReturn
+            ? InterruptKind.Lock : _minimized ? InterruptKind.Minimize : InterruptKind.Focus);
+        _minimized = false;
+        Restore(cause);
     }
 
-    private void Restore(bool interrupted)
+    private void Restore(InterruptKind cause)
     {
         // Disabling also cancels a held press. Only a fresh click may resume after waking.
+        bool interrupted = cause is InterruptKind.Sleep or InterruptKind.Lock;
         if (interrupted) _panel.Interrupt();
 
         _away = false;
-        _state.Return((long)Time.GetTicksMsec(), interrupted);
-        Apply();
+        _state.Return((long)Time.GetTicksMsec(), cause);
+        Apply(boundary: interrupted);
     }
 
     internal void RefreshSaveBlock() => Apply();
 
-    private void Apply()
+    private void Apply(bool boundary = false)
     {
         if (_saves.Blocked)
         {
@@ -173,7 +185,11 @@ public partial class PauseController : CanvasLayer
             return;
         }
         bool paused = _state.IsPaused || _panel.Confirming;
-        if (paused && !GetTree().Paused) _saves.Request(SaveReason.Boundary);
+        if (paused && (boundary || !GetTree().Paused))
+        {
+            _saves.Request(SaveReason.Boundary);
+            if (_saves.Blocked) return;
+        }
         if (paused) _discardRelease = true;
         if (_away || !paused) _panel.Interrupt();
         GetTree().Paused = paused;

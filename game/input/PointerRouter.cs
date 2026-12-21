@@ -201,7 +201,10 @@ public partial class PointerRouter : Node
             return;
         }
 
-        if (input.IsCanceled() || input.IsActionPressed("cancel") || input.IsActionPressed("back"))
+        if (input is InputEventMouseButton release && input.IsActionReleased("primary") &&
+            !GetViewport().GetVisibleRect().HasPoint(release.Position))
+            Cancel(interrupted: true);
+        else if (input.IsCanceled() || input.IsActionPressed("cancel") || input.IsActionPressed("back"))
             Cancel();
         else if (input is InputEventMouseMotion motion)
             Advance(motion.Position, false);
@@ -389,7 +392,7 @@ public partial class PointerRouter : Node
         if (!CapturingVisitor)
         {
             _feeding.Withdraw();
-            _cup.Cancel(immediately: interrupted);
+            if (!interrupted || _cup.Dragging) _cup.Cancel(immediately: interrupted);
             _basket.Cancel(retain: interrupted);
         }
         _gesture.Cancel();

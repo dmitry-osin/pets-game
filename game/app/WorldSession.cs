@@ -87,7 +87,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         food.PortionTaken += RecordPortion;
         meadow.TreeExiting += Detach;
         display.Bind(meadow);
-        if (snapshot != null) Apply(meadow, snapshot);
+        if (snapshot != null) Restore(snapshot);
         hand.Bind(meadow);
         return epoch;
 
@@ -127,8 +127,9 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     }
 
     // Attach is synchronous on a fresh scene. No gesture, impulse or queued action is loaded.
-    private void Apply(Meadow meadow, WorldSnapshot snapshot)
+    private void Restore(WorldSnapshot snapshot)
     {
+        var meadow = _current!;
         _state = snapshot;
         var pet = meadow.GetNode<Node3D>("Target");
         pet.Position = new(snapshot.Position.X, 0, snapshot.Position.Z);

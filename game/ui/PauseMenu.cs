@@ -10,7 +10,7 @@ public partial class PauseMenu : Control
     internal event Action<MenuAction>? Decided;
     private readonly MenuState _state = new();
     private BaseButton[] _buttons = [];
-    private TextureButton _resume = null!, _exit = null!, _gear = null!;
+    private TextureButton _resume = null!, _exit = null!, _gear = null!, _start = null!;
     private EntryMode _mode;
     private Control _confirm = null!;
     private SoundPanel _settings = null!;
@@ -33,13 +33,15 @@ public partial class PauseMenu : Control
         _ring = _gear.GetNode<TextureProgressBar>("Ring");
         _exit = GetNode<TextureButton>("Exit");
         _resume = GetNode<TextureButton>("Resume");
+        _start = GetNode<TextureButton>("Start");
         var accept = _confirm.GetNode<BaseButton>("Accept");
         var cancel = _confirm.GetNode<BaseButton>("Cancel");
         var back = _settings.GetNode<BaseButton>("Back");
-        _buttons = [_resume, _exit, _gear, accept, cancel, back];
+        _buttons = [_resume, _exit, _gear, _start, accept, cancel, back];
         foreach (var button in _buttons) button.PivotOffset = button.Size / 2;
 
         _resume.Pressed += () => Continue?.Invoke();
+        _start.Pressed += () => Ask(MenuAction.Start);
         _exit.Pressed += () => Ask(MenuAction.Exit);
         _gear.ButtonDown += StartHold;
         _gear.ButtonUp += Release;
@@ -102,12 +104,14 @@ public partial class PauseMenu : Control
     private void Refresh()
     {
         _exit.Visible = _resume.Visible = OnMainPage;
+        _start.Visible = OnMainPage && _mode != EntryMode.Start;
         _gear.Visible = OnMainPage && _mode != EntryMode.Replay;
         _confirm.Visible = Confirming;
         _settings.Visible = !Confirming && _state.Settings;
         _badge.Texture = _state.Pending switch
         {
             MenuAction.Exit => _exit.TextureNormal,
+            MenuAction.Start => _start.TextureNormal,
             _ => _state.Settings ? _gear.TextureNormal : _clock
         };
     }

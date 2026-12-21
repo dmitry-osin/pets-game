@@ -16,8 +16,17 @@
       <circle cx="80" cy="77" r="58" fill="#642d23"/>
       <circle cx="80" cy="74" r="57" fill="url(#blue)" stroke="#98512b" stroke-width="2"/>
       <path d="M37 53Q49 29 78 27" stroke="#fffde1" opacity=".74" stroke-width="5" fill="none"/>
-      <path d="M53 62A31 31 0 1 1 52 92M37 49L50 71L72 56" transform="translate(0 4)" stroke="#175994" stroke-width="13" fill="none"/>
-      <path d="M53 62A31 31 0 1 1 52 92M37 49L50 71L72 56" transform="translate(0 0)" stroke="#fffdf4" stroke-width="13" fill="none"/>
+      <ellipse cx="80" cy="112" rx="39" ry="9" fill="#146692"/>
+      <path d="M39 107Q56 92 79 102Q110 91 122 107Q83 126 39 107" fill="url(#green)" stroke="#418137" stroke-width="3"/>
+      <path d="M58 67Q59 88 53 102Q81 115 108 102Q101 87 102 67Z" fill="#fff3c8" stroke="#984421" stroke-width="4"/>
+      <path d="M69 106V94A11 11 0 0 1 91 94V106Z" fill="url(#door)" stroke="#95441e" stroke-width="3"/>
+      <circle cx="85" cy="96" r="2.5" fill="#91401e"/>
+      <path d="M39 66Q49 34 80 32Q110 33 122 66Q130 85 80 75Q31 85 39 66Z" fill="url(#red)" stroke="#9e3422" stroke-width="4"/>
+      <g fill="#fff7d9">
+        <ellipse cx="59" cy="59" rx="7" ry="6"/>
+        <ellipse cx="80" cy="45" rx="9" ry="6"/>
+        <circle cx="100" cy="60" r="7"/>
+      </g>
     </g>
     <g transform="translate(160 0)">
       <ellipse cx="80" cy="90" rx="68" ry="66" fill="#84421a" opacity=".26"/>

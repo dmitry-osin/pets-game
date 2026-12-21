@@ -46,7 +46,9 @@ public partial class BallBody : CharacterBody3D
 
     internal MeadowPoint Capture()
     {
-        var point = Settled ? GlobalPosition : _space.Landing(IsHeld ? _drop : GlobalPosition);
+        // Pausing releases the hand before physics can consume the placement.
+        bool placing = IsHeld || _pending == BallAction.Place || _landing > 0;
+        var point = Settled ? GlobalPosition : _space.Landing(placing ? _drop : GlobalPosition);
         return new(point.X, point.Z);
     }
 

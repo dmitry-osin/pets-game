@@ -73,7 +73,9 @@ public partial class GreetingDirector : CanvasLayer
     public override void _Input(InputEvent input)
     {
         if (!_click.Active) return;
-        if (input.IsCanceled() || input.IsActionPressed("cancel"))
+        if (input.IsCanceled() || input.IsActionPressed("cancel") ||
+            (input is InputEventMouseButton release && input.IsActionReleased("primary") &&
+             !GetViewport().GetVisibleRect().HasPoint(release.Position)))
         {
             _click.Cancel();
             GetViewport().SetInputAsHandled();

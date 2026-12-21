@@ -55,6 +55,17 @@ public partial class StartScreen : CanvasLayer
         _ring.Value = 0;
     }
 
+    public override void _Notification(int what)
+    {
+        if (what != NotificationPaused || _menu == null || !Visible) return;
+        Cancel();
+        foreach (var button in new[] { _gear, _play, _exit, _replay })
+        {
+            button.Disabled = true;
+            button.Disabled = false;
+        }
+    }
+
     private void Release()
     {
         if (_menu.CheckAccess()) _pause.Pause();

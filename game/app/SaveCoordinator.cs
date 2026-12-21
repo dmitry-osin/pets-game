@@ -17,10 +17,11 @@ public partial class SaveCoordinator : Node
     private WriteQueue? _queue;
     private Task<WriteResult>? _write;
     private double _sampleAt;
-    private bool _exiting;
+    private MenuAction _leaving;
+    internal event System.Action? StartReady;
     private bool _retrying;
     internal bool LoadFailed { get; private set; }
-    internal bool Blocked => LoadFailed || _exiting || _notice?.Visible == true;
+    internal bool Blocked => LoadFailed || _leaving != MenuAction.None || _notice?.Visible == true;
     private static double Now => Time.GetTicksMsec() / 1000.0;
 
     public override void _Ready()
@@ -90,17 +91,33 @@ public partial class SaveCoordinator : Node
         return LoadFailed ? Task.FromResult(WriteResult.Invalid) : _write ?? Task.FromResult(WriteResult.Failed);
     }
 
-    internal void ConfirmExit()
+    internal void ConfirmExit() => Leave(MenuAction.Exit);
+
+    internal void Leave(MenuAction destination)
     {
-        if (Blocked) return;
-        if (_queue == null || (!MayWrite && !Writing))
+        if (LoadFailed)
+        {
+            if (destination == MenuAction.Exit) GetTree().Quit();
+            return;
+        }
+        if (Blocked || destination == MenuAction.None) return;
+        // Freeze the scene until the last snapshot (including any retry) is durable.
+        _ = FlushAsync();
+        if (LoadFailed) return;
+        _leaving = destination;
+        _pause.RefreshSaveBlock();
+        if (!Writing) FinishLeaving();
+    }
+
+    private void FinishLeaving()
+    {
+        if (_leaving == MenuAction.Exit)
         {
             GetTree().Quit();
             return;
         }
-        _ = FlushAsync();
-        _exiting = !LoadFailed;
-        _pause.RefreshSaveBlock();
+        _leaving = MenuAction.None;
+        StartReady?.Invoke();
     }
 
     public override void _Process(double delta)
@@ -115,16 +132,16 @@ public partial class SaveCoordinator : Node
                 _pause.RefreshSaveBlock();
                 return;
             }
-            if (_exiting)
-            {
-                GetTree().Quit();
-                return;
-            }
             if (_retrying)
             {
                 _retrying = false;
                 _notice.Hide();
-                _pause.RefreshSaveBlock();
+                if (_leaving == MenuAction.None) _pause.RefreshSaveBlock();
+            }
+            if (_leaving != MenuAction.None)
+            {
+                FinishLeaving();
+                return;
             }
         }
 
@@ -142,7 +159,7 @@ public partial class SaveCoordinator : Node
     {
         if (LoadFailed)
         {
-            GetTree().Quit();
+            ConfirmExit();
             return;
         }
         if (_write != null) return;

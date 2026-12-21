@@ -32,6 +32,11 @@ public sealed class LaunchState
         if (Mode == EntryMode.Start) Mode = EntryMode.Replay;
     }
 
+    public void ReturnToStart()
+    {
+        if (Mode != EntryMode.Error) Mode = EntryMode.Start;
+    }
+
     public EntryMode Continue()
     {
         if (Mode == EntryMode.Start) Mode = _introPending ? EntryMode.Intro : EntryMode.Play;

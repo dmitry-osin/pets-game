@@ -150,7 +150,6 @@ public partial class SoundPanel : Control
         if (!IsVisibleInTree())
         {
             Interrupt();
-            if (_display.Visible) ShowDisplay(false);
         }
         else if (_store != null) ShowNotice();
     }

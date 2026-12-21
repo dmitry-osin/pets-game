@@ -13,6 +13,10 @@
 atlas = ExtResource("2_clock")
 region = Rect2(0, 0, 256, 256)
 
+[sub_resource type="AtlasTexture" id="Start"]
+atlas = ExtResource("menu")
+region = Rect2(0, 0, 320, 320)
+
 [sub_resource type="AtlasTexture" id="Exit"]
 atlas = ExtResource("menu")
 region = Rect2(320, 0, 320, 320)
@@ -83,21 +87,32 @@ texture = SubResource("Clock")
 expand_mode = 1
 
 [node name="Resume" type="TextureButton" parent="Panel"]
-offset_left = 240.0
-offset_top = 142.0
-offset_right = 480.0
-offset_bottom = 342.0
+offset_left = 180.0
+offset_top = 160.0
+offset_right = 378.0
+offset_bottom = 325.0
 focus_mode = 0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("3_continue")
 ignore_texture_size = true
 stretch_mode = 0
 
+[node name="Start" type="TextureButton" parent="Panel"]
+offset_left = 384.0
+offset_top = 173.0
+offset_right = 522.0
+offset_bottom = 311.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = SubResource("Start")
+ignore_texture_size = true
+stretch_mode = 0
+
 [node name="Exit" type="TextureButton" parent="Panel"]
-offset_left = 518.0
-offset_top = 170.0
-offset_right = 662.0
-offset_bottom = 314.0
+offset_left = 528.0
+offset_top = 174.0
+offset_right = 664.0
+offset_bottom = 310.0
 focus_mode = 0
 mouse_default_cursor_shape = 2
 texture_normal = SubResource("Exit")
@@ -105,9 +120,9 @@ ignore_texture_size = true
 stretch_mode = 0
 
 [node name="Gear" type="TextureButton" parent="Panel"]
-offset_left = 58.0
+offset_left = 52.0
 offset_top = 178.0
-offset_right = 186.0
+offset_right = 180.0
 offset_bottom = 306.0
 focus_mode = 0
 mouse_default_cursor_shape = 2

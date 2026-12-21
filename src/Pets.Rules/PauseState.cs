@@ -2,7 +2,6 @@ namespace Pets.Rules;
 
 public sealed class PauseState
 {
-    private const long AutoResumeLimitMs = 30_000;
     private long? _lostAt;
     private bool _manual;
     private bool _needsConfirmation;
@@ -11,11 +10,13 @@ public sealed class PauseState
 
     public void LoseFocus(long ms) => _lostAt ??= ms;
 
-    public void Return(long ms, bool locked)
-    {
-        if (locked || (_lostAt is long start && ms - start >= AutoResumeLimitMs))
-            _needsConfirmation = true;
+    public void Return(long ms, bool locked) =>
+        Return(ms, locked ? InterruptKind.Lock : InterruptKind.Focus);
 
+    public void Return(long ms, InterruptKind cause)
+    {
+        var result = ResumePolicy.Resolve(cause, ms - (_lostAt ?? ms), _manual);
+        _needsConfirmation |= result == ResumeMode.Wait;
         _lostAt = null;
     }
 

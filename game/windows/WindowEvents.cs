@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using Godot;
+using Pets.Rules;
 
 namespace Pets.Windows;
 
@@ -19,7 +20,7 @@ internal sealed class WindowEvents : IDisposable
     private readonly WindowCallback _callback;
     private nint _handle;
     private bool _registered;
-    private bool _interrupted;
+    private InterruptKind? _interrupted;
 
     private readonly Window _window;
     private readonly Action _askExit;
@@ -53,10 +54,12 @@ internal sealed class WindowEvents : IDisposable
 
     public bool RequireConfirmationOnReturn { get; }
 
-    public bool TakeInterruption()
+    public bool Minimized => _handle != 0 && _window.Mode == Window.ModeEnum.Minimized;
+
+    public InterruptKind? TakeInterruption()
     {
-        bool interrupted = _interrupted;
-        _interrupted = false;
+        var interrupted = _interrupted;
+        _interrupted = null;
         return interrupted;
     }
 
@@ -64,9 +67,9 @@ internal sealed class WindowEvents : IDisposable
     {
         // Windows delivers these on the window thread. Apply the pause in Godot, outside the callback.
         if (message == SessionChange && code is SessionLock or SessionUnlock)
-            _interrupted = true;
+            _interrupted = InterruptKind.Lock;
         if (message == PowerBroadcast && code is Suspend or ResumeAutomatic or ResumeFromSuspend)
-            _interrupted = true;
+            _interrupted = InterruptKind.Sleep;
 
         return DefSubclassProc(window, message, code, parameter);
     }

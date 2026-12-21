@@ -19,15 +19,15 @@ internal static class MenuTests
         if (!menu.Settings) throw new InvalidOperationException("Lost prior settings page");
     }
 
-    internal static void RejectRestart()
+    internal static void RejectStart()
     {
         var menu = new MenuState();
-        menu.Ask(MenuAction.Restart);
+        menu.Ask(MenuAction.Start);
         if (menu.Confirm(false) != MenuAction.None || menu.Confirm(true) != MenuAction.None)
             throw new InvalidOperationException("Rejected request survived");
-        menu.Ask(MenuAction.Restart);
-        if (menu.Confirm(true) != MenuAction.Restart || menu.Confirm(true) != MenuAction.None)
-            throw new InvalidOperationException("Meeting must start once");
+        menu.Ask(MenuAction.Start);
+        if (menu.Confirm(true) != MenuAction.Start || menu.Confirm(true) != MenuAction.None)
+            throw new InvalidOperationException("Return to title must fire only once");
     }
 
     internal static void WindowClose()
