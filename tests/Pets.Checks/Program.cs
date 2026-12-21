@@ -3,6 +3,10 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-13", HouseEntryTests.Addressed),
+    ("02-13", HouseEntryTests.General),
+    ("02-13", HouseEntryTests.PassThrough),
+    ("02-13", HouseEntryTests.Repeat),
     ("02-01", SessionEpochTests.StaleSession),
     ("02-01", SessionEpochTests.LateExit),
     ("02-02", WorldSnapshotTests.RoundTrip),

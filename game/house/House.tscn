@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://house/HouseView.cs" id="view"]
+[ext_resource type="PackedScene" path="res://house/mushroom_house.glb" id="house"]
+[ext_resource type="Texture2D" path="res://ui/page-leaf.svg" id="leaf"]
+
+[sub_resource type="Environment" id="Day"]
+background_mode = 1
+background_color = Color(0.39, 0.79, 0.98, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.91, 0.85, 1)
+ambient_light_energy = 0.54
+
+[sub_resource type="SphereMesh" id="Lawn"]
+radius = 0.5
+height = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Grass"]
+albedo_color = Color(0.58, 0.78, 0.22, 1)
+
+[node name="HouseView" type="CanvasLayer"]
+layer = 8
+visible = false
+script = ExtResource("view")
+
+[node name="Diorama" type="SubViewport" parent="."]
+own_world_3d = true
+size = Vector2i(16, 10)
+render_target_update_mode = 0
+msaa_3d = 1
+gui_disable_input = true
+
+[node name="Camera" type="Camera3D" parent="Diorama"]
+projection = 1
+size = 23.0
+current = true
+position = Vector3(0, 15, 40)
+rotation_degrees = Vector3(-9, 0, 0)
+environment = SubResource("Day")
+
+[node name="Sun" type="DirectionalLight3D" parent="Diorama"]
+rotation_degrees = Vector3(-35, -28, 0)
+light_color = Color(1, 0.91, 0.74, 1)
+light_energy = 0.86
+shadow_enabled = true
+directional_shadow_max_distance = 72.0
+
+[node name="Rim" type="DirectionalLight3D" parent="Diorama"]
+rotation_degrees = Vector3(-34, 140, 0)
+light_color = Color(1, 0.82, 0.57, 1)
+light_energy = 1.25
+
+[node name="Lawn" type="MeshInstance3D" parent="Diorama"]
+position = Vector3(0, -6.13, 0)
+scale = Vector3(134, 12, 105)
+mesh = SubResource("Lawn")
+material_override = SubResource("Grass")
+
+[node name="House" parent="Diorama" instance=ExtResource("house")]
+
+[node name="Picture" type="TextureRect" parent="."]
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Return" type="TextureButton" parent="."]
+texture_normal = ExtResource("leaf")
+ignore_texture_size = true
+stretch_mode = 0
+flip_h = true
+focus_mode = 0

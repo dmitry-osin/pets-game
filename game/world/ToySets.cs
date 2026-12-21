@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace Pets;
 
 // Simple volumes around the authored anchors. No gameplay or collision on scenery.
-internal sealed class ToySets
+internal sealed class ToySets(Node3D interior)
 {
     private const string Wood = "b76432", Honey = "ecaa58", Milk = "fff1c4", Green = "83be46", Blue = "72cbe9";
     private readonly BoxMesh _box = new();
@@ -52,72 +52,21 @@ internal sealed class ToySets
             else Orchard(root);
             return;
         }
-        string accent = place switch { Location.Kitchen => "91d6aa", Location.Studio => "f59978", _ => "83b4f3" };
-        // The bedroom stands higher than the two rooms below it.
+        // The same room meshes are used for the cutaway and the playable interior.
+        var room = (Node3D)interior.GetNode<Node3D>(place + "Set").Duplicate();
+        room.Position = Vector3.Zero;
+        root.AddChild(room);
+        root.AddChild(new OmniLight3D
+        {
+            Name = "WarmLight", Position = new(0, 3.78f, -1.32f),
+            LightColor = new("ffe3ad"), LightEnergy = 0.72f, OmniRange = 7
+        });
+        // The front apron extends the dollhouse to the full play depth.
+        for (int i = 0; i < 5; i++)
+            Box(root, i%2 == 0 ? "f5bc7b" : "edac65", new(0,-0.16f,2.01f+i*0.82f), new(10.62f,0.31f,0.819f));
         float rise = place == Location.Bedroom ? 3.8f : 1.15f;
-        Disc(root, Milk, new(0, -rise/2 - 0.1f, 0), new(9.4f, rise, 9.4f));
-        Disc(root, Wood, new(0, -0.28f, 0), new(9.86f, 0.23f, 9.86f));
-        Box(root, "ffe0a1", new(0, 2.45f, -5), new(10, 5, 0.4f));
-        Box(root, Wood, new(0, 0.18f, -4.7f), new(10, 0.4f, 0.22f));
-        Box(root, Honey, new(0, 4.65f, -4.7f), new(10, 0.45f, 0.35f));
-        for (int i = 0; i < 13; i++)
-            Box(root, i % 2 == 0 ? "f2ba74" : "efb16b", new(0, -0.15f, i * 0.8f - 4.8f), new(10, 0.29f, 0.795f));
-        Disc(root, Milk, new(0, 0, 0.24f), new(6.6f, 0.012f, 4.3f));
-        Disc(root, accent, new(0, 0.005f, 0.24f), new(6.3f, 0.014f, 4));
-        for (int side = -1; side <= 1; side += 2)
-        {
-            Disc(root, Honey, new(side * 4.76f, 2.4f, -4.68f), new(0.55f, 5, 0.55f));
-            var pos = new Vector3(side * 3.13f, 2.7f, -4.78f);
-            Orb(root, Wood, pos, new(2.1f, 2.1f, 0.3f));
-            Orb(root, Blue, pos + Vector3.Back * 0.08f, new(1.81f, 1.81f, 0.32f));
-            Box(root, Milk, pos + Vector3.Back * 0.24f, new(0.09f, 1.85f, 0.12f));
-            Box(root, Milk, pos + Vector3.Back * 0.24f, new(1.85f, 0.09f, 0.12f));
-        }
-        switch (place)
-        {
-            case Location.Bedroom:
-                var bed = root.GetNode<Node3D>("Bed");
-                Box(bed, Wood, new(0, 0.36f, 0), new(3.35f, 0.55f, 1.48f));
-                Orb(bed, Green, new(-1.6f, 1.03f, 0), new(0.38f, 2, 1.65f));
-                Orb(bed, Milk, new(-1, 0.84f, 0), new(1.1f, 0.55f, 1.42f));
-                Orb(bed, Blue, new(0.58f, 0.68f, 0), new(2.67f, 0.65f, 1.91f));
-                var lamp = root.GetNode<Node3D>("Lantern");
-                Table(lamp, 1.45f);
-                Disc(lamp, Wood, new(0, 1.12f, 0), new(0.16f, 0.84f, 0.16f));
-                Orb(lamp, "ffca4b", new(0, 1.67f, 0), new(1.04f, 0.82f, 1.04f));
-                break;
-            case Location.Kitchen:
-                var door = root.GetNode<Node3D>("MeadowDoor");
-                Orb(door, Wood, new(0, 1.3f, 0), new(1.83f, 2, 0.24f));
-                Box(door, Wood, new(0, 0.65f, 0), new(1.83f, 1.3f, 0.23f));
-                Orb(door, Honey, new(0.54f, 1, 0.14f), Vector3.One * 0.22f);
-                var sink = root.GetNode<Node3D>("Sink");
-                Disc(sink, Milk, new(0, 0.48f, 0), new(1.35f, 0.96f, 1.35f));
-                Orb(sink, Blue, new(0, 0.96f, 0), new(1.85f, 0.42f, 1.35f));
-                Disc(sink, Green, new(0, 1.45f, -0.4f), new(0.14f, 0.9f, 0.14f));
-                Orb(sink, Green, new(0, 1.86f, -0.16f), new(0.52f, 0.19f, 0.91f));
-                Table(root.GetNode<Node3D>("Table"), 2.3f);
-                break;
-            case Location.Studio:
-                var easel = root.GetNode<Node3D>("Easel");
-                foreach (int side in new[] { -1, 1 })
-                    Box(easel, Wood, new(0.57f * side, 1.5f, 0), new(0.15f, 3.2f, 0.16f)).Rotation = Vector3.Back * (side * 0.26f);
-                Box(easel, Honey, new(0, 1.67f, 0.16f), new(2.52f, 1.85f, 0.2f));
-                Box(easel, Milk, new(0, 1.67f, 0.27f), new(2.3f, 1.62f, 0.05f));
-                Orb(easel, "ffbf32", new(0.43f, 1.99f, 0.31f), new(0.68f, 0.68f, 0.05f));
-                Table(root.GetNode<Node3D>("Stool"), 1.1f);
-                var paints = root.GetNode<Node3D>("Paints");
-                string[] colors = ["eb4b45", Blue, Green];
-                for (int i = 0; i < 3; i++)
-                    Disc(paints, colors[i], new((i-1)*0.54f, 0.32f, 0), new(0.48f, 0.64f, 0.48f));
-                break;
-        }
-    }
-
-    private void Table(Node3D root, float width)
-    {
-        Disc(root, Wood, new(0, 0.35f, 0), new(0.55f, 0.7f, 0.55f));
-        Disc(root, Honey, new(0, 0.72f, 0), new(width, 0.17f, width * 0.71f));
+        Disc(root, Milk, new(0,-rise/2 - 0.1f,0), new(9.4f,rise,9.4f));
+        Disc(root, Wood, new(0,-0.28f,0), new(9.86f,0.23f,9.86f));
     }
 
     private void Pots(Node3D root)
@@ -153,7 +102,14 @@ internal sealed class ToySets
 
     public void Bridge(Node3D root, Vector3[] path, Location from)
     {
-        if (from is Location.Pots or Location.Orchard) return;
+        if (from is Location.Pots or Location.Orchard or Location.Studio) return;
+        if (from == Location.Bedroom)
+        {
+            Stairs(root, path, 3.25f);
+            return;
+        }
+        if (from == Location.Kitchen)
+            Arch(root, path[path.Length / 2]);
         for (int i = 0; i < path.Length-1; i++)
         {
             var a = path[i];
@@ -163,7 +119,7 @@ internal sealed class ToySets
             var chord = new Vector2(b.X - a.X, b.Y - a.Y);
             float slope = chord.Angle();
             float depth = 0.095f / Mathf.Cos(slope);
-            var plank = Box(root, from == Location.Studio ? Green : i%2 == 0 ? "e6a054" : "e9ad66",
+            var plank = Box(root, i%2 == 0 ? "e6a054" : "e9ad66",
                 mid - Vector3.Up * (depth + 0.011f), new(chord.Length() + 0.014f, 0.19f, 4));
             plank.Rotation = Vector3.Back * slope;
             if (i%4 != 2 || i < 3 || i >= path.Length-3) continue;
@@ -173,6 +129,99 @@ internal sealed class ToySets
             if (i%8 == 2)
                 Prop(root, "bush", new(mid.X, 0, mid.Z-3.1f), 1.65f);
         }
+    }
+
+    private void Arch(Node3D root, Vector3 middle)
+    {
+        var arch = new Node3D { Name = "Hall", Position = middle + Vector3.Forward*1.98f };
+        root.AddChild(arch);
+        foreach (int side in new[] { -1, 1 })
+        {
+            float x = side*2.35f;
+            Box(arch, Milk, new(x,1.76f,0), new(1,3.54f,0.44f));
+            Disc(arch, Wood, new(x,1.65f,0.24f), new(0.42f,3.3f,0.42f));
+            foreach (float y in new[] { 0.28f, 3.28f })
+                Disc(arch, Honey, new(x,y,0.24f), new(0.64f,0.54f,0.64f));
+        }
+        Vector3 Crown(int i) => new(2.35f*Mathf.Cos(i*Mathf.Pi/18),3.37f+1.6f*Mathf.Sin(i*Mathf.Pi/18),0.24f);
+        for (int i = 0; i < 18; i++)
+            Rod(arch, Honey, Crown(i), Crown(i+1), 0.48f);
+        Rod(arch, Wood, new(0,4.98f,0.48f), new(0,4.47f,0.48f), 0.079f);
+        Prop(arch, "flower", new(0,3.85f,0.48f), 1.26f);
+    }
+
+    private void Stairs(Node3D root, Vector3[] path, float width)
+    {
+        for (int i = 0; i < path.Length-1; i++)
+        {
+            var mid = (path[i] + path[i+1]) / 2;
+            if (i < 4 || i >= path.Length-5) continue;
+            Box(root, Wood, mid - Vector3.Up*0.206f, new(0.35f,0.38f,width));
+            Box(root, i%2 == 0 ? "f2ac5d" : "ef9f51", mid - Vector3.Up*0.051f, new(0.375f,0.098f,width+0.07f));
+            if (i%3 != 1) continue;
+            var rail = mid + Vector3.Forward * (width/2-0.09f);
+            Disc(root, Wood, rail + Vector3.Up*(0.39f - mid.Y/2), new(0.18f,mid.Y + 0.88f,0.18f));
+            Orb(root, Honey, rail + Vector3.Up*0.84f, Vector3.One*0.31f);
+            if (i+3 < path.Length-4)
+            {
+                var end = (path[i+3] + path[i+4]) / 2;
+                Rod(root, Honey, rail + Vector3.Up*0.71f, rail + Vector3.Up*0.71f + end-mid, 0.13f);
+            }
+        }
+    }
+
+    private void Rod(Node3D root, string color, Vector3 a, Vector3 b, float width)
+    {
+        var beam = Disc(root, color, (a+b)/2, new(width, a.DistanceTo(b), width));
+        beam.Quaternion = new Quaternion(Vector3.Up, a.DirectionTo(b));
+    }
+
+    public void Veranda(Node3D root, Vector3[] down, Vector3[] up)
+    {
+        var deck = new Node3D { Name = "Veranda" };
+        root.AddChild(deck);
+        Stairs(deck, up, 1.53f);
+        var landing = down[4];
+        for (int i = -2; i < 3; i++)
+            Box(deck, Honey, new(landing.X+i*0.4f,1.04f,0), new(0.399f,0.21f,4.62f));
+        for (int i = -1; i <= 1; i++)
+        {
+            var post = new Vector3(landing.X+i*0.82f,1.06f,-2.16f);
+            Disc(deck, Wood, post, new(0.2f,2.1f,0.2f));
+            Orb(deck, Honey, post + Vector3.Up*1.05f, Vector3.One*0.33f);
+        }
+        Box(deck, Honey, new(landing.X,1.96f,-2.16f),new(1.81f,0.16f,0.2f));
+
+        // A curved blade with a raised edge, central rib and paired veins.
+        var leaf = new SurfaceTool();
+        leaf.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3 Blade(int i, float t)
+        {
+            float spread = Mathf.Sin((i-3)*Mathf.Pi/18);
+            float width = 0.38f + 1.03f * spread;
+            return down[i] + new Vector3(0,0.23f*t*t*spread - 0.028f, width*t);
+        }
+        for (int i = 3; i < 21; i++)
+        {
+            for (int j = -4; j < 4; j++)
+            {
+                float a = j/4f, b = a+0.25f;
+                leaf.AddVertex(Blade(i,a)); leaf.AddVertex(Blade(i+1,a)); leaf.AddVertex(Blade(i,b));
+                leaf.AddVertex(Blade(i,b)); leaf.AddVertex(Blade(i+1,a)); leaf.AddVertex(Blade(i+1,b));
+            }
+            Rod(deck, "aada51", Blade(i,0), Blade(i+1,0), 0.063f);
+            if (i%3 == 2 && i < 18)
+                foreach (int side in new[] { -1, 1 })
+                    Rod(deck, "acdd60", Blade(i,0), Blade(i+2,side*0.91f),0.045f);
+        }
+        leaf.Index();
+        leaf.GenerateNormals();
+        deck.AddChild(new MeshInstance3D
+        {
+            Name = "LeafSlide", Mesh = leaf.Commit(),
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new("75bd36"), CullMode = BaseMaterial3D.CullModeEnum.Disabled }
+        });
+        leaf.Dispose();
     }
 
     public void Spring(Node3D root)

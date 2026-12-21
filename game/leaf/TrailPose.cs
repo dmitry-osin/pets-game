@@ -425,7 +425,7 @@ internal partial class TrailPose : SkeletonModifier3D
             foot.Grounded = true;
         }
 
-        point.Y = foot.Rest.Y + height + path.Floor(path.Origin.X + point.X) - path.Origin.Y;
+        point.Y = foot.Rest.Y + height + path.Support(point);
         if (foot.Grounded) foot.Plant = point;
         return point;
     }

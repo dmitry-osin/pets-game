@@ -16,6 +16,23 @@ public partial class LeafMotion : AnimationTree
     private static readonly StringName Giggle = "parameters/Tickle/blend_amount";
 
     private static readonly StringName BallShot = "parameters/BallShot/request";
+    private static readonly StringName PassageShot = "parameters/PassageShot/request";
+    public string CrossingClip { get; private set; } = "";
+
+    internal void FollowPassage(string clip)
+    {
+        if (clip == CrossingClip) return;
+        CrossingClip = clip;
+        if (clip == "")
+        {
+            Set(PassageShot, (int)AnimationNodeOneShot.OneShotRequest.FadeOut);
+            return;
+        }
+        var graph = (AnimationNodeBlendTree)TreeRoot;
+        ((AnimationNodeAnimation)graph.GetNode("PassageClip")).Animation = clip;
+        Set(PassageShot, (int)AnimationNodeOneShot.OneShotRequest.Fire);
+    }
+
     private readonly TurnPose _pose = new();
     private float _speed;
     private float _targetSpeed;

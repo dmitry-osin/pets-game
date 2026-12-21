@@ -25,7 +25,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     internal void Advance(double seconds)
     {
         if (Launch.Mode != EntryMode.Play || _current is not { } world) return;
-        var mode = world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
+        var mode = world.House.Opened ? WorldMode.Cutaway :
+            world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
         double step = _clock.Advance(seconds, mode);
         if (step == 0 || world.Travel.Moving || world.Active.Food is not { } food) return;
 
@@ -68,6 +69,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         {
             ActiveSeconds = _clock.ActiveSeconds,
             Route = world.Travel.State,
+            HouseSeen = world.House.Seen,
             Mode = mode,
             Position = new(position.X, position.Z),
             Trail = world.GetNode<LeafTravel>("Target/Travel").Capture(),
@@ -108,6 +110,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.Leaving += Leave;
         world.Entered += Connect;
         world.Travel.Changed += RecordRoute;
+        world.House.Revealed += RecordRoute;
         display.Bind(world);
         if (snapshot != null) Restore(snapshot);
         Connect(place);
@@ -167,6 +170,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Leaving -= Leave;
             world.Entered -= Connect;
             world.Travel.Changed -= RecordRoute;
+            world.House.Revealed -= RecordRoute;
             if (!_epochs.Detach(epoch)) return;
             hand.Unbind();
             display.Unbind();
@@ -189,6 +193,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         var world = _current!;
         var place = world.Active;
         _state = snapshot;
+        world.House.Seen = snapshot.HouseSeen;
         var pet = world.Pet;
         pet.Position = new(snapshot.Position.X, 0, snapshot.Position.Z);
         pet.GetNode<LeafTravel>("Travel").Restore(snapshot.Trail);

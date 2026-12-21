@@ -23,10 +23,13 @@ func run() -> void:
     var counts := {"house": 0, "tree": 0, "fence": 0, "rocks": 0, "mushroom": 0}
     var play := Rect2(-4.5, -2.6, 9.0, 5.2)
     for prop in meadow.find_children("*", "Node3D", true, false):
+        # The cutaway renders a second model in its own coordinate system.
+        if prop.get_world_3d() != main.get_world_3d(): continue
         var path: String = prop.scene_file_path
-        if not path.begins_with("res://meadow/props/"):
+        var cottage := path == "res://house/mushroom_house.glb"
+        if !cottage and !path.begins_with("res://meadow/props/"):
             continue
-        var key := path.get_file().get_basename()
+        var key := "house" if cottage else path.get_file().get_basename()
         if not counts.has(key):
             continue
         counts[key] += 1
@@ -41,6 +44,7 @@ func run() -> void:
                 if p.y >= 0 and p.y <= 1.5 and play.has_point(Vector2(p.x, p.z)):
                     check(false, str(prop.name, " enters play at ", p))
                     break
+    check(counts.house == 1, "one cottage in the playable world")
     for key in counts:
         check(counts[key] >= (2 if key in ["tree", "fence", "mushroom"] else 1), key + " instances")
     var glints := 0

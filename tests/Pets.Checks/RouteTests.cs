@@ -81,11 +81,13 @@ internal static class RouteTests
         Check(!new WorldRoute(resumed.State).Arrive(out _), "Repeated stop on second reload.");
         var doc = JsonNode.Parse(WorldCodec.Encode(state))!.AsObject();
         ReadResult Decode() => WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc));
+        doc.AsObject().Remove("HouseSeen");
         doc["Version"] = 3;
         Check(Decode().Status == ReadStatus.Invalid, "Mixed version accepted.");
         doc.Remove("Route");
         Check(Decode().State == state with { Route = RouteSnapshot.Initial }, "Lost version 3 progress.");
         doc["Version"] = WorldSnapshot.CurrentVersion;
+        doc["HouseSeen"] = false;
         Check(Decode().Status == ReadStatus.Invalid, "Missing route accepted.");
     }
 

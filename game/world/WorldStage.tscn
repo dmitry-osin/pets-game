@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://d1ry8axlbuf71" path="res://world/WorldStage.cs" id="stage"]
 [ext_resource type="Script" uid="uid://de3cyisjrngy1" path="res://world/TravelDirector.cs" id="route"]
+[ext_resource type="PackedScene" path="res://house/House.tscn" id="cutaway"]
 [ext_resource type="PackedScene" path="res://world/WorldLayout.tscn" id="layout"]
 [ext_resource type="PackedScene" path="res://meadow/Meadow.tscn" id="place"]
 [ext_resource type="PackedScene" path="res://meadow/Greeting.tscn" id="greeting"]
@@ -76,3 +77,5 @@ script = ExtResource("4_input")
 [node name="Loupe" parent="." instance=ExtResource("7_loupe")]
 
 [node name="Wish" parent="." instance=ExtResource("12_wish")]
+
+[node name="HouseView" parent="." instance=ExtResource("cutaway")]

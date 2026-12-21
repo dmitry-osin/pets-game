@@ -12,6 +12,14 @@
 [ext_resource type="Script" uid="uid://dkapkb6ifde1p" path="res://leaf/LeafBall.cs" id="9_ball"]
 [ext_resource type="Script" uid="uid://ls5m7aqvsnb8" path="res://leaf/LeafActivity.cs" id="10_activity"]
 
+[sub_resource type="AnimationNodeAnimation" id="PassageClip"]
+resource_local_to_scene = true
+animation = &"StepStair"
+
+[sub_resource type="AnimationNodeOneShot" id="PassageShot"]
+fadein_time = 0.09
+fadeout_time = 0.11
+
 [sub_resource type="AnimationNodeAnimation" id="BallClip"]
 resource_local_to_scene = true
 animation = &"BallNose"
@@ -104,7 +112,11 @@ nodes/Move/node = SubResource("AnimationNodeBlend2_y88jw")
 nodes/Move/position = Vector2(-180, -100)
 nodes/Stop/node = SubResource("AnimationNodeOneShot_0jrcn")
 nodes/Stop/position = Vector2(70, -40)
-node_connections = [&"output", 0, &"BallShot", &"BallShot", 0, &"Suspend", &"BallShot", 1, &"BallClip", &"Suspend", 0, &"Tickle", &"Suspend", 1, &"Carry", &"Tickle", 0, &"Pet", &"Tickle", 1, &"Giggle", &"Pet", 0, &"Stop", &"Pet", 1, &"Nuzzle", &"Cadence", 0, &"Pace", &"Move", 0, &"Idle", &"Move", 1, &"Cadence", &"Stop", 0, &"Move", &"Stop", 1, &"Settle"]
+nodes/PassageClip/node = SubResource("PassageClip")
+nodes/PassageClip/position = Vector2(1060, 200)
+nodes/PassageShot/node = SubResource("PassageShot")
+nodes/PassageShot/position = Vector2(1270, -40)
+node_connections = [&"output", 0, &"PassageShot", &"PassageShot", 0, &"BallShot", &"PassageShot", 1, &"PassageClip", &"BallShot", 0, &"Suspend", &"BallShot", 1, &"BallClip", &"Suspend", 0, &"Tickle", &"Suspend", 1, &"Carry", &"Tickle", 0, &"Pet", &"Tickle", 1, &"Giggle", &"Pet", 0, &"Stop", &"Pet", 1, &"Nuzzle", &"Cadence", 0, &"Pace", &"Move", 0, &"Idle", &"Move", 1, &"Cadence", &"Stop", 0, &"Move", &"Stop", 1, &"Settle"]
 
 [node name="Leaf" type="Node3D"]
 script = ExtResource("2_palette")

@@ -9,6 +9,7 @@ public partial class WorldHud : CanvasLayer
     private readonly PageWheel _wheel = new();
     private readonly PointerSpeed _speed = new(0);
     private WorldStage _world = null!;
+    private TextureButton _home = null!;
     private TextureButton _left = null!, _right = null!;
     private Vector2 _press, _last;
     private float _width;
@@ -22,6 +23,8 @@ public partial class WorldHud : CanvasLayer
 
     public override void _Ready()
     {
+        _home = GetNode<TextureButton>("Home");
+        _home.Pressed += OpenHome;
         _left = GetNode<TextureButton>("Previous");
         _right = GetNode<TextureButton>("Next");
         _left.Pressed += Previous;
@@ -51,6 +54,7 @@ public partial class WorldHud : CanvasLayer
     public override void _ExitTree()
     {
         GetViewport().SizeChanged -= Layout;
+        _home.Pressed -= OpenHome;
         _left.Pressed -= Previous;
         _right.Pressed -= Next;
         RequestReady();
@@ -61,10 +65,18 @@ public partial class WorldHud : CanvasLayer
         var size = GetViewport().GetVisibleRect().Size;
         float side = Mathf.Clamp(size.Y * 0.114f, 68, 148);
         float inset = Mathf.Max(14, size.X * 0.016f);
+        _home.Size = Vector2.One * side;
+        _home.Position = new Vector2(inset, inset);
+        _home.PivotOffset = _home.Size / 2;
         _left.Size = _right.Size = new(side, side);
         _left.PivotOffset = _right.PivotOffset = _left.Size * 0.5f;
         _left.Position = new(inset, (size.Y - side) / 2);
         _right.Position = new(size.X - side - inset, _left.Position.Y);
+    }
+
+    private void OpenHome()
+    {
+        if (Available && !Busy) _world.House.OpenHome();
     }
 
     private void Previous() => Step(-1);
@@ -137,7 +149,7 @@ public partial class WorldHud : CanvasLayer
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (!Available || _left.ButtonPressed || _right.ButtonPressed) return;
+        if (!Available || _left.ButtonPressed || _right.ButtonPressed || _home.ButtonPressed) return;
         if (_trip != 0 && input is InputEventMouseButton mouse && input.IsActionPressed("primary"))
         {
             BeginSwipe(TargetKind.Background, mouse.Position, true);
@@ -156,6 +168,8 @@ public partial class WorldHud : CanvasLayer
     {
         Visible = Available;
         if (!Visible) return;
+        _home.Visible = !_world.Travel.InTransit && HouseEntry.IsRoom(_world.Travel.Current);
+        if (_home.Visible) Animate(_home, (float)delta);
         Animate(_left, (float)delta);
         Animate(_right, (float)delta);
     }

@@ -43,7 +43,9 @@ public partial class WorldLayout : Node3D
             if (Mathf.Abs(prop.Position.X) >= 4.3f && (prop.Position.Z > -3.1f || prop.Position.X > 10))
                 _wings.Add((prop, prop.Position.X, prop.Position.Y));
         }
-        var sets = new ToySets();
+        var interior = meadow.GetNode<Node3D>("House/Cottage/Interior");
+        interior.Hide();
+        var sets = new ToySets(interior);
         for (int i = 0; i < 6; i++)
         {
             var place = Place(i);
@@ -52,10 +54,12 @@ public partial class WorldLayout : Node3D
             AddChild(link);
             _links[i] = link;
             sets.Bridge(link, Path(place, Place(i + 1)), place);
+            if (place == Location.Studio)
+                sets.Veranda(link, Path(Location.Studio, Location.Pots), Path(Location.Pots, Location.Studio));
         }
         _shortcut = new Node3D { Name = "KitchenShortcut" };
         AddChild(_shortcut);
-        sets.Bridge(_shortcut, Path(Location.Meadow, Location.Kitchen), Location.Kitchen);
+        sets.Bridge(_shortcut, Path(Location.Meadow, Location.Kitchen), Location.Meadow);
         sets.Spring(_spring);
         Settle(Location.Meadow);
     }
@@ -64,12 +68,20 @@ public partial class WorldLayout : Node3D
     // spring share the same span. A kitchen shortcut passes below the bedroom.
     public Vector3[] Path(Location from, Location to)
     {
+        bool uphill = from == Location.Pots && to == Location.Studio;
         bool direct = from == Location.Meadow && to == Location.Kitchen;
-        if (from == Location.Kitchen && to == Location.Meadow || WorldRoute.Step(to, 1) == from)
+        if (from == Location.Kitchen && to == Location.Meadow || !uphill && WorldRoute.Step(to, 1) == from)
         {
             var reversed = Path(to, from);
             Array.Reverse(reversed);
             return reversed;
+        }
+        if (uphill)
+        {
+            var steps = Path(to, from);
+            Array.Reverse(steps);
+            for (int i = 0; i < steps.Length; i++) steps[i].Z *= -1;
+            return steps;
         }
         if (!direct && WorldRoute.Step(from, 1) != to) return [];
         var a = Centre(from) + Resolve(from).Area.Gate(1);
@@ -79,7 +91,7 @@ public partial class WorldLayout : Node3D
         {
             Location.Meadow => 1.65f,
             Location.Bedroom => -0.75f,
-            Location.Studio => 1,
+            Location.Studio => 1.48f,
             Location.Orchard => -0.8f,
             _ => 0.48f
         };
@@ -120,6 +132,30 @@ public partial class WorldLayout : Node3D
         return Mathf.Lerp(Centre(Place(i)).Y, Centre(Place(j)).Y, blend);
     }
 
+    internal string PoseAt(Vector3 front)
+    {
+        if (Direct) return "";
+        float x = Mathf.PosMod(Origin.X + front.X, Lap);
+        float at = x % Pitch;
+        if (at < 4.7f || at > 12.35f) return "";
+        return Place((int)(x / Pitch)) switch
+        {
+            Location.Bedroom => "StepStair",
+            Location.Studio => front.Z >= 0 ? "SlideLeaf" : "StepStair",
+            _ => ""
+        };
+    }
+
+    // Only the feet follow the individual treads. The body and camera follow
+    // the continuous profile to avoid a vertical jolt at every riser.
+    internal float Support(Vector3 point)
+    {
+        float x = Origin.X + point.X;
+        if (PoseAt(point) == "StepStair")
+            x = (Mathf.Floor(x * 3) + 0.5f) / 3;
+        return Floor(x) - Origin.Y;
+    }
+
     // Include the local entry and exit paths so a toy or a shrub cannot be cut through.
     internal Vector3[] Leg(Vector3 front, int to, int direction)
     {
@@ -130,6 +166,12 @@ public partial class WorldLayout : Node3D
         float endX = to * Pitch;
         float startX = endX - direction * Pitch * step;
         var span = Path(start, destination);
+        // Reversing on the leaf or on the stairs keeps the same support
+        // until the pet can step onto the landing.
+        if (start is Location.Pots or Location.Studio && destination is Location.Pots or Location.Studio &&
+            Mathf.Abs(front.Z) > 0.08f && Mathf.Abs(front.X - startX) is > 5.2f and < 10.8f &&
+            Mathf.Sign(front.Z) != direction)
+            for (int i = 0; i < span.Length; i++) span[i].Z *= -1;
         float shift = startX + direction * GateX - span[0].X;
         int first = start == Location.Meadow ? 5 : 0;
         int last = span.Length - 1 - (destination == Location.Meadow ? 5 : 0);

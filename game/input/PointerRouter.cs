@@ -6,6 +6,7 @@ namespace Pets;
 public partial class PointerRouter : Node
 {
     private readonly Gesture _gesture = new();
+    internal HouseView House { get; private set; } = null!;
     internal WorldHud? Pages { get; set; }
     internal bool PageOwner { get; private set; }
     internal bool PageFree => WideView && !Choosing && !_carry.Landing && _feeding?.Busy != true;
@@ -58,6 +59,7 @@ public partial class PointerRouter : Node
     internal void Bind(LocationView place)
     {
         var world = place.Stage;
+        House = world.House;
         _camera = world.Camera;
         _area = place.Area;
         _touch = world.Pet.GetNode<TouchZones>("Touch");
@@ -95,7 +97,11 @@ public partial class PointerRouter : Node
     private Target Pick(Vector2 point, out Vector3 ground)
     {
         var fruit = _camera.View.Close ? default : Basket?.Pick(point) ?? default;
-        return _picker.Pick(point, Selected, out ground, fruit);
+        var hit = _picker.Pick(point, Selected, out ground, fruit);
+        if (PageFree && hit.Kind is TargetKind.None or TargetKind.Ground
+            && House.Pick(point) is { } passage)
+            return passage;
+        return hit;
     }
 
     private bool Blocked(Target target) => !_camera.View.Allows(target.Kind) || _camera.Transitioning
@@ -297,7 +303,15 @@ public partial class PointerRouter : Node
             return;
 
         if (CurrentIntent == Intent.Click && _apple == 0 && !_holdingCup)
+        {
+            if (owner.Kind == TargetKind.Decoration && House.Owns(owner.Id))
+            {
+                EndCapture();
+                if (House.Pick(point)?.Id == owner.Id) House.Enter(owner.Id);
+                return;
+            }
             ClickScene(owner);
+        }
 
         EndCapture();
     }

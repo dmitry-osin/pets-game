@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://care/Cup.tscn" id="10_cup"]
 [ext_resource type="Script" uid="uid://mfjxd8g2imud" path="res://care/FeedingView.cs" id="9_feeding"]
 [ext_resource type="PackedScene" path="res://ball/Ball.tscn" id="11_ball"]
-[ext_resource type="PackedScene" path="res://meadow/props/house.glb" id="prop_house"]
+[ext_resource type="PackedScene" path="res://house/mushroom_house.glb" id="prop_house"]
 [ext_resource type="PackedScene" path="res://meadow/props/tree.glb" id="prop_tree"]
 [ext_resource type="PackedScene" path="res://meadow/props/fence.glb" id="prop_fence"]
 [ext_resource type="PackedScene" path="res://meadow/props/rocks.glb" id="prop_rocks"]
@@ -195,6 +195,9 @@ mesh = SubResource("ShadowPlane")
 
 [node name="Ball" parent="." instance=ExtResource("11_ball")]
 position = Vector3(2.2, 0.43, 1.2)
+
+[node name="HousePassage" type="Marker3D" parent="."]
+position = Vector3(0.36, 1.42, -5.95)
 
 [node name="House" type="Marker3D" parent="."]
 position = Vector3(0.36, 0, -6.4)
@@ -450,6 +453,7 @@ rotation_degrees = Vector3(-20, -18, -8)
 scale = Vector3(0.83, 0.83, 0.83)
 
 [node name="Cottage" parent="House" instance=ExtResource("prop_house")]
+scale = Vector3(0.152, 0.152, 0.152)
 
 [node name="Scenery" type="Node3D" parent="."]
 

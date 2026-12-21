@@ -22,6 +22,7 @@ public partial class WorldStage : Node3D
     private LeafBall _play = null!;
     private LeafActivity _activity = null!;
     private HintView _hints = null!;
+    internal HouseView House { get; private set; } = null!;
     internal WorldLayout Layout { get; private set; } = null!;
 
     public override void _EnterTree()
@@ -32,6 +33,7 @@ public partial class WorldStage : Node3D
         Audio = GetNode<MeadowAudio>("MeadowAudio");
         Travel = GetNode<TravelDirector>("Travel");
         Layout = GetNode<WorldLayout>("Layout");
+        House = GetNode<HouseView>("HouseView");
     }
 
     public override void _Ready()

@@ -158,6 +158,8 @@ func exercise() -> void:
         print("02-12/full laps=",laps," longest mid-trip hold=",longest_hold)
         check(longest_hold < 3, "rapid journey paused")
         check(stops.size()==count+1 and travel.Current==5 and laps==direction*2, "continuous two laps")
+    var home := world.get_node("HouseView")
+    check(!home.Seen and !home.Opened, "a passing camera cannot consume the first reveal")
     if travel.has_method("Shortcut"):
         for destination in [1,5]:
             var previous := stops.size()

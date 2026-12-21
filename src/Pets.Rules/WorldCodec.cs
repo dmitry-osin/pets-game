@@ -44,9 +44,10 @@ public static class WorldCodec
 
             if (version > WorldSnapshot.CurrentVersion) return new(ReadStatus.Unsupported);
             WorldSnapshot? state;
-            if (version is 1 or 2 or 3)
+            if (version < WorldSnapshot.CurrentVersion)
             {
-                if (root.TryGetProperty(nameof(WorldSnapshot.Route), out _)) return new(ReadStatus.Invalid);
+                if (root.TryGetProperty(nameof(WorldSnapshot.HouseSeen), out _) ||
+                    version < 4 && root.TryGetProperty(nameof(WorldSnapshot.Route), out _)) return new(ReadStatus.Invalid);
                 var upgraded = JsonObject.Create(root)!;
                 if (version == 1)
                 {
@@ -60,7 +61,9 @@ public static class WorldCodec
                     if (root.TryGetProperty(nameof(WorldSnapshot.ActiveSeconds), out _)) return new(ReadStatus.Invalid);
                     upgraded[nameof(WorldSnapshot.ActiveSeconds)] = 0;
                 }
-                upgraded[nameof(WorldSnapshot.Route)] = JsonSerializer.SerializeToNode(RouteSnapshot.Initial, Options);
+                if (version < 4)
+                    upgraded[nameof(WorldSnapshot.Route)] = JsonSerializer.SerializeToNode(RouteSnapshot.Initial, Options);
+                upgraded[nameof(WorldSnapshot.HouseSeen)] = false;
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
             }
             else state = root.Deserialize<WorldSnapshot>(Options);

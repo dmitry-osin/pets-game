@@ -11,10 +11,10 @@ script = ExtResource("place")
 [node name="Scenery" type="Node3D" parent="."]
 
 [node name="Easel" type="Marker3D" parent="Scenery"]
-position = Vector3(0, 0, -3.58)
+position = Vector3(-2.04, 0, -3.27)
 
 [node name="Paints" type="Marker3D" parent="Scenery"]
-position = Vector3(-2.65, 0, -3.38)
+position = Vector3(2.17, 0, -3.45)
 
 [node name="Stool" type="Marker3D" parent="Scenery"]
-position = Vector3(2.65, 0, -3.46)
+position = Vector3(0.65, 0, -3.29)

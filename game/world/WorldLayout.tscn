@@ -25,5 +25,26 @@ position = Vector3(64, 0, 0)
 [node name="Orchard" parent="." instance=ExtResource("Orchard")]
 position = Vector3(80, 0, 0)
 
+[node name="StairsPassage" type="Marker3D" parent="Bedroom"]
+position = Vector3(4.09, 1.67, -4)
+
+[node name="StairsPassage" type="Marker3D" parent="Kitchen"]
+position = Vector3(-4.15, 1.67, -4)
+
+[node name="ArchPassage" type="Marker3D" parent="Kitchen"]
+position = Vector3(4.15, 1.67, -4)
+
+[node name="ExitPassage" type="Marker3D" parent="Kitchen"]
+position = Vector3(0, 0.96, -3.95)
+
+[node name="ArchPassage" type="Marker3D" parent="Studio"]
+position = Vector3(-4.15, 1.67, -4)
+
+[node name="VerandaPassage" type="Marker3D" parent="Studio"]
+position = Vector3(4.15, 1.67, -4)
+
+[node name="StepsPassage" type="Marker3D" parent="Pots"]
+position = Vector3(-5.28, 0.28, 0.25)
+
 [node name="Spring" type="Marker3D" parent="."]
 position = Vector3(72, 0, -3.2)

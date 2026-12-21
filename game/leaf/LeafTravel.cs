@@ -94,11 +94,13 @@ public partial class LeafTravel : Node
 
     internal void Cross(Vector3 position, Vector3 shift, WorldLayout layout, float dt)
     {
+        _motion.FollowPassage(layout.PoseAt(position));
         _trail.Guide(position, shift, layout, _pet, dt);
     }
 
     internal void EndCrossing()
     {
+        _motion.FollowPassage("");
         Stop();
         SetPhysicsProcess(true);
     }
