@@ -4,6 +4,7 @@ namespace Pets;
 
 public partial class Loupe : CanvasLayer
 {
+    private WorldStage _world = null!;
     private MeadowCamera _camera = null!;
     private Node3D _pet = null!;
     private TextureButton _button = null!;
@@ -17,6 +18,7 @@ public partial class Loupe : CanvasLayer
 
     public override void _Ready()
     {
+        _world = GetParent<WorldStage>();
         _camera = GetNode<MeadowCamera>("../Camera");
 
         _pet = GetNode<Node3D>("../Target");
@@ -50,7 +52,8 @@ public partial class Loupe : CanvasLayer
         bool close = _camera.View.Close;
         if (_camera.Stroking)
             _afterStroke = true;
-        if (!_camera.Available || _basket?.Choosing == true || _feeding?.Busy == true)
+        if (!_camera.Available || _world.Garden.Choosing || _world.Spring.Can.Selected ||
+            _basket?.Choosing == true || _feeding?.Busy == true)
             _rest = 0;
         else
         {
@@ -90,6 +93,14 @@ public partial class Loupe : CanvasLayer
             point.X = center.X - side * 2.24f;
         if (_feeding?.Cup.Sink?.Covers(new Rect2(point, _button.Size)) == true)
             point.Y = center.Y + side*.3f;
+        if (_world.Garden.Covers(new Rect2(point, _button.Size)))
+        {
+            point.Y = center.Y + side*1.04f;
+            var can = _world.Spring.Can;
+            if (can.Visible && new Rect2(point, _button.Size).Grow(side*.74f).HasPoint(
+                    _camera.UnprojectPosition(can.GlobalPosition + Vector3.Up*.36f)))
+                point.X = center.X - side*2.24f;
+        }
         _button.Position = point.Clamp(Vector2.One * 14, edge).Round();
     }
 }

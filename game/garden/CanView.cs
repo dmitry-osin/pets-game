@@ -21,13 +21,31 @@ public partial class CanView : Node3D
     private MeshInstance3D _ring = null!;
     private Vector3 _rest;
     private bool _fromDock;
-    private float _age, _look;
+    private float _age, _look, _pour;
+    private Vector3 _goal;
+    private readonly MeshInstance3D[] _spray = new MeshInstance3D[12];
     private LeafGaze? _gaze;
 
     // Watering confirms one portion. The caller owns the joint plant + can save.
     public bool Spend()
     {
         if (!Home.Spend()) return false;
+        AfterSpend();
+        return true;
+    }
+
+    internal void Pour(Vector3 goal)
+    {
+        AfterSpend();
+        // The spend is immediate, but even the last pour must finish on screen.
+        Show();
+        _goal = goal + new Vector3(1.13f,1.42f,.78f);
+        _ring.Hide();
+        _pour = .6f;
+    }
+
+    private void AfterSpend()
+    {
         Fill(Portions);
         if (Portions == 0)
         {
@@ -41,7 +59,6 @@ public partial class CanView : Node3D
                 _rest = Position;
             }
         }
-        return true;
     }
 
     public override void _Ready()
@@ -55,6 +72,13 @@ public partial class CanView : Node3D
             _shine[i] = Model.GetNode<Node3D>($"Shine{i}");
         }
         _ring = SpringView.Ring(this, .65f, "ffca42");
+        var drop = new SphereMesh { Radius = .042f, Height = .136f, RadialSegments = 8, Rings = 4,
+            Material = new StandardMaterial3D { AlbedoColor = new("5bceff"), EmissionEnabled = true, Emission = new("128aca") } };
+        for (int i=0; i<_spray.Length; i++)
+        {
+            _spray[i] = new MeshInstance3D { Mesh = drop, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            AddChild(_spray[i]);
+        }
     }
 
     public void Fill(int portions)
@@ -77,6 +101,9 @@ public partial class CanView : Node3D
     internal void Arrive(RoutePoint point)
     {
         EndLook();
+        _pour = 0;
+        Model.Transform = Transform3D.Identity;
+        foreach (var drop in _spray) drop.Hide();
         var site = CanHome.SiteOf(point);
         var state = Home.Visit(site, true);
         Visible = site != GardenSite.Outside && state.Site == site;
@@ -107,7 +134,7 @@ public partial class CanView : Node3D
 
     private void Refresh()
     {
-        _ring.Visible = Selected;
+        _ring.Visible = Selected && _pour<=0;
         if (!Dragging) Position = _rest + Vector3.Up * (Selected ? .12f : 0);
     }
 
@@ -146,7 +173,7 @@ public partial class CanView : Node3D
 
     internal bool Hit(Vector2 at)
     {
-        if (!Visible || _look > 0) return false;
+        if (!Visible || _look > 0 || Portions == 0 && !World.Travel.AtSpring) return false;
         var pos = Position + Vector3.Up*.36f;
         var offset = at - World.Camera.UnprojectPosition(pos);
         return (offset / (new Vector2(.078f,.058f) * GetViewport().GetVisibleRect().Size.Y)).LengthSquared() <= 1;
@@ -165,6 +192,25 @@ public partial class CanView : Node3D
     {
         if (!Visible) return;
         _age += (float)delta;
+        if (_pour>0)
+        {
+            _pour = Mathf.Max(0,_pour-(float)delta);
+            float tilt = Mathf.SmoothStep(0,.19f,Mathf.Min(_pour,.6f-_pour));
+            Model.Rotation = Vector3.Back * (tilt*1.04f);
+            Model.Position = (_goal-Position)*tilt;
+            var spout = Model.Transform * new Vector3(-.84f,.75f,0);
+            for (int i=0; i<_spray.Length; i++)
+            {
+                _spray[i].Visible = tilt>.83f;
+                float f = (_age*3.8f+i*.29f)%1;
+                _spray[i].Position = spout + new Vector3((i%3-1)*.29f*f,-1.34f*f*f,(i%4)*.045f);
+            }
+            if (_pour==0)
+            {
+                _ring.Visible = Selected;
+                if (Portions==0 && _gaze==null) Hide();
+            }
+        }
         if (_gaze != null)
         {
             _look -= (float)delta;

@@ -3,6 +3,10 @@
 [ext_resource type="Script" uid="uid://caro061phm0wf" path="res://world/LocationView.cs" id="place"]
 [ext_resource type="PackedScene" path="res://world/Surface.tscn" id="surface"]
 
+[ext_resource type="Script" uid="uid://clgqbmj0jddjl" path="res://garden/PotView.cs" id="pot"]
+[ext_resource type="Script" uid="uid://b7ckefwruaeoj" path="res://garden/SeedChest.cs" id="chest"]
+[ext_resource type="Script" uid="uid://cqn5nhs0ipcda" path="res://garden/PotGarden.cs" id="garden"]
+
 [sub_resource type="CylinderShape3D" id="BasketBase"]
 radius = 0.6
 height = 0.6
@@ -18,16 +22,27 @@ script = ExtResource("place")
 position = Vector3(-2.85, 0.3, -1.42)
 shape = SubResource("BasketBase")
 
+[node name="Garden" type="Node" parent="."]
+script = ExtResource("garden")
+
 [node name="Scenery" type="Node3D" parent="."]
 
-[node name="Pot1" type="Marker3D" parent="Scenery"]
+[node name="Pot1" type="Node3D" parent="Scenery"]
+script = ExtResource("pot")
 position = Vector3(-3.25, 0, -3.71)
 
-[node name="Pot2" type="Marker3D" parent="Scenery"]
+[node name="Pot2" type="Node3D" parent="Scenery"]
+script = ExtResource("pot")
 position = Vector3(-1.12, 0, -3.71)
 
-[node name="Pot3" type="Marker3D" parent="Scenery"]
+[node name="Pot3" type="Node3D" parent="Scenery"]
+script = ExtResource("pot")
 position = Vector3(1.12, 0, -3.71)
 
-[node name="Pot4" type="Marker3D" parent="Scenery"]
+[node name="Pot4" type="Node3D" parent="Scenery"]
+script = ExtResource("pot")
 position = Vector3(3.25, 0, -3.71)
+
+[node name="Chest" type="Node3D" parent="Scenery"]
+script = ExtResource("chest")
+position = Vector3(-4.68, 0, -1.65)

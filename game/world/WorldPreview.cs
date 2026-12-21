@@ -12,6 +12,7 @@ internal sealed class WorldPreview
     internal bool KitchenSeen { get; private set; }
     internal bool CupAtHome { get; private set; }
     private FruitKind?[] _seats = [];
+    internal GardenState Garden { get; private set; }
     internal CanPlacement Can { get; private set; }
     internal CupSnapshot Cup { get; private set; }
 
@@ -23,6 +24,7 @@ internal sealed class WorldPreview
         KitchenSeen = state.Route.Visited(new(Location.Kitchen));
         Cup = state.Cup;
         Can = state.Can;
+        Garden = state.Garden;
         var choice = state.Route.InTransit ? state.Transfer : state.Choice;
         CupAtHome = Cup.Position == null && choice != MeadowChoice.Cup;
         FruitKind? reserved = choice >= MeadowChoice.Seat1 && !FruitSelection.Loose(choice)

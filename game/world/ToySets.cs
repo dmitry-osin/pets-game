@@ -48,8 +48,7 @@ internal sealed class ToySets(Node3D interior)
                 Prop(root, "bush", new(i * 1.65f, 0, -5.3f), 1.25f);
                 Prop(root, "flower", new(i * 1.65f + 0.44f, 0, -2.76f), 0.9f);
             }
-            if (place == Location.Pots) Pots(root);
-            else Orchard(root);
+            if (place == Location.Orchard) Orchard(root);
             return;
         }
         // The same room meshes are used for the cutaway and the playable interior.
@@ -72,18 +71,6 @@ internal sealed class ToySets(Node3D interior)
         float rise = place == Location.Bedroom ? 3.8f : 1.15f;
         Disc(root, Milk, new(0,-rise/2 - 0.1f,0), new(9.4f,rise,9.4f));
         Disc(root, Wood, new(0,-0.28f,0), new(9.86f,0.23f,9.86f));
-    }
-
-    internal void Pots(Node3D root)
-    {
-        for (int i = 1; i <= 4; i++)
-        {
-            var pot = root.GetNode<Node3D>("Pot" + i);
-            Disc(pot, "c5673d", new(0, 0.46f, 0), new(1.35f, 0.92f, 1.35f));
-            Disc(pot, "f18a5a", new(0, 0.9f, 0), new(1.54f, 0.21f, 1.54f));
-            Disc(pot, "814731", new(0, 1, 0), new(1.35f, 0.03f, 1.35f));
-            if (i == 1) Prop(pot, "bush", Vector3.Up, 0.94f);
-        }
     }
 
     internal void Orchard(Node3D root)

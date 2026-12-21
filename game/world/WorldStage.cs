@@ -8,6 +8,7 @@ namespace Pets;
 public partial class WorldStage : Node3D
 {
     private readonly HashSet<LocationView> _inactive = [];
+    internal PotGarden Garden { get; private set; } = null!;
     internal SpringView Spring { get; private set; } = null!;
     internal Pantry Stock { get; set; } = new();
     internal Cup Water { get; set; } = new();
@@ -56,6 +57,7 @@ public partial class WorldStage : Node3D
         Audio = GetNode<MeadowAudio>("MeadowAudio");
         Travel = GetNode<TravelDirector>("Travel");
         Layout = GetNode<WorldLayout>("Layout");
+        Garden = Layout.GetNode<PotGarden>("Pots/Garden");
         Spring = Layout.GetNode<SpringView>("Spring");
         Map = GetNode<WorldMap>("WorldMap");
         House = GetNode<HouseView>("HouseView");
@@ -64,6 +66,7 @@ public partial class WorldStage : Node3D
 
     public override void _Ready()
     {
+        Garden.Bind(this);
         _travel = Pet.GetNode<LeafTravel>("Travel");
         _play = Pet.GetNode<LeafBall>("BallPlay");
         _activity = Pet.GetNode<LeafActivity>("Activity");
