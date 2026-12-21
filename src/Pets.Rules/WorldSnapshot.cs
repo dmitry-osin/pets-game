@@ -6,7 +6,9 @@ public enum MeadowMode { Greeting, Explore, Close }
 public enum MeadowChoice
 {
     None, Cup, Seat1, Seat2, Seat3, Loose1, Loose2, Loose3, Loose4, Loose5, Loose6,
-    Loose7, Loose8, Loose9, Loose10, Loose11, Loose12, Loose13, Loose14
+    Loose7, Loose8, Loose9, Loose10, Loose11, Loose12, Loose13, Loose14,
+    Strawberry, Blueberry, Raspberry, Blackberry, RedCurrant, Gooseberry,
+    Mandarin, Lemon, Kiwi, Peach, Pineapple, Banana, Pear
 }
 
 public readonly record struct MeadowPoint(float X, float Z)
@@ -118,12 +120,13 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
         }
         if (selected == MeadowChoice.None) return true;
         if (Mode != MeadowMode.Explore) return false;
-        if (selected >= MeadowChoice.Loose1) return count > selected - MeadowChoice.Loose1;
+        if (FruitSelection.Loose(selected)) return count > selected - MeadowChoice.Loose1;
         var home = Route.Visited(new(Location.Kitchen)) ? Location.Kitchen : Location.Meadow;
         if (selected == MeadowChoice.Cup)
             return Route.InTransit ? Cup.Portions > 0 && !Cup.AtSink :
                 Cup.Position.HasValue || Route.Origin.Place == (Cup.Portions == 0 ? Location.Kitchen : home);
         if (Route.Origin.Spring || !PileView.AvailableAt(Route.Origin.Place, home == Location.Kitchen)) return false;
-        return pantry.Count(FruitKind.Apple) > selected - MeadowChoice.Seat1;
+        var kind = FruitSelection.Kind(selected);
+        return pantry.Count(kind) > (kind == FruitKind.Apple ? selected - MeadowChoice.Seat1 : 0);
     }
 }

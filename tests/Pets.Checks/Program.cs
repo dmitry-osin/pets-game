@@ -3,6 +3,9 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-22", TasteTests.TasteOnce),
+    ("02-22", TasteTests.ReturnBanana),
+    ("02-22", TasteTests.TravellingSelection),
     ("02-21", PileTests.PileBoundaries),
     ("02-21", PileTests.BasketOpen),
     ("02-21", PileTests.SharedReserve),

@@ -141,7 +141,7 @@ public partial class LeafGaze : Node
         _eyeTarget = _eyeTarget.MoveToward(aim, 7 * dt);
         _face.Look = _face.Look.Lerp(_eyeTarget, quick);
         _face.Interest = Mathf.Lerp(_face.Interest, interest, quick);
-        _pose.Feelers = _face.Look;
+        _pose.Feelers = _face.Look + Vector2.Right * (_face.TartShake * 3);
         _splashTime = Mathf.Max(0, _splashTime - dt);
         float twitch = Mathf.Sin(29 * _splashTime) * _splashTime;
         _pose.Alert = _face.Interest + 1.8f * twitch;
@@ -150,7 +150,7 @@ public partial class LeafGaze : Node
         _pose.Aim = _pose.Aim.Lerp(aim * Mathf.Lerp(1, lead, interest), follow);
         _pose.Lift = Mathf.Lerp(_pose.Lift, interest * lead, follow);
         _pose.Sniff = _face.Sniff;
-        _pose.Shake = Shake;
+        _pose.Shake = Shake + _face.TartShake;
         _pose.DrinkLift = Mathf.Lerp(_pose.DrinkLift, DrinkLift, quick);
         _pose.Reach = Mathf.Lerp(_pose.Reach, Reach, quick);
     }

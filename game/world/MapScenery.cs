@@ -12,7 +12,6 @@ internal sealed class MapScenery
     private readonly Node3D _land;
     private readonly List<Node3D> _trees = [];
     private readonly MeshInstance3D[] _ripples = new MeshInstance3D[6];
-    private readonly Node3D[] _apples = new Node3D[3];
     private readonly Node3D _ball, _basket, _cup;
     private readonly DirectionalLight3D _sun;
     private readonly Node3D _house;
@@ -64,8 +63,6 @@ internal sealed class MapScenery
         Prop(meadow, "mushroom", new(-4.4f,0,-3), 2.3f);
         _ball = Model(meadow,"ball/red_ball",Vector3.Zero,4.3f);
         _basket = Model(meadow,"care/basket",new(2.7f,0.23f,-1.2f),2.65f);
-        for (int i = 0; i < 3; i++)
-            _apples[i] = Model(meadow,"care/apple",new(2.7f+(i-1)*1.07f,i==1 ? 2.44f : 2,-1.2f),2.5f);
         _cup = Model(meadow,"care/cup",new(4.41f,0.88f,1.76f),2.85f);
     }
 
@@ -87,7 +84,7 @@ internal sealed class MapScenery
         preview.Kitchen(_house);
         _basket.Visible = !preview.KitchenSeen;
         _cup.Visible = preview.CupAtHome && _basket.Visible && preview.Cup.Portions > 0;
-        for (int i = 0; i < 3; i++) _apples[i].Visible = _basket.Visible && i < preview.Apples;
+        if (_basket.Visible) preview.FillBasket(_basket);
     }
 
     internal void Animate(float age)

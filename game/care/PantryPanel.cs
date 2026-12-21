@@ -11,13 +11,17 @@ public partial class PantryPanel : CanvasLayer
     private PantryTray _fruit = null!, _berries = null!;
     private Control _touch = null!;
     private Vector2 _press;
-    private bool _pressed, _outside;
+    private bool _outside;
+    private FruitKind? _pressed, _hover;
+    private readonly Texture2D[] _icons = new Texture2D[FruitLibrary.Kinds.Length];
     private float _elapsed;
     private int _side;
 
-    public Vector2 ApplePoint => _fruit.GlobalPosition + _fruit.Center * _fruit.Scale;
-    public string AppleCount => _fruit.Count;
-    internal bool Hovering { get; private set; }
+    public Vector2 ApplePoint => _fruit.Point(FruitKind.Apple) ?? _fruit.GlobalPosition + _fruit.Center * _fruit.Scale;
+    public string AppleCount => _fruit.Label(FruitKind.Apple);
+    internal bool Hovering => _hover.HasValue;
+
+    public Vector2 Point(int index) => _fruit.Point((FruitKind)index) ?? _berries.Point((FruitKind)index) ?? Vector2.Zero;
 
     public override void _Ready()
     {
@@ -27,14 +31,29 @@ public partial class PantryPanel : CanvasLayer
         _touch = GetNode<Control>("Touch");
         _fruit = GetNode<PantryTray>("Touch/Fruit");
         _berries = GetNode<PantryTray>("Touch/Berries");
-        var apple = GetNode<SubViewport>("Apple");
-        foreach (Node3D bite in apple.GetNode("Model").FindChildren("Bite*", "Node3D", false, false))
-            bite.Hide();
-        _fruit.Icon = apple.GetTexture();
+        if (_icons[0] == null) PrepareIcons();
         _berries.Berries = true;
         _touch.GuiInput += Handle;
         _touch.Resized += Layout;
         SetProcess(false);
+    }
+
+    private void PrepareIcons()
+    {
+        var stage = GetNode<SubViewport>("Icons");
+        // Render a single transparent sheet once. Every repeated fruit shares its tile.
+        var atlas = stage.GetTexture();
+        foreach (var kind in FruitLibrary.Kinds)
+        {
+            int i = (int)kind;
+            int x = i % 4, y = i / 4;
+            var model = FruitLibrary.Create(kind);
+            model.Position = new((x - 1.5f)*.6f, (1.5f - y)*.6f - .035f, 0);
+            model.RotationDegrees = new(12, -12, -5);
+            stage.AddChild(model);
+            _icons[i] = new AtlasTexture { Atlas = atlas, Region = new(x*256,y*256,256,256), FilterClip = true };
+        }
+        _fruit.Icons = _berries.Icons = _icons;
     }
 
     public override void _ExitTree()
@@ -46,11 +65,12 @@ public partial class PantryPanel : CanvasLayer
 
     internal void Open()
     {
-        var stock = _world.Stock.Count(FruitKind.Apple);
-        _fruit.Fill(PileView.For(stock), PileView.Label(stock));
-        GetNode<SubViewport>("Apple").RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        _fruit.Fill(_world.Stock);
+        _berries.Fill(_world.Stock);
+        GetNode<SubViewport>("Icons").RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         _elapsed = 0;
-        _pressed = _outside = Hovering = false;
+        _pressed = _hover = null;
+        _outside = false;
         _world.GetNode<Loupe>("Loupe").Hide();
         // Choose a side once. The targets must not drift when Leaf looks around.
         float face = _world.Camera.UnprojectPosition(_head.GlobalPosition).X / _touch.Size.X;
@@ -86,7 +106,8 @@ public partial class PantryPanel : CanvasLayer
     {
         _gaze.BasketAim = null;
         _world.GetNode<Loupe>("Loupe").Show();
-        _pressed = _outside = Hovering = false;
+        _pressed = _hover = null;
+        _outside = false;
         Hide();
         SetProcess(false);
     }
@@ -104,7 +125,10 @@ public partial class PantryPanel : CanvasLayer
     public override void _Notification(int what)
     {
         if (what == NotificationPaused || what == NotificationWMWindowFocusOut)
-            _pressed = _outside = false;
+        {
+            _pressed = null;
+            _outside = false;
+        }
     }
 
     private void Handle(InputEvent input)
@@ -113,27 +137,29 @@ public partial class PantryPanel : CanvasLayer
         var point = mouse.Position;
         var offset = point - _world.Camera.UnprojectPosition(_head.GlobalPosition);
         _gaze.BasketAim = (offset * new Vector2(1,-1) / (_touch.Size.Y * .44f)).LimitLength();
-        bool hit = _fruit.Hit(point);
-        if (hit && !Hovering) _world.Pet.GetNode<LeafFace>("Face").React("Smile");
-        Hovering = hit;
+        var hit = _fruit.Hit(point) ?? _berries.Hit(point);
+        if (hit != _hover && hit == FruitKind.Apple) _world.Pet.GetNode<LeafFace>("Face").React("Smile");
+        _hover = hit;
         _fruit.Lift(hit);
+        _berries.Lift(hit);
         if (input.IsActionPressed("primary"))
         {
             _press = point;
             _pressed = hit;
             _outside = !_fruit.Contains(point) && !_berries.Contains(point);
         }
-        else if (_pressed && point.DistanceTo(_press) > _touch.Size.Y * Gesture.MoveTolerance &&
+        else if (_pressed is { } held && point.DistanceTo(_press) > _touch.Size.Y * Gesture.MoveTolerance &&
                  input is InputEventMouseMotion)
         {
-            Choose(FruitKind.Apple);
+            Choose(held);
             _world.Pointer.DragFromPanel(point);
         }
         else if (input.IsActionReleased("primary"))
         {
-            if (_pressed && hit) Choose(FruitKind.Apple);
+            if (_pressed is { } picked && hit == picked) Choose(picked);
             else if (_outside) Close();
-            _pressed = _outside = false;
+            _pressed = null;
+            _outside = false;
         }
     }
 

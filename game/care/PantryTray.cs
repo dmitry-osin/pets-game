@@ -9,28 +9,67 @@ public partial class PantryTray : Control
     internal const float Width = 480;
     internal readonly Vector2 Center = new(240, 178);
     internal bool Berries { get; set; }
-    internal Texture2D? Icon { get; set; }
-    internal string Count { get; private set; } = "";
-    private PileSize _pile;
-    private float _lift;
-    private bool _raised;
+    internal Texture2D[] Icons { get; set; } = [];
+    private readonly System.Collections.Generic.List<Pile> _piles = new(8);
+    private sealed class Pile(FruitKind kind, PileSize size, string count)
+    {
+        public readonly FruitKind Kind = kind;
+        public readonly PileSize Size = size;
+        public readonly string Count = count;
+        public Rect2 Bounds;
+        public float Lift;
+    }
+    private FruitKind? _raised;
     private static readonly int[][] Rows = [[], [1], [2], [2,1], [3,2,1], [4,3,2,1]];
 
-    internal void Fill(PileSize pile, string count)
+    internal void Fill(Pantry stock)
     {
-        _pile = pile;
-        Count = count;
-        _lift = 0;
-        _raised = false;
+        _piles.Clear();
+        _raised = null;
+        foreach (var kind in FruitLibrary.Kinds)
+        {
+            if ((FruitCatalog.Get(kind).Plant == FruitPlant.BerryBush) != Berries) continue;
+            var count = stock.Count(kind);
+            if (!count.IsZero) _piles.Add(new(kind, PileView.For(count), PileView.Label(count)));
+        }
+        int columns = _piles.Count switch { <= 3 => _piles.Count, <= 4 => 2, <= 6 => 3, _ => 4 };
+        for (int i = 0; i < _piles.Count; i++)
+        {
+            float width = 412f / columns;
+            float height = columns == _piles.Count ? 252 : 126;
+            int row = i / columns;
+            int inRow = Mathf.Min(columns, _piles.Count - row*columns);
+            float x = Center.X + (i % columns - inRow*.5f)*width;
+            _piles[i].Bounds = new(x, 64 + row*height, width, height);
+        }
         QueueRedraw();
     }
 
     private Vector2 Local(Vector2 point) => (point - GlobalPosition) / Scale;
     internal bool Contains(Vector2 point) => new Rect2(0, -52, Width, 420).HasPoint(Local(point));
-    internal bool Hit(Vector2 point) => _pile != PileSize.Hidden &&
-        new Rect2(70, 45, 340, 280).HasPoint(Local(point));
+    internal string Label(FruitKind kind)
+    {
+        foreach (var pile in _piles)
+            if (pile.Kind == kind) return pile.Count;
+        return "0";
+    }
 
-    internal void Lift(bool raised)
+    internal Vector2? Point(FruitKind kind)
+    {
+        foreach (var pile in _piles)
+            if (pile.Kind == kind) return GlobalPosition + pile.Bounds.GetCenter()*Scale;
+        return null;
+    }
+
+    internal FruitKind? Hit(Vector2 point)
+    {
+        var local = Local(point);
+        foreach (var pile in _piles)
+            if (pile.Bounds.HasPoint(local)) return pile.Kind;
+        return null;
+    }
+
+    internal void Lift(FruitKind? raised)
     {
         if (_raised == raised) return;
         _raised = raised;
@@ -39,10 +78,15 @@ public partial class PantryTray : Control
 
     public override void _Process(double delta)
     {
-        float goal = _raised ? 1 : 0;
-        _lift = Mathf.MoveToward(_lift, goal, (float)delta * 7);
+        bool moving = false;
+        foreach (var pile in _piles)
+        {
+            float goal = _raised == pile.Kind ? 1 : 0;
+            pile.Lift = Mathf.MoveToward(pile.Lift, goal, (float)delta * 7);
+            moving |= pile.Lift != goal;
+        }
         QueueRedraw();
-        if (_lift == goal) SetProcess(false);
+        SetProcess(moving);
     }
 
     private void Box(Rect2 rect, int radius, Color color)
@@ -84,15 +128,7 @@ public partial class PantryTray : Control
             }
         }
         Badge();
-        if (_lift > 0)
-        {
-            Spark(new(89, 133), 19*_lift);
-            Spark(new(380, 172), 15*_lift);
-            Spark(new(355, 93), 10*_lift);
-        }
-        if (_pile == PileSize.Hidden) return;
-        Apples();
-        Counter();
+        foreach (var pile in _piles) DrawPile(pile);
     }
 
     private void Spark(Vector2 center, float r)
@@ -120,70 +156,61 @@ public partial class PantryTray : Control
         Dot(c, 46, Berries ? new("eb7893") : new("89be4a"));
         for (int i = 0; i < 24; i++)
             DrawArc(c, 41, i*Mathf.Tau/24, (i+.55f)*Mathf.Tau/24, 4, new("fff2cc"), 2, true);
-        if (!Berries)
-        {
-            DrawTextureRect(Icon!, new(c - Vector2.One*35, Vector2.One*70), false);
-            return;
-        }
-        for (int i = 0; i < 17; i++)
-            Dot(c + new Vector2(0, -6 + 1.7f*i), 21-i*.92f, new("be2436"));
-        for (int i = 0; i < 13; i++)
-            Dot(c + new Vector2(-2, -5 + 1.65f*i), 19-i*.88f, new("fa4541"));
-        Dot(c + new Vector2(-11, -9), 4, new("ff8774"));
-        for (int i = 0; i < 5; i++)
-        {
-            var tip = c + Vector2.Up*16 + Vector2.Up.Rotated((i-2)*1.13f)*15;
-            DrawLine(c + Vector2.Up*16, tip, new("388431"), 9, true);
-            Dot(tip, 4.5f, new("388431"));
-            DrawLine(c + Vector2.Up*19, tip, new("8dce3f"), 4, true);
-        }
-        for (int i = 0; i < 3; i++)
-        for (int j = 0; j < 3-i; j++)
-            Dot(c + new Vector2((j - 1 + .5f*i)*10, i*10-3), 2.2f, new("ffed9a"));
+        var icon = Icons[(int)(Berries ? FruitKind.Strawberry : FruitKind.Apple)];
+        DrawTextureRect(icon, new(c - Vector2.One*35, Vector2.One*70), false);
     }
 
-    private void Apples()
+    private void DrawPile(Pile pile)
     {
-        var rows = Rows[(int)_pile];
-        float side = rows.Length switch { 1 => 161, 2 => 121, 3 => 95, _ => 77 };
-        float step = side*.72f;
-        float bottom = 163 + (rows.Length-1)*step*.31f;
+        var bounds = pile.Bounds;
+        var center = bounds.GetCenter();
+        var rows = Rows[(int)pile.Size];
+        float unit = Mathf.Min(bounds.Size.Y / 252, bounds.Size.X / 210);
+        float side = unit * (rows.Length switch { 1 => 161, 2 => 121, 3 => 95, _ => 77 });
+        side = Mathf.Min(side, (bounds.Size.X - 10) / (1 + (rows[0]-1)*.72f));
+        float step = Mathf.Min(side*.72f, (bounds.Size.X - 10) / rows[0]);
+        float bottom = center.Y + (rows.Length-1)*side*.223f - unit*28;
         float shadow = rows[0]*step*.48f;
-        Box(new(240-shadow, bottom+step*.34f, 2*shadow, 24), 12, new("94482035"));
+        Box(new(center.X-shadow, bottom+side*.24f, 2*shadow, 24*unit), 12, new("94482035"));
+        if (pile.Lift > 0)
+        {
+            Spark(center + new Vector2(-85,-43)*unit, 17*unit*pile.Lift);
+            Spark(center + new Vector2(79,-61)*unit, 14*unit*pile.Lift);
+        }
         for (int row = rows.Length-1; row >= 0; row--)
         for (int j = 0; j < rows[row]; j++)
         {
             float x = j - (rows[row]-1)*.5f;
-            var at = new Vector2(240 + x*step, bottom - row*step*.62f - _lift*12);
+            var at = new Vector2(center.X + x*step, bottom - row*side*.446f - pile.Lift*12*unit);
             DrawSetTransform(at, x*.16f);
-            DrawTextureRect(Icon!, new(Vector2.One*(-side/2), Vector2.One*side), false);
+            DrawTextureRect(Icons[(int)pile.Kind], new(Vector2.One*(-side/2), Vector2.One*side), false);
         }
         DrawSetTransform(Vector2.Zero);
+        Counter(pile.Count, center + Vector2.Down*91*unit, unit, bounds.Size.X-12);
     }
 
-    private void Counter()
+    private void Counter(string count, Vector2 center, float unit, float available)
     {
         var font = ThemeDB.FallbackFont;
         const int size = 76;
-        var width = font.GetStringSize(Count, fontSize:size).X;
-        float scale = Mathf.Min(.5f, 304/width);
-        float half = Mathf.Clamp(width*scale*.5f+32, 54, 190);
-        var c = new Vector2(240,281);
+        float width = font.GetStringSize(count, fontSize:size).X;
+        float half = Mathf.Clamp(width*.25f+32, 54, available*.5f/unit-6);
+        float scale = Mathf.Min(.5f, (2*half-38)/width);
         Vector2[] edge = new Vector2[32];
         for (int i = 0; i < edge.Length; i++)
         {
             float a = i*Mathf.Tau/edge.Length;
-            edge[i] = c + new Vector2(half*Mathf.Cos(a), 34*Mathf.Sin(a)*(1-.55f*Mathf.Pow(Mathf.Abs(Mathf.Cos(a)),6)));
+            edge[i] = new(half*Mathf.Cos(a), 34*Mathf.Sin(a)*(1-.55f*Mathf.Pow(Mathf.Abs(Mathf.Cos(a)),6)));
         }
-        DrawSetTransform(Vector2.Down*5);
+        DrawSetTransform(center+Vector2.Down*(5*unit),0,Vector2.One*unit);
         DrawColoredPolygon(edge, new("a35523"));
-        DrawSetTransform(Vector2.Zero);
+        DrawSetTransform(center,0,Vector2.One*unit);
         DrawColoredPolygon(edge, new("ffce79"));
         DrawPolyline([.. edge,edge[0]], new("995028"), 4, true);
-        DrawLine(c+new Vector2(half-2,0), c+new Vector2(half+12,6), new("995028"),6,true);
-        DrawArc(c+new Vector2(0,half*2-27),half*2,4.51f,4.91f,24,new("ffeaab"),3,true);
-        DrawSetTransform(c,0,Vector2.One*scale);
-        DrawString(font, new(-width/2,(font.GetAscent(size)-font.GetDescent(size))*.5f), Count,
+        DrawLine(new(half-2,0), new(half+12,6), new("995028"),6,true);
+        DrawArc(new(0,half*2-27),half*2,4.51f,4.91f,24,new("ffeaab"),3,true);
+        DrawSetTransform(center,0,Vector2.One*scale*unit);
+        DrawString(font, new(-width/2,(font.GetAscent(size)-font.GetDescent(size))*.5f), count,
             fontSize:size,modulate:new("582b17"));
         DrawSetTransform(Vector2.Zero);
     }

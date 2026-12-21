@@ -1,4 +1,5 @@
 using Godot;
+using Pets.Rules;
 using System.Collections.Generic;
 
 namespace Pets;
@@ -53,6 +54,18 @@ public partial class LeafFace : Node
     private float _surprised = 1;
     private float _happy = 2;
     private float _sniff = 1;
+    private float _tasteAge = 2;
+    private Flavor _flavor;
+    internal float TartShake { get; private set; }
+
+    internal void Taste(Flavor flavor)
+    {
+        _flavor = flavor;
+        _tasteAge = 0;
+        React("Smile");
+        if (flavor == Flavor.Sweet) Voice.PlayCue("purr");
+        if (flavor == Flavor.Sour) Voice.PlayCue("snuffle");
+    }
     internal Voice Voice { get; private set; } = null!;
 
     internal float Repose;
@@ -105,16 +118,21 @@ public partial class LeafFace : Node
         if (_blinkIn < -0.22f)
             _blinkIn = (float)GD.RandRange(2.6, 4.8);
 
-        float closed = Pulse(-_blinkIn, 0.09f, 0.13f);
+        _tasteAge += dt;
+        float savor = Pulse(_tasteAge, .24f, .66f);
+        float wrinkle = Mathf.Max(Wrinkle, _flavor == Flavor.Sour ? savor : 0);
+        TartShake = _flavor == Flavor.Sour ? .14f * savor * Mathf.Sin(30 * _tasteAge) : 0;
+        float lick = Mathf.Max(Lick, _flavor == Flavor.Juicy ? Pulse(_tasteAge - .36f, .2f, .31f) : 0);
+        float closed = Mathf.Max(Pulse(-_blinkIn, 0.09f, 0.13f), _flavor == Flavor.Sweet ? savor : 0);
         closed = Mathf.Max(closed, Mathf.Max(Squint, Contentment));
         closed = Mathf.Max(closed, Repose * 0.78f);
         _lids.Set(closed);
         // Keep lateral fixation while the lids lower. Only the vertical
         // offset must collapse with the height of the iris.
-        var gaze = Look.Lerp(TipLook, Mathf.Abs(TipLook.Y)) * (1 - Wrinkle);
+        var gaze = Look.Lerp(TipLook, Mathf.Abs(TipLook.Y)) * (1 - wrinkle);
         gaze.Y *= 1 - closed;
-        float left = gaze.X - Wrinkle;
-        float right = gaze.X + Wrinkle;
+        float left = gaze.X - wrinkle;
+        float right = gaze.X + wrinkle;
         _leftOut.Set(Mathf.Max(left, 0));
         _leftIn.Set(Mathf.Max(-left, 0));
         _rightIn.Set(Mathf.Max(right, 0));
@@ -126,19 +144,20 @@ public partial class LeafFace : Node
         float smile = Pulse(_happy += dt, 0.24f, 0.88f);
         smile = Mathf.Max(smile, Mathf.Max(Repose * 0.7f, Mathf.Max(Contentment, Laugh)));
         surprise *= 1 - smile;
-        float free = Mathf.Max(0, 1 - Nibble - Chew - Lick - Sip);
+        float chew = Chew * (1 - lick) * (1 - .66f * savor);
+        float free = Mathf.Max(0, 1 - Nibble - chew - lick - Sip);
         _surprise.Set(surprise * free);
         _smile.Set(smile * (1 - surprise) * free);
         _open.Set(Nibble);
-        _chew.Set(Chew);
+        _chew.Set(chew);
         _puff.Set(Puff);
-        _lick.Set(Lick);
+        _lick.Set(lick);
         _sip.Set(Sip);
         _brows.Set(Mathf.Max(surprise, Mathf.Max(Interest * 0.52f, Laugh * 0.7f)));
         _sniff += dt;
         Sniff = Pulse(_sniff, 0.11f, 0.15f) + Pulse(_sniff - 0.28f, 0.11f, 0.18f);
         _nose.Position = _rest + new Vector3(0, -0.016f, 0.012f) * Sniff
-            + new Vector3(0, 0.012f, 0.026f) * Wrinkle;
+            + new Vector3(0, 0.012f, 0.026f) * wrinkle;
     }
 
     private static float Pulse(float time, float peak, float decay) =>

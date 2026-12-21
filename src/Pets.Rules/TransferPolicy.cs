@@ -43,10 +43,11 @@ public sealed class TransferOrder(Location origin, MeadowChoice choice)
         if (_delivered || ticket == 0 || ticket != _ticket || Choice < MeadowChoice.Seat1) return null;
         _delivered = true;
         Guid id;
-        if (Choice < MeadowChoice.Loose1)
+        if (!FruitSelection.Loose(Choice))
         {
-            if (!stock.Reserve(FruitKind.Apple)) return null;
-            id = stock.Take(FruitKind.Apple, _destination);
+            var kind = FruitSelection.Kind(Choice);
+            if (!stock.Reserve(kind)) return null;
+            id = stock.Take(kind, _destination);
         }
         else
         {

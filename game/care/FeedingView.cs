@@ -22,6 +22,7 @@ public partial class FeedingView : MeshInstance3D
     private Node3D _mouth = null!, _nose = null!, _head = null!;
     private WorldStage _world = null!;
     private Serving _portion;
+    private Flavor? _afterSwallow;
     private Vector3 _start;
     private Vector2 _grip;
     private float _time, _duration, _heartsAge = 1, _lickAge = 1;
@@ -203,14 +204,23 @@ public partial class FeedingView : MeshInstance3D
         var target = Socket(1 - reach);
         var position = _start.Lerp(target, Mathf.SmoothStep(0, 0.50f, t));
         _basket.Chosen.GlobalPosition = position;
+        if (t >= .37f) _basket.Peel();
+        var fruit = _basket.Chosen;
+        var kind = fruit.Kind;
+        int before = fruit.Remaining;
         if (t < 1 || !TakePortion()) return;
-        _sound.PlayAt("crunch", _mouth.GlobalPosition);
+        var reaction = Taste.AtBite(kind, before);
+        bool tiny = FruitCatalog.Get(kind).Bites == 1;
+        if (tiny) _afterSwallow = reaction.Taste;
+        else if (reaction.Taste is { } flavor) _face.Taste(flavor);
+        _sound.PlayAt(tiny ? "chew" : "crunch", _mouth.GlobalPosition);
         if (_last)
         {
             _meal.Withdraw();
             _travel.FaceTreat(false);
         }
-        if (_first || _last)
+        // Favorite food still earns hearts on a renewed offer, without replaying the taste.
+        if (reaction.Hearts || ((_first || _last) && FruitCatalog.Get(kind).Favorite))
         {
             _heartsAge = 0;
             _face.Voice.PlayCue("apple");
@@ -309,9 +319,16 @@ public partial class FeedingView : MeshInstance3D
         _meal.Finish(_portion.Token);
         _face.Puff = _face.Chew = _gaze.Reach = 0;
         _gaze.DrinkLift = _face.Sip = 0;
-        if (_last && !Drinking && !Serving)
-            _lickAge = 0;
-        _face.React("Smile");
+        if (_afterSwallow is { } flavor)
+        {
+            _afterSwallow = null;
+            _face.Taste(flavor);
+        }
+        else
+        {
+            if (_last && !Drinking && !Serving) _lickAge = 0;
+            _face.React("Smile");
+        }
         if (Serving)
             Begin();
     }

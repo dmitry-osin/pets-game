@@ -11,7 +11,7 @@ internal sealed class WorldPreview
     internal MeadowPoint Ball { get; private set; }
     internal bool KitchenSeen { get; private set; }
     internal bool CupAtHome { get; private set; }
-    internal int Apples { get; private set; }
+    private FruitKind?[] _seats = [];
     internal CupSnapshot Cup { get; private set; }
 
     internal void Refresh(WorldSnapshot state)
@@ -23,9 +23,33 @@ internal sealed class WorldPreview
         Cup = state.Cup;
         var choice = state.Route.InTransit ? state.Transfer : state.Choice;
         CupAtHome = Cup.Position == null && choice != MeadowChoice.Cup;
-        var count = Pantry.Restore(state.Basket).Count(FruitKind.Apple);
-        if (choice is >= MeadowChoice.Seat1 and <= MeadowChoice.Seat3) count--;
-        Apples = (int)System.Numerics.BigInteger.Min(3, count);
+        FruitKind? reserved = choice >= MeadowChoice.Seat1 && !FruitSelection.Loose(choice)
+            ? FruitSelection.Kind(choice) : null;
+        _seats = FruitLibrary.Seats(Pantry.Restore(state.Basket), reserved);
+    }
+
+    internal void FillBasket(Node3D basket)
+    {
+        for (int i = 0; i < _seats.Length; i++)
+        {
+            var name = $"Treat{i}";
+            var slot = basket.GetNodeOrNull<FruitView>(name);
+            if (_seats[i] is not { } kind)
+            {
+                slot?.Hide();
+                continue;
+            }
+            if (slot == null)
+            {
+                slot = FruitLibrary.Create(kind);
+                slot.Name = name;
+                slot.Position = new((i-1)*.39f, i==1 ? .84f : .69f, 0);
+                basket.AddChild(slot);
+            }
+            else if (slot.Kind != kind)
+                slot.Show(kind, FruitCatalog.Get(kind).Bites, false);
+            slot.Visible = true;
+        }
     }
 
     internal void Kitchen(Node3D cottage)
@@ -40,13 +64,11 @@ internal sealed class WorldPreview
             set.Name = "Furniture";
             var seat = set.GetNode<Node3D>("PantryTable/BasketSeat");
             MapScenery.Model(seat, "care/basket", Vector3.Zero, 1);
-            for (int i = 0; i < 3; i++)
-                MapScenery.Model(seat, "care/apple", new((i-1)*.39f, i==1 ? .84f : .69f, 0), 1);
             MapScenery.Model(set, "care/cup", Vector3.Zero, 1).Name = "Mug";
         }
         var basket = set.GetNode<Node3D>("PantryTable/BasketSeat");
         basket.Visible = KitchenSeen;
-        for (int i = 0; i < 3; i++) basket.GetChild<Node3D>(i+1).Visible = i < Apples;
+        if (KitchenSeen) FillBasket(basket);
         var mug = set.GetNode<Node3D>("Mug");
         mug.Visible = CupAtHome && (KitchenSeen || Cup.Portions == 0);
         mug.GlobalPosition = set.GetNode<Node3D>(Cup.AtSink ? "Daisy/Dock" : "PantryTable/MugSeat").GlobalPosition;
