@@ -173,13 +173,14 @@ public partial class CupView : Node3D
             _drop = _basket.Landing(ground.Value, true);
     }
 
-    internal void Drag(Vector2 point)
+    internal void Drag(Vector2 point, bool park = false)
     {
         Sink?.RemoveCup();
         _glow.Pet = null;
-        Choosing = Dragging = _preview = true;
+        Choosing = Dragging = true;
+        _preview = !park;
         _fall = 1;
-        Model.GlobalTransform = new(Basis.Identity, _basket.Hand(point, true, out _drop));
+        Model.GlobalTransform = new(Basis.Identity, _basket.Hand(point, true, out _drop, park));
         if (Model.GlobalPosition.DistanceSquaredTo(_lastSlosh) > .64f)
         {
             _lastSlosh = Model.GlobalPosition;
@@ -195,6 +196,14 @@ public partial class CupView : Node3D
         Cancel();
     }
 
+    internal void LowerAtEdge()
+    {
+        _start = Model.GlobalPosition;
+        _from = Model.GlobalBasis;
+        _fall = 0;
+        Cancel();
+    }
+
     internal void Cancel(bool immediately = false)
     {
         if (!Choosing)
@@ -203,6 +212,7 @@ public partial class CupView : Node3D
             _rest = _drop + Vector3.Up * Height;
         _area.DroppedCup = _rest == _home || Sink?.Docked == true ? null : _rest;
         Choosing = Dragging = _preview = false;
+        _glow.Mesh.ClearSurfaces();
         if (immediately)
         {
             _grasp = 0;

@@ -38,9 +38,34 @@ public partial class PointerRouter : Node
     private int _apple;
 
     public Target Selected => Cup is { Choosing: true } cup ? cup.Target : Basket?.Selected ?? default;
-    // A confirmed selection survives. A physical drag or an offer at the mouth never resumes.
-    internal MeadowChoice Choice => Cup is { Choosing: true, CanPick: true, Dragging: false, Serving: false }
-        ? MeadowChoice.Cup : Basket?.Choice ?? MeadowChoice.None;
+    // An interrupted edge transfer restores a selection, never a mouse press.
+    private bool _resumed;
+    internal MeadowChoice Choice
+    {
+        get
+        {
+            if ((Cup?.Dragging == true || Basket?.Dragging == true) && Pages?.OverEdge != true)
+                return MeadowChoice.None;
+            return Cup is { Choosing: true, CanPick: true, Serving: false }
+                ? MeadowChoice.Cup : Basket?.Choice ?? MeadowChoice.None;
+        }
+    }
+
+    internal void ResumeItem(Vector2 point)
+    {
+        var owner = Selected;
+        if (owner.Kind != TargetKind.Object || _gesture.Active) return;
+        _holdingCup = owner == Cup?.Target;
+        _apple = Basket?.Identify(owner) ?? 0;
+        _press = _lastPoint = point;
+        long now = (long)Time.GetTicksMsec();
+        _speed.Reset(now);
+        _gesture.ResumeDrag(owner, now);
+        _resumed = true;
+        CurrentIntent = Intent.Drag;
+        _camera.SetInteraction(true);
+        SetProcess(true);
+    }
     internal bool WideView => !_camera.View.Close && !_camera.Transitioning;
 
     internal bool LeafCovers(Vector3 point)
@@ -349,17 +374,30 @@ public partial class PointerRouter : Node
 
         if (_gesture.Moved)
         {
-            bool dock = _holdingCup && Cup?.Sink?.AtDock(point) == true;
-            bool near = !dock && _feeding.NearMouth(point);
+            if (_resumed && point.DistanceTo(_press) * _scale > Gesture.MoveTolerance) _resumed = false;
+            bool edge = Pages?.AtLeaf(point) == true;
+            bool dock = !edge && !_resumed && _holdingCup && Cup?.Sink?.AtDock(point) == true;
+            bool near = !edge && !_resumed && !dock && _feeding.NearMouth(point);
             if (!near || released)
                 _feeding.Withdraw();
             if (!_feeding.Serving)
             {
                 if (_holdingCup)
-                    _feeding.Cup.Drag(point);
+                    _feeding.Cup.Drag(point, edge && !released);
                 else
-                    _feeding.Basket.Drag(_apple, point);
+                    _feeding.Basket.Drag(_apple, point, edge && !released);
+                if (edge)
+                {
+                    var model = _holdingCup ? _feeding.Cup.Model : _feeding.Basket.Chosen;
+                    model.GlobalPosition = _camera.ProjectPosition(Pages!.ItemPoint(point), 9.4f);
+                }
             }
+            if (!near && !dock && Pages?.TrackItem(point, _holdingCup) == true)
+            {
+                if (released) Pages.EndEdge();
+                return;
+            }
+            if (near || dock) Pages?.EndEdge();
             if (dock && released)
             {
                 _feeding.Cup.Dock();
@@ -375,16 +413,19 @@ public partial class PointerRouter : Node
     private void ReleaseTreat()
     {
         if (_feeding == null) return;
+        bool gentle = Pages?.EndEdge() == DropPolicy.Origin;
         if (_holdingCup)
         {
-            if (_feeding.Cup.Dragging)
+            if (_feeding.Cup.Dragging && gentle)
+                _feeding.Cup.LowerAtEdge();
+            else if (_feeding.Cup.Dragging)
                 _feeding.Cup.Cancel();
             else
                 _feeding.Cup.Click();
             return;
         }
         if (_feeding.Basket.Dragging)
-            _feeding.Basket.Release();
+            _feeding.Basket.Release(gentle);
         else
             _feeding.Basket.Click(_apple);
     }
@@ -457,7 +498,9 @@ public partial class PointerRouter : Node
         if (!CapturingVisitor)
         {
             _feeding?.Withdraw();
+            bool keepCup = interrupted && Pages?.OverEdge == true && Cup?.Dragging == true;
             if (!interrupted || Cup?.Dragging == true) Cup?.Cancel(immediately: interrupted);
+            if (keepCup) Cup!.Click();
             Basket?.Cancel(retain: interrupted);
         }
         _gesture.Cancel();
@@ -468,6 +511,8 @@ public partial class PointerRouter : Node
 
     private void EndCapture()
     {
+        _resumed = false;
+        if (Pages?.HoldingInTransit == false) Pages.EndEdge();
         Pages?.CancelSwipe();
         PageOwner = false;
         CapturingVisitor = false;

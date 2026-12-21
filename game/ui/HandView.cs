@@ -165,7 +165,9 @@ public partial class HandView : CanvasLayer
             target = new(TargetKind.Panel, _router.House.GetInstanceId());
         if (!GetTree().Paused && _router.Map is { Opened: true } atlas && atlas.Hit(_point) >= 0)
             target = new(TargetKind.Panel, atlas.GetInstanceId());
-        ShowGesture(intent, target);
+        if (_router.Pages?.HoldingInTransit == true)
+            ShowGesture(Intent.Drag, new(TargetKind.Object, 0));
+        else ShowGesture(intent, target);
 
         var size = GetViewport().GetVisibleRect().Size;
         float side = Mathf.Clamp(size.Y * 0.078f, 50, 124);

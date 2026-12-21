@@ -15,10 +15,13 @@ var head: Node3D
 func _initialize() -> void:
     run.call_deferred()
 
+var suite := "02-19/Transfer"
+var captures := {}
+
 func check(ok: bool, label: String) -> void:
     if ok: return
     failures += 1
-    printerr("FAIL 02-19/", label)
+    printerr("FAIL ", suite, "/", label)
 
 func frames(count: int) -> void:
     for i in count:
@@ -75,6 +78,14 @@ func run() -> void:
     kitchen = world.get_node("Layout/Kitchen")
     atlas = world.get_node("WorldMap")
     head = world.get_node("Target").find_child("Head", true, false)
+    await exercise(previous)
+    for label in captures:
+        captures[label].save_png(folder.path_join(label+".png"))
+    print(suite," failures=", failures)
+    await preload("AudioDrain.gd").finish(self)
+    quit(1 if failures else 0)
+
+func exercise(previous: Dictionary) -> void:
     if folder.contains("apple19"):
         await apple_trip(previous)
     elif folder.contains("preview19"):
@@ -91,14 +102,12 @@ func run() -> void:
         await arrow_trip()
     else:
         await local_only()
-    print("02-19/Transfer failures=", failures)
-    await preload("AudioDrain.gd").finish(self)
-    quit(1 if failures else 0)
 
 func shot(label: String) -> void:
     if DisplayServer.get_name() == "headless": return
     await RenderingServer.frame_post_draw
-    root.get_texture().get_image().save_png(folder.path_join(label+".png"))
+    # Encoding a PNG synchronously can push a real-time gesture past its threshold.
+    captures[label] = root.get_texture().get_image()
 
 func mug(place: Node) -> Vector2:
     return camera.unproject_position(place.get_node("Cup/Mug").global_position)

@@ -101,6 +101,13 @@ public sealed class Gesture
         Moved = false;
     }
 
+    public void ResumeDrag(Target target, long ms)
+    {
+        Begin(target, ms);
+        Moved = true;
+        _intent = Intent.Drag;
+    }
+
     public Intent Advance(long ms, float distance, bool released)
     {
         if (!Active)

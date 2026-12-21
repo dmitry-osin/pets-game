@@ -48,6 +48,7 @@ public partial class BasketView : Node3D
     internal bool Dragging => _dragging;
     private readonly List<MeshInstance3D>[] _contents = [[], [], []];
     private float _fade;
+    private Tween? _settling;
 
     internal IEnumerable<Node3D> Outside
     {
@@ -94,7 +95,7 @@ public partial class BasketView : Node3D
     {
         get
         {
-            if (!Choosing || Dragging || Serving) return MeadowChoice.None;
+            if (!Choosing || Serving) return MeadowChoice.None;
             int seat = System.Array.IndexOf(_seats, _chosen);
             if (seat >= 0)
             {
@@ -300,6 +301,11 @@ public partial class BasketView : Node3D
 
     private void Choose(int id)
     {
+        if (_settling?.IsValid() == true)
+        {
+            _settling.CustomStep(1);
+            _settling.Kill();
+        }
         Cancel();
         _chosen = id;
         _home = _fruit[id].GlobalPosition;
@@ -320,7 +326,7 @@ public partial class BasketView : Node3D
         return true;
     }
 
-    internal void Drag(int id, Vector2 point)
+    internal void Drag(int id, Vector2 point, bool park = false)
     {
         bool extracted = false;
         if (!_dragging)
@@ -331,12 +337,12 @@ public partial class BasketView : Node3D
             _dragging = true;
         }
         _glow.Pet = null;
-        _preview = true;
-        Chosen.GlobalPosition = Hand(point, false, out _drop);
+        _preview = !park;
+        Chosen.GlobalPosition = Hand(point, false, out _drop, park);
         if (extracted) StockChanged?.Invoke();
     }
 
-    internal Vector3 Hand(Vector2 point, bool cup, out Vector3 drop)
+    internal Vector3 Hand(Vector2 point, bool cup, out Vector3 drop, bool park = false)
     {
         // Carry in front of the scenery. Near the bottom of the viewport
         // shorten the ray so that the fruit never passes through the ground.
@@ -345,7 +351,8 @@ public partial class BasketView : Node3D
         var origin = _camera.ProjectRayOrigin(screen);
         var floor = new Plane(Vector3.Up, _area.GlobalPosition.Y);
         var aim = floor.IntersectsRay(origin, ray) ?? origin + ray * 30;
-        drop = Landing(aim, cup);
+        // A suspended drag is saved beside the pet. A deliberate drop uses the floor under the cursor.
+        drop = Landing(park ? GetParent<LocationView>().Stage.Pet.GlobalPosition + new Vector3(1, 0, .6f) : aim, cup);
         var lift = new Plane(Vector3.Up, _area.GlobalPosition.Y + 0.52f);
         var hand = lift.IntersectsRay(origin, ray);
         float depth = hand.HasValue ? Mathf.Min(9.4f, -_camera.ToLocal(hand.Value).Z) : 9.4f;
@@ -395,7 +402,17 @@ public partial class BasketView : Node3D
         if (extracted) StockChanged?.Invoke();
     }
 
-    internal void Release() => Cancel();
+    internal void Release(bool gently = false)
+    {
+        if (!gently) { Cancel(); return; }
+        var model = Chosen;
+        var start = model.Position;
+        Cancel();
+        var end = model.Position;
+        model.Position = start;
+        _settling = model.CreateTween();
+        _settling.TweenProperty(model, "position", end, .24).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+    }
 
     internal void Cancel(bool retain = false)
     {
@@ -404,6 +421,7 @@ public partial class BasketView : Node3D
         if (_dragging)
             _home = _drop + Vector3.Up * RestHeight;
         _dragging = _preview = false;
+        _glow.Mesh.ClearSurfaces();
         _fruit[_chosen].GlobalPosition = _home + Vector3.Up * (retain ? 0.10f : 0);
         if (retain)
             return;

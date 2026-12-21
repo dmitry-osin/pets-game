@@ -17,6 +17,10 @@ public partial class WorldHud : CanvasLayer
     private float _width;
     private long _trip;
     private bool _steering;
+    private EdgeRing _edge = null!;
+    private bool _leftAllowed = true, _rightAllowed = true;
+    internal bool OverEdge => _edge.Tracking;
+    internal bool HoldingInTransit => _edge.Travelling;
 
     internal bool Tracking => _page.Active;
     private bool Available => _world.Pointer.CanProcess() && _world.Pointer.WideView || _trip != 0;
@@ -35,6 +39,8 @@ public partial class WorldHud : CanvasLayer
         _right = GetNode<TextureButton>("Next");
         _left.Pressed += Previous;
         _right.Pressed += Next;
+        _edge = new EdgeRing { Name = "EdgeRing", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        AddChild(_edge);
         GetViewport().SizeChanged += Layout;
         Layout();
     }
@@ -49,6 +55,7 @@ public partial class WorldHud : CanvasLayer
 
     private void Unbind()
     {
+        EndEdge();
         _world.TreeExiting -= Unbind;
         _world.Travel.Stopped -= ShowStop;
         _world.Pointer.Pages = null;
@@ -115,10 +122,50 @@ public partial class WorldHud : CanvasLayer
         if (trip != 0) _trip = trip;
     }
 
+    internal bool AtLeaf(Vector2 point) => _edge.Side(point, _left, _right) != 0;
+
+    // Keep the item visible just inside the button, even at the last screen pixel.
+    internal Vector2 ItemPoint(Vector2 point)
+    {
+        int side = _edge.Side(point, _left, _right);
+        if (side == 0) return point;
+        var leaf = side < 0 ? _left : _right;
+        return new(leaf.Position.X + leaf.Size.X * (.5f - side * .99f), point.Y);
+    }
+
+    internal bool TrackItem(Vector2 point, bool cup)
+    {
+        var current = _world.Travel.Current;
+        var kind = cup ? ItemKind.Cup : ItemKind.Fruit;
+        bool Allowed(int side) => TransferPolicy.Resolve(kind, WorldRoute.Step(current, side),
+            _world.Water.Remaining) == TransferResult.Carry;
+        _leftAllowed = Allowed(-1);
+        _rightAllowed = Allowed(1);
+        int direction = _edge.Track(point, _left, _right, _leftAllowed, _rightAllowed);
+        _world.Camera.PanPage(_edge.Preview);
+        if (direction == 0) return false;
+
+        // BeginTravel releases the old gesture synchronously. Keep the physical
+        // press here until it is released or handed to the destination router.
+        _trip = _world.Travel.Page(direction);
+        if (_trip == 0) EndEdge();
+        return _trip != 0;
+    }
+
+    internal DropPolicy EndEdge()
+    {
+        _leftAllowed = _rightAllowed = true;
+        if (_edge.Tracking) _world.Camera.PanPage(0);
+        return _edge.Release();
+    }
+
     private void ShowStop(Location location, bool spring, bool firstVisit)
     {
         _trip = 0;
         _world.Camera.PanPage(0);
+        if (!_edge.Travelling) return;
+        _edge.Arrive(_left, _right);
+        _world.Pointer.ResumeItem(_edge.Point);
     }
 
     internal void BeginSwipe(TargetKind owner, Vector2 point, bool free)
@@ -151,13 +198,25 @@ public partial class WorldHud : CanvasLayer
 
     public override void _Notification(int what)
     {
-        if (_steering && (what == NotificationPaused || what == NotificationWMWindowFocusOut)) CancelSwipe();
+        if (what != NotificationPaused && what != NotificationWMWindowFocusOut) return;
+        if (_steering) CancelSwipe();
+        if (_edge?.Travelling == true) EndEdge();
     }
 
     // Only the HUD remains interactive between stops. Keep the current trip until
     // this extra drag is released, even when the previous animation would finish.
     public override void _Input(InputEvent input)
     {
+        if (_edge.Travelling)
+        {
+            if (input is InputEventMouseMotion motion) _edge.Point = motion.Position;
+            else if (input.IsCanceled() || input.IsActionReleased("primary") ||
+                input.IsActionPressed("cancel") || input.IsActionPressed("back")) EndEdge();
+            else if (input is not InputEventMouse && !input.IsActionPressed("next_place") &&
+                !input.IsActionPressed("previous_place")) return;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (input.IsActionPressed("back") && Available && !Busy && !Tracking && _world.Travel.CanReturn)
         {
             GoBack();
@@ -213,13 +272,16 @@ public partial class WorldHud : CanvasLayer
         if (_return.Visible) Animate(_return, (float)delta);
         _home.Visible = !_world.Travel.InTransit && HouseEntry.IsRoom(_world.Travel.Current);
         if (_home.Visible) Animate(_home, (float)delta);
-        Animate(_left, (float)delta);
-        Animate(_right, (float)delta);
+        if (_trip != 0) _world.Transfer.Follow(_edge.Travelling ? ItemPoint(_edge.Point) : null, (float)delta);
+        _left.Modulate = _leftAllowed ? Colors.White : new Color(1,1,1,.38f);
+        _right.Modulate = _rightAllowed ? Colors.White : new Color(1,1,1,.38f);
+        Animate(_left, (float)delta, _edge.Highlight < 0);
+        Animate(_right, (float)delta, _edge.Highlight > 0);
     }
 
-    private static void Animate(TextureButton button, float dt)
+    private static void Animate(TextureButton button, float dt, bool active = false)
     {
-        float scale = button.ButtonPressed ? 0.92f : button.IsHovered() ? 1.07f : 1;
+        float scale = active ? 1.18f : button.ButtonPressed ? 0.92f : button.IsHovered() ? 1.07f : 1;
         button.Scale = button.Scale.Lerp(Vector2.One * scale, 1 - Mathf.Exp(-18 * dt));
     }
 }
