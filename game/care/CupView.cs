@@ -5,6 +5,7 @@ namespace Pets;
 
 public partial class CupView : Node3D
 {
+    internal event System.Action? Refilled;
     internal const float Radius = 0.38f;
     private const float Height = 0.222f;
     private static readonly StringName Fill = "fill";
@@ -259,6 +260,7 @@ public partial class CupView : Node3D
             Model.GlobalPosition = _rest = _home;
             _glow.Burst(0, Model.Position);
             _sound.PlayAt("refill", Model.GlobalPosition);
+            Refilled?.Invoke();
         }
     }
 

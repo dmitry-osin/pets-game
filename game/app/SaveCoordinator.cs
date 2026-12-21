@@ -1,0 +1,159 @@
+using System.Threading.Tasks;
+using Godot;
+using Pets.Rules;
+using Pets.Storage;
+
+namespace Pets;
+
+// All callbacks and snapshot capture run on the scene thread. Only the queue touches
+// the store during play. The launcher owns the choice of profile and storage root.
+public partial class SaveCoordinator : Node
+{
+    private readonly SaveSchedule _schedule = new();
+    private SaveNotice _notice = null!;
+    private PauseController _pause = null!;
+    private WorldSession? _session;
+    private WorldStore? _store;
+    private WriteQueue? _queue;
+    private Task<WriteResult>? _write;
+    private double _sampleAt;
+    private bool _exiting;
+    private bool _retrying;
+    internal bool LoadFailed { get; private set; }
+    internal bool Blocked => LoadFailed || _exiting || _notice?.Visible == true;
+    private static double Now => Time.GetTicksMsec() / 1000.0;
+
+    public override void _Ready()
+    {
+        _notice = GetNode<SaveNotice>("SaveNotice");
+        _pause = GetNode<PauseController>("../Pause");
+        _notice.ActionPressed += Respond;
+        SetProcess(false);
+    }
+
+    // Called after the launcher attaches the opened snapshot. A rejected open
+    // must never reach the normal exit/flush path.
+    internal void Bind(WorldSession session, OpenResult opened)
+    {
+        if (_session != null || LoadFailed) throw new System.InvalidOperationException("Already bound.");
+        _store = opened.Store;
+        if (_store == null || opened.Status is not (LoadStatus.Success or LoadStatus.Empty) ||
+            opened.State?.Revision >= long.MaxValue - 1)
+        {
+            StopSaving(opened.Status);
+            return;
+        }
+
+        _session = session;
+        _queue = new WriteQueue(_store.Commit);
+        _session.SaveRequested += Request;
+        _pause.GetNode<Label>("Panel/Settings/Recovered").Visible = opened.Recovered;
+        SetProcess(true);
+    }
+
+    private void StopSaving(LoadStatus status)
+    {
+        LoadFailed = true;
+        _notice.ReadError(status);
+        _pause.RefreshSaveBlock();
+    }
+
+    internal void Request(SaveReason reason)
+    {
+        if (_queue == null || Blocked) return;
+        double now = Now;
+        _schedule.Request(reason, now);
+        if (_schedule.Due(now)) Submit();
+    }
+
+    private void Submit()
+    {
+        if (!_session!.CanCapture)
+        {
+            StopSaving(LoadStatus.Invalid);
+            return;
+        }
+        _write = _queue!.Enqueue(_session.Capture());
+        _schedule.Submitted();
+    }
+
+    internal Task<WriteResult> FlushAsync()
+    {
+        if (_queue == null) return Task.FromResult(WriteResult.Closed);
+        Request(SaveReason.Boundary);
+        return LoadFailed ? Task.FromResult(WriteResult.Invalid) : _write ?? Task.FromResult(WriteResult.Failed);
+    }
+
+    internal void ConfirmExit()
+    {
+        if (Blocked) return;
+        if (_queue == null)
+        {
+            GetTree().Quit();
+            return;
+        }
+        _ = FlushAsync();
+        _exiting = !LoadFailed;
+        _pause.RefreshSaveBlock();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_write is { IsCompleted: true } completed)
+        {
+            _write = null;
+            if (LoadFailed) return;
+            if (completed.Result != WriteResult.Success)
+            {
+                _notice.WriteError();
+                _pause.RefreshSaveBlock();
+                return;
+            }
+            if (_exiting)
+            {
+                GetTree().Quit();
+                return;
+            }
+            if (_retrying)
+            {
+                _retrying = false;
+                _notice.Hide();
+                _pause.RefreshSaveBlock();
+            }
+        }
+
+        if (Blocked) return;
+        double now = Now;
+        if (!GetTree().Paused && now >= _sampleAt)
+        {
+            _sampleAt = now + 0.1;
+            _session!.ObserveChanges();
+        }
+        if (_schedule.Due(now)) Submit();
+    }
+
+    private void Respond()
+    {
+        if (LoadFailed)
+        {
+            GetTree().Quit();
+            return;
+        }
+        if (_write != null) return;
+        _notice.Saving();
+        _retrying = true;
+        _write = _queue!.Retry();
+    }
+
+    public override void _ExitTree()
+    {
+        _notice.ActionPressed -= Respond;
+        if (_session != null) _session.SaveRequested -= Request;
+        // A forced scene removal cannot receive callbacks. The worker uses no nodes.
+        var store = _store;
+        if (store == null) return;
+        if (_write is { IsCompleted: false } pending)
+            _ = pending.ContinueWith(_ => store.Dispose(), TaskScheduler.Default);
+        else store.Dispose();
+    }
+}

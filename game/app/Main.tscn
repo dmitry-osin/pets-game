@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" path="res://meadow/Meadow.tscn" id="2_meadow"]
 [ext_resource type="PackedScene" path="res://ui/Pause.tscn" id="3_pause"]
 [ext_resource type="PackedScene" path="res://ui/Hand.tscn" id="4_hand"]
+[ext_resource type="Script" path="res://app/SaveCoordinator.cs" id="5_saves"]
+[ext_resource type="PackedScene" path="res://ui/SaveNotice.tscn" id="6_notice"]
 
 [node name="Main" type="Node3D" node_paths=PackedStringArray("Sound", "Hand")]
 script = ExtResource("1_main")
@@ -15,3 +17,9 @@ Hand = NodePath("Hand")
 [node name="Pause" parent="." instance=ExtResource("3_pause")]
 
 [node name="Hand" parent="." instance=ExtResource("4_hand")]
+
+[node name="Saves" type="Node" parent="."]
+process_mode = 3
+script = ExtResource("5_saves")
+
+[node name="SaveNotice" parent="Saves" instance=ExtResource("6_notice")]

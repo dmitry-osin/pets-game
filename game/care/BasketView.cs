@@ -28,6 +28,7 @@ public partial class BasketView : Node3D
     private bool _preview;
 
     [Export] public PackedScene AppleScene { get; set; } = null!;
+    internal event System.Action? StockChanged;
     internal bool Serving { get; private set; }
     internal Node3D Chosen => _fruit[_chosen];
     internal bool Exists(int id) => _fruit.ContainsKey(id);
@@ -191,10 +192,11 @@ public partial class BasketView : Node3D
 
     internal void Serve()
     {
-        Extract();
+        bool extracted = Extract();
         _basket.ProtectedId = _chosen;
         Serving = true;
         _preview = false;
+        if (extracted) StockChanged?.Invoke();
     }
 
     internal void StopServing(Vector3 beside)
@@ -273,10 +275,10 @@ public partial class BasketView : Node3D
         _fruit[id].GlobalPosition = _home + Vector3.Up * 0.10f;
     }
 
-    private void Extract()
+    private bool Extract()
     {
         if (_basket.Selected is not int slot)
-            return;
+            return false;
         _basket.Take();
         _contents[slot].Clear();
         if (_basket.At(slot) != null)
@@ -286,20 +288,23 @@ public partial class BasketView : Node3D
             _ticket[slot] = _basket.Generation(slot);
             _delay[slot] = RefillSeconds;
         }
+        return true;
     }
 
     internal void Drag(int id, Vector2 point)
     {
+        bool extracted = false;
         if (!_dragging)
         {
             if (_chosen != id)
                 Choose(id);
-            Extract();
+            extracted = Extract();
             _dragging = true;
         }
         _glow.Pet = null;
         _preview = true;
         Chosen.GlobalPosition = Hand(point, false, out _drop);
+        if (extracted) StockChanged?.Invoke();
     }
 
     internal Vector3 Hand(Vector2 point, bool cup, out Vector3 drop)
@@ -356,9 +361,10 @@ public partial class BasketView : Node3D
 
     internal void Place(Vector3 point)
     {
-        Extract();
+        bool extracted = Extract();
         _home = Landing(point) + Vector3.Up * RestHeight;
         Cancel();
+        if (extracted) StockChanged?.Invoke();
     }
 
     internal void Release() => Cancel();
@@ -386,7 +392,10 @@ public partial class BasketView : Node3D
                 continue;
             _delay[i] -= delta;
             if (_delay[i] <= 0 && _basket.Refill(i, _ticket[i]))
+            {
                 Fill(i, true);
+                StockChanged?.Invoke();
+            }
         }
         _glow.Draw(dt, Choosing && !Serving ? _fruit[_chosen].Position : null, _glow.Goal(this, _preview, _drop),
             _camera.GlobalBasis, _camera.View.Close || _camera.Transitioning);

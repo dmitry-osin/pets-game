@@ -1,0 +1,85 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/SaveNotice.cs" id="1_notice"]
+[ext_resource type="Texture2D" path="res://ui/board.svg" id="2_board"]
+
+[sub_resource type="StyleBoxFlat" id="Green"]
+bg_color = Color(0.19, 0.48, 0.19, 1)
+border_width_bottom = 5
+border_color = Color(0.1, 0.32, 0.12, 1)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
+
+[sub_resource type="StyleBoxFlat" id="Hover"]
+bg_color = Color(0.24, 0.54, 0.17, 1)
+border_width_bottom = 5
+border_color = Color(0.13, 0.37, 0.12, 1)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
+
+[node name="SaveNotice" type="CanvasLayer"]
+layer = 50
+visible = false
+script = ExtResource("1_notice")
+
+[node name="Shade" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.055, 0.145, 0.205, 0.65)
+
+[node name="Board" type="TextureRect" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -250.0
+offset_right = 360.0
+offset_bottom = 250.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_board")
+expand_mode = 1
+
+[node name="Title" type="Label" parent="Board"]
+offset_left = 72.0
+offset_top = 124.0
+offset_right = 648.0
+offset_bottom = 171.0
+theme_override_colors/font_color = Color(0.35, 0.175, 0.085, 1)
+theme_override_font_sizes/font_size = 30
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Detail" type="Label" parent="Board"]
+offset_left = 89.0
+offset_top = 172.0
+offset_right = 631.0
+offset_bottom = 274.0
+theme_override_colors/font_color = Color(0.32, 0.17, 0.08, 1)
+theme_override_font_sizes/font_size = 21
+autowrap_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Action" type="Button" parent="Board"]
+offset_left = 176.0
+offset_top = 284.0
+offset_right = 544.0
+offset_bottom = 346.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_disabled_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("Green")
+theme_override_styles/hover = SubResource("Hover")
+theme_override_styles/pressed = SubResource("Green")
+theme_override_styles/disabled = SubResource("Green")

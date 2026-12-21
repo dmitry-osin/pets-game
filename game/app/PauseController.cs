@@ -11,11 +11,13 @@ public partial class PauseController : CanvasLayer
     private BaseButton _clock = null!;
     private PauseMenu _panel = null!;
     private Control _shade = null!;
+    private SaveCoordinator _saves = null!;
     private bool _away;
     private bool _discardRelease;
 
     public override void _Ready()
     {
+        _saves = GetNode<SaveCoordinator>("../Saves");
         _clock = GetNode<BaseButton>("Clock");
         _panel = GetNode<PauseMenu>("Panel");
         _shade = GetNode<Control>("Shade");
@@ -49,6 +51,7 @@ public partial class PauseController : CanvasLayer
 
     public override void _Input(InputEvent input)
     {
+        if (_saves.Blocked) return;
         if (_away || CheckInterruption())
         {
             GetViewport().SetInputAsHandled();
@@ -80,7 +83,7 @@ public partial class PauseController : CanvasLayer
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (_away) return;
+        if (_away || _saves.Blocked) return;
         bool space = input.IsActionPressed("pause");
         bool back = input.IsActionPressed("back");
         if (!space && !back) return;
@@ -93,6 +96,7 @@ public partial class PauseController : CanvasLayer
 
     private void AskExit()
     {
+        if (_saves.Blocked) return;
         _panel.Ask(MenuAction.Exit);
         Apply();
     }
@@ -101,7 +105,7 @@ public partial class PauseController : CanvasLayer
     {
         if (action == MenuAction.Exit)
         {
-            GetTree().Quit();
+            _saves.ConfirmExit();
             return;
         }
         if (action == MenuAction.Restart)
@@ -146,9 +150,20 @@ public partial class PauseController : CanvasLayer
         Apply();
     }
 
+    internal void RefreshSaveBlock() => Apply();
+
     private void Apply()
     {
+        if (_saves.Blocked)
+        {
+            _discardRelease = true;
+            _panel.Interrupt();
+            _clock.Visible = _shade.Visible = _panel.Visible = false;
+            GetTree().Paused = true;
+            return;
+        }
         bool paused = _state.IsPaused || _panel.Confirming;
+        if (paused && !GetTree().Paused) _saves.Request(SaveReason.Boundary);
         if (paused) _discardRelease = true;
         if (_away || !paused) _panel.Interrupt();
         GetTree().Paused = paused;
