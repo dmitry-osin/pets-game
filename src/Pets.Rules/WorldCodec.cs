@@ -44,13 +44,18 @@ public static class WorldCodec
 
             if (version > WorldSnapshot.CurrentVersion) return new(ReadStatus.Unsupported);
             WorldSnapshot? state;
-            if (version == 1)
+            if (version is 1 or 2)
             {
-                // Pre-launch snapshots had no sound preferences. Never read device settings here.
-                if (root.TryGetProperty(nameof(WorldSnapshot.Audio), out _)) return new(ReadStatus.Invalid);
+                if (root.TryGetProperty(nameof(WorldSnapshot.ActiveSeconds), out _)) return new(ReadStatus.Invalid);
                 var upgraded = JsonObject.Create(root)!;
+                if (version == 1)
+                {
+                    // Pre-launch snapshots had no sound preferences. Never read device settings here.
+                    if (root.TryGetProperty(nameof(WorldSnapshot.Audio), out _)) return new(ReadStatus.Invalid);
+                    upgraded[nameof(WorldSnapshot.Audio)] = JsonSerializer.SerializeToNode(AudioLevels.Defaults, Options);
+                }
                 upgraded[nameof(WorldSnapshot.Version)] = WorldSnapshot.CurrentVersion;
-                upgraded[nameof(WorldSnapshot.Audio)] = JsonSerializer.SerializeToNode(AudioLevels.Defaults, Options);
+                upgraded[nameof(WorldSnapshot.ActiveSeconds)] = 0;
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
             }
             else state = root.Deserialize<WorldSnapshot>(Options);

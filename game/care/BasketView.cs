@@ -383,21 +383,26 @@ public partial class BasketView : Node3D
         _chosen = 0;
     }
 
-    public override void _Process(double delta)
+    internal bool Advance(double seconds)
     {
-        float dt = (float)delta;
+        bool refilled = false;
         for (int i = 0; i < _seats.Length; i++)
         {
             if (_delay[i] <= 0)
                 continue;
-            _delay[i] -= delta;
+            _delay[i] -= seconds;
             if (_delay[i] <= 0 && _basket.Refill(i, _ticket[i]))
             {
                 Fill(i, true);
-                StockChanged?.Invoke();
+                refilled = true;
             }
         }
-        _glow.Draw(dt, Choosing && !Serving ? _fruit[_chosen].Position : null, _glow.Goal(this, _preview, _drop),
+        return refilled;
+    }
+
+    public override void _Process(double delta)
+    {
+        _glow.Draw((float)delta, Choosing && !Serving ? _fruit[_chosen].Position : null, _glow.Goal(this, _preview, _drop),
             _camera.GlobalBasis, _camera.View.Close || _camera.Transitioning);
     }
 }

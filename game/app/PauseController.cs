@@ -16,6 +16,15 @@ public partial class PauseController : CanvasLayer
     private bool _minimized;
     private bool _discardRelease;
     private bool _atStart;
+    private bool _resuming;
+
+    // The first frame can straddle a focus change or a system sleep.
+    internal double UnpausedSeconds(double delta)
+    {
+        if (!_resuming) return delta;
+        _resuming = false;
+        return 0;
+    }
 
     internal void SetPresentation(EntryMode mode)
     {
@@ -192,6 +201,7 @@ public partial class PauseController : CanvasLayer
         }
         if (paused) _discardRelease = true;
         if (_away || !paused) _panel.Interrupt();
+        if (!paused && GetTree().Paused) _resuming = true;
         GetTree().Paused = paused;
         _clock.Disabled = _away;
         _clock.Visible = !paused && !_atStart;

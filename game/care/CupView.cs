@@ -5,7 +5,6 @@ namespace Pets;
 
 public partial class CupView : Node3D
 {
-    internal event System.Action? Refilled;
     internal const float Radius = 0.38f;
     private const float Height = 0.222f;
     private static readonly StringName Fill = "fill";
@@ -228,9 +227,7 @@ public partial class CupView : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        if (!Available && !Serving)
-            ReturnAndFill(delta);
-        else if (_fall < 1)
+        if ((Available || Serving) && _fall < 1)
         {
             _fall = Mathf.Min(1, _fall + dt * 3.8f);
             Lower(_fall, _rest);
@@ -256,21 +253,20 @@ public partial class CupView : Node3D
         Model.GlobalPosition = _start.Lerp(destination, Mathf.SmoothStep(0, 1, t));
     }
 
-    private void ReturnAndFill(double delta)
+    internal bool Advance(double seconds)
     {
+        if (Available || Serving) return false;
         bool returning = _cup.Returning;
-        _cup.Tick(delta);
+        _cup.Tick(seconds);
         if (returning && !_cup.Returning) _sound.PlayAt("fill", _home);
         float t = (float)_cup.ReturnProgress;
         Lower(t, _home);
         Model.GlobalPosition += Vector3.Up * (0.32f * Mathf.Sin(Mathf.Pi * t));
-        if (Available)
-        {
-            Model.GlobalPosition = _rest = _home;
-            _glow.Burst(0, Model.Position);
-            _sound.PlayAt("refill", Model.GlobalPosition);
-            Refilled?.Invoke();
-        }
+        if (!Available) return false;
+        Model.GlobalPosition = _rest = _home;
+        _glow.Burst(0, Model.Position);
+        _sound.PlayAt("refill", Model.GlobalPosition);
+        return true;
     }
 
     private void Water(float dt)

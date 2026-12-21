@@ -96,6 +96,7 @@ internal static class LaunchTests
         Check(WorldCodec.Decode(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(doc)).Status == ReadStatus.Invalid,
             "Missing audio accepted.");
         doc["Version"] = 1;
+        doc.AsObject().Remove("ActiveSeconds");
         var previous = WorldCodec.Decode(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(doc));
         Check(previous.State == state with { Audio = AudioLevels.Defaults }, "Cannot read a 0.2 task 05 snapshot.");
     }

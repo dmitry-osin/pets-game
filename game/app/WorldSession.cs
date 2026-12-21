@@ -10,12 +10,30 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private WorldStage? _current;
     private bool _replaced;
     private WorldSnapshot _state = null!;
+    private WorldClock _clock = null!;
     internal LaunchState Launch { get; } = new();
     internal bool AudioPending { get; private set; }
     internal WorldSnapshot State => _state;
 
-    internal void Initialize(WorldSnapshot? existing, SettingsData settings) =>
+    internal void Initialize(WorldSnapshot? existing, SettingsData settings)
+    {
         _state = Launch.Open(existing, settings);
+        _clock = new(_state.ActiveSeconds);
+    }
+
+    // One step per running frame. Presentation and storage keep their own clocks.
+    internal void Advance(double seconds)
+    {
+        if (Launch.Mode != EntryMode.Play || _current is not { } world) return;
+        var mode = world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
+        double step = _clock.Advance(seconds, mode);
+        if (step == 0 || world.Active.Food is not { } food) return;
+
+        // A result captures immediately. Finish every timer before publishing the frame.
+        bool fruitReady = food.Basket.Advance(step);
+        bool waterReady = food.Cup.Advance(step);
+        if (fruitReady || waterReady) SaveRequested?.Invoke(SaveReason.Result);
+    }
 
     internal void ChangeAudio(AudioLevels audio)
     {
@@ -41,12 +59,13 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     {
         var world = _current ?? throw new InvalidOperationException("No stage is attached.");
         // The current save format describes only the meadow. A test surface has no saved address.
-        if (world.Active is not Meadow place) return _state;
+        if (world.Active is not Meadow place) return _state with { ActiveSeconds = _clock.ActiveSeconds };
         var position = world.GetNode<LeafCarry>("Target/Carry").RestPosition;
         var mode = world.GetNode<GreetingDirector>("Greeting").Visible ? MeadowMode.Greeting
             : world.Camera.View.Close ? MeadowMode.Close : MeadowMode.Explore;
         var snapshot = _state with
         {
+            ActiveSeconds = _clock.ActiveSeconds,
             Mode = mode,
             Position = new(position.X, position.Z),
             Trail = world.GetNode<LeafTravel>("Target/Travel").Capture(),
@@ -111,12 +130,10 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             }
 
             food.Basket.StockChanged += RecordStock;
-            food.Cup.Refilled += RecordStock;
             food.PortionTaken += RecordPortion;
             disconnect = () =>
             {
                 food.Basket.StockChanged -= RecordStock;
-                food.Cup.Refilled -= RecordStock;
                 food.PortionTaken -= RecordPortion;
             };
         }

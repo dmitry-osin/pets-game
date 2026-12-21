@@ -41,7 +41,13 @@ public partial class Main : Node3D
         _session.Initialize(opened.State, _settings.Data);
         _settings.AudioChanged += _session.ChangeAudio;
         if (root != null) _saves.Bind(_session, opened);
-        if (_saves.LoadFailed || GetTree().CurrentScene != this) return;
+        if (_saves.LoadFailed) return;
+        if (GetTree().CurrentScene != this)
+        {
+            // Embedded scenes start directly in play, without a launcher or storage.
+            _session.Launch.FinishGreeting();
+            return;
+        }
 
         _start.Chosen += Choose;
         _saves.StartReady += ReturnToStart;
@@ -55,6 +61,8 @@ public partial class Main : Node3D
         var pet = _session.State.Pet;
         GD.Print($"PETS_READY day={pet.Day} stage={pet.Stage} mood={pet.Mood}");
     }
+
+    public override void _Process(double delta) => _session.Advance(_pause.UnpausedSeconds(delta));
 
     private void ShowTitle(WorldStage world)
     {
