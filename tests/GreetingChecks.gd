@@ -1,4 +1,4 @@
-# Run at --fixed-fps 60 after build and import.
+# Run headless without storage to start a fresh world for each skip at --fixed-fps 60.
 extends SceneTree
 
 var failures := 0
@@ -111,12 +111,12 @@ func uninterrupted() -> void:
     var time: float = greeting.Elapsed
     var pose := paw.global_transform
     var shot := camera.transform
-    # The former backdrop point now belongs to the circular restart arrow.
+    # Click outside all pause controls.
     click(Vector2(50, 325))
     var panel := current_scene.get_node("Pause/Panel")
     check(paused and not panel.get_node("Confirm").visible, "backdrop cannot skip or open a dialog")
-    click(panel.get_node("Restart").get_global_rect().get_center())
-    check(panel.get_node("Confirm").visible, "restart during greeting requires consent")
+    click(panel.get_node("Start").get_global_rect().get_center())
+    check(panel.get_node("Confirm").visible, "leaving greeting requires consent")
     click(panel.get_node("Confirm/Cancel").get_global_rect().get_center())
     await frames(36)
     check(paused and voice.stream_paused and greeting.Elapsed == time, "menu pauses time and greeting")

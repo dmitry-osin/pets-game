@@ -6,10 +6,12 @@ namespace Pets;
 public partial class PointerRouter : Node
 {
     private readonly Gesture _gesture = new();
+    internal WorldMap Map { get; private set; } = null!;
     internal HouseView House { get; private set; } = null!;
     internal WorldHud? Pages { get; set; }
     internal bool PageOwner { get; private set; }
-    internal bool PageFree => WideView && !Choosing && !_carry.Landing && _feeding?.Busy != true;
+    internal bool MapFree => WideView && !_carry.Landing && _feeding?.Busy != true;
+    internal bool PageFree => MapFree && !Choosing;
     private MeadowCamera _camera = null!;
     private PlayArea _area = null!;
     internal event System.Action<ulong>? Pressed;
@@ -59,6 +61,7 @@ public partial class PointerRouter : Node
     internal void Bind(LocationView place)
     {
         var world = place.Stage;
+        Map = world.Map;
         House = world.House;
         _camera = world.Camera;
         _area = place.Area;

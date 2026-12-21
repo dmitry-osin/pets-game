@@ -9,6 +9,8 @@ public partial class WorldHud : CanvasLayer
     private readonly PageWheel _wheel = new();
     private readonly PointerSpeed _speed = new(0);
     private WorldStage _world = null!;
+    private TextureButton _map = null!;
+    private ReturnLeaf _return = null!;
     private TextureButton _home = null!;
     private TextureButton _left = null!, _right = null!;
     private Vector2 _press, _last;
@@ -23,6 +25,10 @@ public partial class WorldHud : CanvasLayer
 
     public override void _Ready()
     {
+        _map = GetNode<TextureButton>("Map");
+        _map.Pressed += OpenMap;
+        _return = GetNode<ReturnLeaf>("Return");
+        _return.Pressed += GoBack;
         _home = GetNode<TextureButton>("Home");
         _home.Pressed += OpenHome;
         _left = GetNode<TextureButton>("Previous");
@@ -46,14 +52,17 @@ public partial class WorldHud : CanvasLayer
         _world.TreeExiting -= Unbind;
         _world.Travel.Stopped -= ShowStop;
         _world.Pointer.Pages = null;
+        Hide();
+        _return.Refresh(_world);
         _trip = 0;
         CancelSwipe();
-        Hide();
     }
 
     public override void _ExitTree()
     {
         GetViewport().SizeChanged -= Layout;
+        _map.Pressed -= OpenMap;
+        _return.Pressed -= GoBack;
         _home.Pressed -= OpenHome;
         _left.Pressed -= Previous;
         _right.Pressed -= Next;
@@ -66,12 +75,28 @@ public partial class WorldHud : CanvasLayer
         float side = Mathf.Clamp(size.Y * 0.114f, 68, 148);
         float inset = Mathf.Max(14, size.X * 0.016f);
         _home.Size = Vector2.One * side;
-        _home.Position = new Vector2(inset, inset);
+        _map.Size = _home.Size;
+        _map.Position = new Vector2(inset, inset);
+        _map.PivotOffset = _map.Size/2;
+        _return.Size = new(side*1.8f,side);
+        _return.Position = new(inset,size.Y-inset-side);
+        _return.PivotOffset = _return.Size/2;
+        _home.Position = new Vector2(inset+side*1.15f, inset);
         _home.PivotOffset = _home.Size / 2;
         _left.Size = _right.Size = new(side, side);
         _left.PivotOffset = _right.PivotOffset = _left.Size * 0.5f;
         _left.Position = new(inset, (size.Y - side) / 2);
         _right.Position = new(size.X - side - inset, _left.Position.Y);
+    }
+
+    private void OpenMap()
+    {
+        if (Available && !_steering && !Tracking) _world.Map.Open();
+    }
+
+    private void GoBack()
+    {
+        if (Available && !Busy && !Tracking) _world.Map.Return();
     }
 
     private void OpenHome()
@@ -132,6 +157,12 @@ public partial class WorldHud : CanvasLayer
     // this extra drag is released, even when the previous animation would finish.
     public override void _Input(InputEvent input)
     {
+        if (input.IsActionPressed("back") && Available && !Busy && !Tracking && _world.Travel.CanReturn)
+        {
+            GoBack();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (!_steering) return;
         if (input.IsCanceled() || input.IsActionPressed("cancel") || input.IsActionPressed("back"))
             CancelSwipe();
@@ -149,7 +180,14 @@ public partial class WorldHud : CanvasLayer
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (!Available || _left.ButtonPressed || _right.ButtonPressed || _home.ButtonPressed) return;
+        if (!Available || _left.ButtonPressed || _right.ButtonPressed || _home.ButtonPressed ||
+            _map.ButtonPressed || _return.ButtonPressed) return;
+        if (input.IsActionPressed("world_map"))
+        {
+            OpenMap();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_trip != 0 && input is InputEventMouseButton mouse && input.IsActionPressed("primary"))
         {
             BeginSwipe(TargetKind.Background, mouse.Position, true);
@@ -167,7 +205,11 @@ public partial class WorldHud : CanvasLayer
     public override void _Process(double delta)
     {
         Visible = Available;
+        _return.Refresh(_world);
         if (!Visible) return;
+        _map.Visible = !_world.Travel.InTransit;
+        if (_map.Visible) Animate(_map, (float)delta);
+        if (_return.Visible) Animate(_return, (float)delta);
         _home.Visible = !_world.Travel.InTransit && HouseEntry.IsRoom(_world.Travel.Current);
         if (_home.Visible) Animate(_home, (float)delta);
         Animate(_left, (float)delta);

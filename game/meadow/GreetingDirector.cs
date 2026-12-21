@@ -151,6 +151,8 @@ public partial class GreetingDirector : CanvasLayer
         _camera.FrameGreeting(pan, 0.39f * bush + 0.32f * follow + 0.46f * wave, low);
     }
 
+    internal void InviteHome() => GetNode<HintView>("../Wish/View").InviteHome();
+
     private void Finish()
     {
         _click.Cancel();

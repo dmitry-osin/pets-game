@@ -67,7 +67,7 @@ public partial class Main : Node3D
     private void ShowTitle(WorldStage world)
     {
         _pause.SetPresentation(EntryMode.Start);
-        _start.Present(world);
+        _start.Present(world, _session.State);
     }
 
     private void Choose(bool replay)
@@ -99,7 +99,11 @@ public partial class Main : Node3D
             greeting.Finished -= Done;
             if (_session.Launch.FinishGreeting() == EntryMode.Start)
                 Callable.From(ReturnToStart).CallDeferred();
-            else _saves.Request(SaveReason.Result);
+            else
+            {
+                greeting.InviteHome();
+                _saves.Request(SaveReason.Result);
+            }
         }
     }
 

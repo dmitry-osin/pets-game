@@ -1,4 +1,4 @@
-# Run against Main at 60 fixed frames per second after build and import.
+# Run headless without storage at 60 fixed frames per second. MapResumeChecks covers disk-backed worlds.
 extends SceneTree
 
 var failures := 0
@@ -44,27 +44,42 @@ func centre(path: String) -> Vector2:
 func press(path: String) -> void:
     click(centre(path))
 
-func run() -> void:
-    root.size = Vector2i(1280, 800)
+func start_session() -> void:
     change_scene_to_file("res://app/Main.tscn")
     await scene_changed
     panel = current_scene.get_node("Pause/Panel")
     clock = current_scene.get_node("Pause/Clock")
     meadow = current_scene.get_node("World")
+
+func run() -> void:
+    if DisplayServer.get_name() != "headless" or !OS.get_cmdline_user_args().is_empty():
+        quit(2)
+        return
+    root.size = Vector2i(1280,800)
+    await start_session()
     check(not auto_accept_quit, "window close requires permission")
-    check(panel.has_node("Restart") and panel.has_node("Confirm"), "menu exists")
+    check(panel.has_node("Start") and panel.has_node("Confirm"), "menu exists")
     if failures == 0:
         await frames(151)
         await dialogs()
         for pass_index in 2:
+            if pass_index:
+                # The isolated replay returns to the title. Start another storage-free
+                # session for the second refill case instead of resetting a profile.
+                await start_session()
+                await frames(65)
             click(Vector2(350, 300))
             await frames(24)
-            await care_and_restart(pass_index)
+            await care_and_replay(pass_index)
         await frames(390)
         check(meadow.get_node("Target/Voice").playing, "greeting voice")
         key(KEY_SPACE)
-        await restart()
+        await replay()
         await frames(562)
+        check(current_scene.get_node("Start").visible, "isolated replay ended at title")
+        click(current_scene.get_node("Start/Continue").get_global_rect().get_center())
+        await frames(54)
+        meadow = current_scene.get_node("World")
         check(not meadow.get_node("Greeting").visible, "new greeting finished")
         check(not meadow.has_node("Meadow/Basket/Apple4"), "no late refills")
         check(not meadow.get_node("Target/Voice").playing, "no late voice")
@@ -92,9 +107,9 @@ func dialogs() -> void:
         root.size = size
         await frames(2)
         click(clock.get_global_rect().get_center())
-        press("Restart")
+        press("Start")
         press("Confirm/Cancel")
-        check(paused and current_scene.get_node("World") == meadow, "reject restart")
+        check(paused and current_scene.get_node("World") == meadow, "cancel return to title")
         press("Exit")
         key(KEY_ESCAPE)
         check(paused and panel.get_node("Resume").is_visible_in_tree(), "manual pause preserved")
@@ -106,7 +121,7 @@ func dialogs() -> void:
     click(edge)
     var accept := panel.get_node("Confirm/Accept") as Control
     check(not accept.get_global_rect().intersects(door.get_global_rect()), "rapid double click must not exit")
-    check(not accept.get_global_rect().intersects(panel.get_node("Restart").get_global_rect()), "independent restart click")
+    check(not accept.get_global_rect().intersects(panel.get_node("Start").get_global_rect()), "independent title click")
     var right := InputEventMouseButton.new()
     right.position = Vector2(32, 32)
     right.button_index = MOUSE_BUTTON_RIGHT
@@ -144,7 +159,7 @@ func dialogs() -> void:
     key(KEY_SPACE)
     check(not paused and intro.visible, "back to greeting")
 
-func care_and_restart(index: int) -> void:
+func care_and_replay(index: int) -> void:
     var cam := meadow.get_node("Camera") as Camera3D
     var basket := meadow.get_node("Meadow/Basket")
     var apple := basket.get_node("Apple1") as Node3D
@@ -160,7 +175,7 @@ func care_and_restart(index: int) -> void:
             if (item == apple and apple.get_node("Bite1").visible) or cup.Level == 0.75: break
             await process_frame
         key(KEY_SPACE)
-        press("Restart")
+        press("Start")
         await frames(36)
         press("Confirm/Cancel")
         root.focus_exited.emit()
@@ -190,13 +205,22 @@ func care_and_restart(index: int) -> void:
         await frames(190)
         check(basket.has_node("Apple5") and not basket.has_node("Apple6"), "one refill")
         key(KEY_SPACE)
-    await restart()
+    press("Resume")
+    await frames(10)
+    click(current_scene.get_node("WorldHud/Map").get_global_rect().get_center())
+    await frames(20)
+    check(meadow.get_node("WorldMap").Opened, "pause from map")
+    key(KEY_SPACE)
+    await replay()
 
-func restart() -> void:
+func replay() -> void:
     var old: WeakRef = weakref(meadow)
     var mix := AudioServer.get_bus_volume_db(2)
-    press("Restart")
+    press("Start")
     press("Confirm/Accept")
+    await frames(4)
+    check(current_scene.get_node("Start").visible, "title after confirmed pause action")
+    click(current_scene.get_node("Start/Replay").get_global_rect().get_center())
     await frames(4)
     meadow = current_scene.get_node("World")
     check(not paused and old.get_ref() == null, "old meadow disposed")

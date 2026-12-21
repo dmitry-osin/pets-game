@@ -18,9 +18,9 @@ offset_bottom = 500.0
 mouse_filter = 2
 
 [node name="Cancel" type="TextureButton" parent="."]
-offset_left = 212.0
+offset_left = 368.0
 offset_top = 172.0
-offset_right = 352.0
+offset_right = 508.0
 offset_bottom = 312.0
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -29,9 +29,9 @@ ignore_texture_size = true
 stretch_mode = 0
 
 [node name="Accept" type="TextureButton" parent="."]
-offset_left = 368.0
+offset_left = 212.0
 offset_top = 172.0
-offset_right = 508.0
+offset_right = 352.0
 offset_bottom = 312.0
 focus_mode = 0
 mouse_default_cursor_shape = 2

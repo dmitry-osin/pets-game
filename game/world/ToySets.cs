@@ -26,10 +26,10 @@ internal sealed class ToySets(Node3D interior)
     }
 
     private MeshInstance3D Box(Node3D root, string color, Vector3 at, Vector3 size) => Shape(root, _box, color, at, size);
-    private MeshInstance3D Orb(Node3D root, string color, Vector3 at, Vector3 size) => Shape(root, _orb, color, at, size);
-    private MeshInstance3D Disc(Node3D root, string color, Vector3 at, Vector3 size) => Shape(root, _disc, color, at, size);
+    internal MeshInstance3D Orb(Node3D root, string color, Vector3 at, Vector3 size) => Shape(root, _orb, color, at, size);
+    internal MeshInstance3D Disc(Node3D root, string color, Vector3 at, Vector3 size) => Shape(root, _disc, color, at, size);
 
-    private static void Prop(Node3D parent, string name, Vector3 at, float scale)
+    internal static void Prop(Node3D parent, string name, Vector3 at, float scale)
     {
         var scene = GD.Load<PackedScene>($"res://meadow/props/{name}.glb").Instantiate<Node3D>();
         parent.AddChild(scene);
@@ -69,7 +69,7 @@ internal sealed class ToySets(Node3D interior)
         Disc(root, Wood, new(0,-0.28f,0), new(9.86f,0.23f,9.86f));
     }
 
-    private void Pots(Node3D root)
+    internal void Pots(Node3D root)
     {
         for (int i = 1; i <= 4; i++)
         {
@@ -81,7 +81,7 @@ internal sealed class ToySets(Node3D interior)
         }
     }
 
-    private void Orchard(Node3D root)
+    internal void Orchard(Node3D root)
     {
         var bench = root.GetNode<Node3D>("Bench");
         Box(bench, Honey, new(0, 0.6f, 0), new(2.73f, 0.2f, 0.91f));

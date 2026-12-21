@@ -163,6 +163,8 @@ public partial class HandView : CanvasLayer
         var target = _router.CanProcess() || GetTree().Paused ? _router.Preview(_point) : default;
         if (!GetTree().Paused && _router.House.Choosing && _router.House.OverRoom(_point))
             target = new(TargetKind.Panel, _router.House.GetInstanceId());
+        if (!GetTree().Paused && _router.Map is { Opened: true } atlas && atlas.Hit(_point) >= 0)
+            target = new(TargetKind.Panel, atlas.GetInstanceId());
         ShowGesture(intent, target);
 
         var size = GetViewport().GetVisibleRect().Size;

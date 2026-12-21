@@ -25,6 +25,8 @@ public partial class HouseView : CanvasLayer
     private readonly Control[] _stars = new Control[18];
     private float _elapsed, _duration, _restSize, _returnOpacity;
     private EntryPath _path;
+    private TravelSource _entry;
+    private bool _fromMap;
     private Location? _pressed, _hovered;
     private long _trip;
     private ProcessModeEnum _previous;
@@ -122,7 +124,14 @@ public partial class HouseView : CanvasLayer
 
     public void OpenHome()
     {
-        if (ReadyForEntry) Show(HouseEntry.Open(Seen, null));
+        OpenOverview(TravelSource.Manual);
+    }
+
+    internal void OpenOverview(TravelSource source)
+    {
+        if (!ReadyForEntry) return;
+        _entry = source;
+        Show(HouseEntry.Open(Seen, null));
     }
 
     // Addressed requests share this entry point with future map and hint callers.
@@ -133,8 +142,20 @@ public partial class HouseView : CanvasLayer
         if (_trip != 0) Show(HouseEntry.Open(Seen, place));
     }
 
+    // The map already confirmed and saved this destination. Keep the same ticket.
+    internal void ApproachFromMap(Location room, long ticket)
+    {
+        _trip = ticket;
+        Show(HouseEntry.Open(Seen, room));
+        _fromMap = true;
+        if (!Seen) _duration = 0.94f;
+    }
+
     internal void Show(EntryPath path)
     {
+        _fromMap = false;
+        _world.Map.Preview.Refresh(_world.Snapshot());
+        _world.Map.Preview.LightWindows(_stage.GetNode<Node3D>("House"), inside:true);
         _path = path;
         _duration = path.Short ? 0.47f : 1.28f;
         _phase = Phase.Reveal;
@@ -224,7 +245,7 @@ public partial class HouseView : CanvasLayer
         if (room != _world.Travel.Current)
         {
             _world.ProcessMode = _previous;
-            _trip = _world.Travel.Confirm(room, TravelSource.Manual);
+            _trip = _world.Travel.Confirm(room, _entry);
             _world.ProcessMode = ProcessModeEnum.Disabled;
             if (_trip == 0) return;
         }
@@ -306,7 +327,7 @@ public partial class HouseView : CanvasLayer
 
     private void Reveal(float t)
     {
-        float fly = Mathf.SmoothStep(0, 0.43f, t);
+        float fly = _fromMap ? 1 : Mathf.SmoothStep(0, 0.43f, t);
         _lens.Size = _restSize * Mathf.Lerp(1.48f,1,fly);
         var offset = (_origin - _size/2) * _lens.Size / _size.Y;
         _lens.Position = _wide + new Vector3(-offset.X, offset.Y, 0) * (1-fly);
@@ -316,17 +337,20 @@ public partial class HouseView : CanvasLayer
         _facade.Visible = rise < 0.999f;
         Sparkles(Mathf.Sin(rise*Mathf.Pi), _elapsed, rise);
         if (t < 1) return;
-        if (!Seen)
-        {
-            Seen = true;
-            Revealed?.Invoke();
-        }
+        RecordReveal();
         if (_path.Address is { } room) Approach(room);
         else
         {
             _phase = Phase.Choose;
             _back.Show();
         }
+    }
+
+    private void RecordReveal()
+    {
+        if (Seen) return;
+        Seen = true;
+        Revealed?.Invoke();
     }
 
     private void Fade(float opacity) => _picture.Modulate = new Color(1,1,1,opacity);

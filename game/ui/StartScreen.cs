@@ -91,12 +91,14 @@ public partial class StartScreen : CanvasLayer
         control.Position = center - size / 2;
     }
 
-    internal void Present(WorldStage world)
+    internal void Present(WorldStage world, Pets.Rules.WorldSnapshot state)
     {
         // A fresh diorama runs ambient animation only, never the saved activities.
         foreach (string path in new[] { "Camera", "PointerRouter", "Loupe", "Wish",
             "Target/Activity", "Target/BallPlay", "Target/Touch", "Target/Travel" })
             world.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
+        world.Map.Preview.Refresh(state);
+        world.Map.Preview.LightWindows(world.GetNode<Node3D>("Meadow/House/Cottage"));
         if (world.Active is Meadow meadow) meadow.PrepareTitle();
         world.GetNode<CanvasLayer>("Loupe").Hide();
         world.GetNode<CanvasLayer>("Wish").Hide();

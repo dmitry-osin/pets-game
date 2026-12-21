@@ -22,6 +22,8 @@ public partial class WorldStage : Node3D
     private LeafBall _play = null!;
     private LeafActivity _activity = null!;
     private HintView _hints = null!;
+    internal WorldMap Map { get; private set; } = null!;
+    internal Func<WorldSnapshot> Snapshot { get; set; } = null!;
     internal HouseView House { get; private set; } = null!;
     internal WorldLayout Layout { get; private set; } = null!;
 
@@ -33,6 +35,7 @@ public partial class WorldStage : Node3D
         Audio = GetNode<MeadowAudio>("MeadowAudio");
         Travel = GetNode<TravelDirector>("Travel");
         Layout = GetNode<WorldLayout>("Layout");
+        Map = GetNode<WorldMap>("WorldMap");
         House = GetNode<HouseView>("HouseView");
     }
 

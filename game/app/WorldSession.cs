@@ -25,7 +25,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     internal void Advance(double seconds)
     {
         if (Launch.Mode != EntryMode.Play || _current is not { } world) return;
-        var mode = world.House.Opened ? WorldMode.Cutaway :
+        var mode = world.Map.Opened ? WorldMode.Map : world.House.Opened ? WorldMode.Cutaway :
             world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
         double step = _clock.Advance(seconds, mode);
         if (step == 0 || world.Travel.Moving || world.Active.Food is not { } food) return;
@@ -105,6 +105,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         long epoch = world.Session = _epochs.Attach();
         _replaced |= epoch > 1;
         _current = world;
+        world.Snapshot = Sample;
         Action? disconnect = null;
         world.TreeExiting += Detach;
         world.Leaving += Leave;

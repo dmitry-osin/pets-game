@@ -21,6 +21,7 @@ public partial class LeafGaze : Node
     internal float DrinkLift { get; set; }
     internal float Reach { get; set; }
     internal Vector2 CarryAim { get; set; }
+    internal Vector2 HomeGlance { get; set; }
     internal Vector2 Curiosity { get; set; }
     internal bool AttendingPointer => _pointer.HasValue && _attending > 0;
     internal float Glance { get; set; }
@@ -121,7 +122,7 @@ public partial class LeafGaze : Node
             aim += new Vector2(CarryAim.X * right.Dot(_nose.GlobalBasis.X.Normalized()), CarryAim.Y);
         }
         if (FruitAim == null && BallTarget == null)
-            aim += Curiosity * (1 - interest);
+            aim += (HomeGlance != Vector2.Zero ? HomeGlance : Curiosity) * (1 - interest);
         aim.X += Glance * (1 - interest);
         if (PageLook != 0)
         {

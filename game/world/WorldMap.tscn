@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/WorldMap.cs" id="map"]
+[ext_resource type="PackedScene" path="res://house/mushroom_house.glb" id="house"]
+[ext_resource type="Texture2D" path="res://ui/page-leaf.svg" id="leaf"]
+[ext_resource type="Script" path="res://leaf/LeafPalette.cs" id="palette"]
+[ext_resource type="PackedScene" path="res://leaf/leaf.glb" id="model"]
+
+[sub_resource type="Environment" id="air"]
+background_mode = 1
+background_color = Color(0.5, 0.78, 0.32, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.96, 0.9, 1)
+ambient_light_energy = 0.48
+
+[node name="WorldMap" type="CanvasLayer"]
+script = ExtResource("map")
+visible = false
+layer = 9
+
+[node name="Diorama" type="SubViewport" parent="."]
+own_world_3d = true
+size = Vector2i(16, 10)
+render_target_update_mode = 0
+msaa_3d = 1
+gui_disable_input = true
+
+[node name="Camera" type="Camera3D" parent="Diorama"]
+projection = 1
+size = 32.0
+current = true
+position = Vector3(0, 36.403, 60)
+rotation_degrees = Vector3(-28, 0, 0)
+environment = SubResource("air")
+
+[node name="Sun" type="DirectionalLight3D" parent="Diorama"]
+rotation_degrees = Vector3(-53, -32, 0)
+light_color = Color(1, 0.92, 0.8, 1)
+light_energy = 1.18
+shadow_enabled = true
+directional_shadow_max_distance = 115.0
+
+[node name="Fill" type="DirectionalLight3D" parent="Diorama"]
+rotation_degrees = Vector3(-27, 133, 0)
+light_color = Color(1, 0.94, 0.81, 1)
+light_energy = 0.68
+
+[node name="Ground" type="Node3D" parent="Diorama"]
+
+[node name="House" parent="Diorama" instance=ExtResource("house")]
+scale = Vector3(0.8, 0.8, 0.8)
+rotation_degrees = Vector3(-14, 0, 0)
+position = Vector3(0, 0, -2.7)
+
+[node name="Pots" type="Node3D" parent="Diorama"]
+position = Vector3(-16.3, 0, 10.1)
+
+[node name="Orchard" type="Node3D" parent="Diorama"]
+position = Vector3(-16, 0, -12.5)
+
+[node name="Meadow" type="Node3D" parent="Diorama"]
+position = Vector3(16, 0, 6)
+
+[node name="Leaf" type="Node3D" parent="Diorama"]
+script = ExtResource("palette")
+
+[node name="Model" parent="Diorama/Leaf" instance=ExtResource("model")]
+
+[node name="Picture" type="TextureRect" parent="."]
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Back" type="TextureButton" parent="."]
+texture_normal = ExtResource("leaf")
+ignore_texture_size = true
+stretch_mode = 0
+flip_h = true
+focus_mode = 0

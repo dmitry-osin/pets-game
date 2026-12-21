@@ -18,6 +18,13 @@ public partial class HintView : Control
     private TextureButton _cloud = null!;
     private TextureRect _hand = null!;
     private AtlasTexture _icon = null!;
+    private TextureRect _picture = null!;
+    private LeafGaze _gaze = null!;
+    private WorldStage _world = null!;
+    private float _inviteTime = -1;
+    public bool Inviting { get; private set; }
+
+    internal void InviteHome() => _inviteTime = 0;
     private Control _lens = null!;
     private Control? _clock;
     private Vector2 _target, _tip;
@@ -33,6 +40,8 @@ public partial class HintView : Control
         _pointer = pointer;
         _activity = activity;
         var world = place.Stage;
+        _world = world;
+        _gaze = world.Pet.GetNode<LeafGaze>("Gaze");
         _food = place.Food;
         _basket = _food?.Basket;
         _cup = _food?.Cup;
@@ -46,7 +55,8 @@ public partial class HintView : Control
         _mouth = (Node3D)model.FindChild("Mouth", true, false);
         _cloud = GetNode<TextureButton>("Cloud");
         _hand = GetNode<TextureRect>("Hand");
-        _icon = (AtlasTexture)_cloud.GetNode<TextureRect>("Icon").Texture;
+        _picture = _cloud.GetNode<TextureRect>("Icon");
+        _icon = (AtlasTexture)_picture.Texture;
         _cloud.Pressed += Highlight;
         if (_food != null) _food.PortionTaken += Complete;
         _touch.Stroked += Stroke;
@@ -59,6 +69,7 @@ public partial class HintView : Control
     internal void Unbind()
     {
         if (_pointer == null) return;
+        EndInvitation();
         _cloud.Pressed -= Highlight;
         if (_food != null) _food.PortionTaken -= Complete;
         _touch.Stroked -= Stroke;
@@ -77,6 +88,12 @@ public partial class HintView : Control
 
     private void Highlight()
     {
+        if (Inviting)
+        {
+            EndInvitation();
+            _world.House.OpenOverview(TravelSource.Hint);
+            return;
+        }
         _state.Highlight();
         _pulse = 1;
         _hand.Hide();
@@ -93,6 +110,7 @@ public partial class HintView : Control
 
     private void Interrupt(ulong id)
     {
+        EndInvitation();
         _state.Acknowledge(Intent.Pending, false);
         Clear();
     }
@@ -118,8 +136,48 @@ public partial class HintView : Control
         };
     }
 
+    internal void EndInvitation()
+    {
+        _inviteTime = -1;
+        if (!Inviting) return;
+        Inviting = false;
+        _picture.Texture = _icon;
+        _gaze.HomeGlance = Vector2.Zero;
+        WorldPreview.Windows(_world.GetNode<Node3D>("Meadow/House/Cottage"), 0);
+        Clear();
+    }
+
+    private bool HomeInvitation(float dt)
+    {
+        if (_inviteTime < 0) return false;
+        _inviteTime += dt;
+        if (_world.Map.Opened || _world.House.Opened || !_pointer.PageFree ||
+            _pointer.CapturedId != 0 || _inviteTime >= 7.5f)
+        {
+            EndInvitation();
+            return false;
+        }
+        if (_inviteTime < 1.65f) return true;
+        var cottage = _world.GetNode<Node3D>("Meadow/House/Cottage");
+        if (!Inviting)
+        {
+            Inviting = true;
+            _age = _pulse = 0;
+            _picture.Texture = GD.Load<Texture2D>("res://ui/home.svg");
+        }
+        _age += dt;
+        var direction = _gaze.Track(cottage.GlobalPosition + Vector3.Up*2.35f);
+        float glance = 1 - Mathf.SmoothStep(1.05f,1.58f,_age%3.1f);
+        _gaze.HomeGlance = new Vector2(direction.X*0.68f,0.54f)*glance;
+        WorldPreview.Windows(cottage, 1.2f + 0.4f*Mathf.Sin(3*_age));
+        _side = Mathf.Clamp(Size.Y * 0.145f, 84, 236);
+        PlaceCloud(_camera.UnprojectPosition(_head.GlobalPosition));
+        return true;
+    }
+
     public override void _Process(double delta)
     {
+        if (HomeInvitation((float)delta)) return;
         var wish = Suggestion();
         bool changed = _state.Wish != wish;
         if (_state.Advance(wish, delta) == HintStage.None)
@@ -167,7 +225,7 @@ public partial class HintView : Control
     {
         var margin = Vector2.One * 10;
         var size = Vector2.One * _side;
-        var anchor = head - new Vector2(0.5f, 1.59f) * _side;
+        var anchor = head - new Vector2(Inviting ? 1.23f : 0.5f, 1.59f) * _side;
         anchor.Y += Mathf.Sin(_age * 3) * _side * 0.025f;
         var edge = (Size - size - margin).Max(margin);
         var rect = new Rect2(anchor.Clamp(margin, edge), size);
