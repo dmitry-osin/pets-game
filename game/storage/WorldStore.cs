@@ -7,19 +7,22 @@ namespace Pets.Storage;
 internal enum LoadStatus { Denied, Locked, Invalid, Unsupported, Empty, Success }
 internal enum WriteResult { Failed, Closed, Invalid, Conflict, Success }
 internal enum WriteStage { Created, Written, Flushed, BeforePublish }
-internal readonly record struct OpenResult(LoadStatus Status, WorldStore? Store = null, WorldSnapshot? State = null);
+internal readonly record struct OpenResult(LoadStatus Status, WorldStore? Store = null, WorldSnapshot? State = null,
+    bool Recovered = false);
 
 internal sealed class WorldStore : IDisposable
 {
     internal const string FileName = "world.json";
     private readonly object _gate = new();
     private readonly string _primary;
+    private readonly WorldHistory _history;
     private WorldLease? _lease;
     private WorldSnapshot? _published;
 
-    private WorldStore(string primary, WorldLease lease, WorldSnapshot? state)
+    private WorldStore(string primary, WorldLease lease, WorldSnapshot? state, WorldHistory history)
     {
         _primary = primary;
+        _history = history;
         _lease = lease;
         _published = state;
     }
@@ -34,10 +37,11 @@ internal sealed class WorldStore : IDisposable
             if (lease == null) return new(LoadStatus.Locked);
 
             var primary = Path.Combine(root, FileName);
-            var result = ReadPrimary(primary);
+            var history = new WorldHistory(root);
+            var result = history.Recover();
             if (result.Status is not (LoadStatus.Empty or LoadStatus.Success)) return result;
 
-            var store = new WorldStore(primary, lease, result.State);
+            var store = new WorldStore(primary, lease, result.State, history);
             lease = null; // Ownership passes to the store only on a successful open.
             return result with { Store = store };
         }
@@ -51,7 +55,7 @@ internal sealed class WorldStore : IDisposable
         }
     }
 
-    private static OpenResult ReadPrimary(string path)
+    internal static OpenResult Read(string path)
     {
         try
         {
@@ -73,6 +77,9 @@ internal sealed class WorldStore : IDisposable
     internal WriteResult Commit(WorldSnapshot state) => Commit(state, null);
 
     internal WriteResult Commit(WorldSnapshot state, Action<WriteStage, string>? checkpoint)
+        => Commit(state, DateOnly.FromDateTime(DateTime.Now), checkpoint);
+
+    internal WriteResult Commit(WorldSnapshot state, DateOnly localDate, Action<WriteStage, string>? checkpoint = null)
     {
         lock (_gate)
         {
@@ -82,13 +89,28 @@ internal sealed class WorldStore : IDisposable
                 (state.ProfileId != _published.ProfileId || state.Revision <= _published.Revision))
                 return WriteResult.Conflict;
 
-            return Publish(state, checkpoint);
+            try
+            {
+                _history.Prepare(_published, state, localDate);
+                Publish(_primary, state, _published != null, checkpoint);
+                _published = state;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                _history.Abort();
+                return WriteResult.Failed;
+            }
+
+            // The primary is committed. A pending rotation can safely finish on the next open.
+            _history.Rotate(state.Revision, localDate);
+            return WriteResult.Success;
         }
     }
 
-    private WriteResult Publish(WorldSnapshot state, Action<WriteStage, string>? checkpoint)
+    internal static void Publish(string path, WorldSnapshot state, bool replace,
+        Action<WriteStage, string>? checkpoint = null, string? damaged = null)
     {
-        string temporary = $"{_primary}.{Guid.NewGuid():N}.tmp";
+        string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         bool created = false;
         try
         {
@@ -105,21 +127,22 @@ internal sealed class WorldStore : IDisposable
 
             // Windows must allow the rename while denying writes to the verified file.
             using var input = new FileStream(temporary, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            if (input.Length != data.Length) return WriteResult.Failed;
+            if (input.Length != data.Length) throw new IOException("Incomplete world snapshot.");
             input.ReadExactly(data);
             var verified = WorldCodec.Decode(data);
-            if (verified.Status != ReadStatus.Success || verified.State != state) return WriteResult.Failed;
+            if (verified.Status != ReadStatus.Success || verified.State != state)
+                throw new IOException("Snapshot verification failed.");
             checkpoint?.Invoke(WriteStage.BeforePublish, temporary);
 
             // One same-directory rename. A first commit must never replace an unexpected primary.
-            File.Move(temporary, _primary, overwrite: _published != null);
+            if (damaged == null) File.Move(temporary, path, overwrite: replace);
+            else
+            {
+                // ReplaceFile on Windows also requests write access to the replacement.
+                input.Dispose();
+                File.Replace(temporary, path, damaged);
+            }
             created = false;
-            _published = state;
-            return WriteResult.Success;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return WriteResult.Failed;
         }
         finally
         {
