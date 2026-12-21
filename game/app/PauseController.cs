@@ -14,6 +14,14 @@ public partial class PauseController : CanvasLayer
     private SaveCoordinator _saves = null!;
     private bool _away;
     private bool _discardRelease;
+    private bool _atStart;
+
+    internal void SetPresentation(EntryMode mode)
+    {
+        _atStart = mode == EntryMode.Start;
+        _panel.SetPresentation(mode);
+        Apply();
+    }
 
     public override void _Ready()
     {
@@ -89,6 +97,7 @@ public partial class PauseController : CanvasLayer
         if (!space && !back) return;
 
         GetViewport().SetInputAsHandled();
+        if (_atStart && !GetTree().Paused) return;
         if (!GetTree().Paused) Pause();
         else if (!space) _panel.Back();
         else if (_panel.OnMainPage) Resume();
@@ -96,6 +105,12 @@ public partial class PauseController : CanvasLayer
 
     private void AskExit()
     {
+        if (_saves.LoadFailed || (_atStart && !GetTree().Paused))
+        {
+            if (_saves.LoadFailed) GetTree().Quit();
+            else _saves.ConfirmExit();
+            return;
+        }
         if (_saves.Blocked) return;
         _panel.Ask(MenuAction.Exit);
         Apply();
@@ -108,15 +123,10 @@ public partial class PauseController : CanvasLayer
             _saves.ConfirmExit();
             return;
         }
-        if (action == MenuAction.Restart)
-        {
-            GetParent<Main>().RestartMeeting();
-            _state.Resume();
-        }
         Apply();
     }
 
-    private void Pause()
+    internal void Pause()
     {
         _state.Manual(true);
         Apply();
@@ -168,7 +178,7 @@ public partial class PauseController : CanvasLayer
         if (_away || !paused) _panel.Interrupt();
         GetTree().Paused = paused;
         _clock.Disabled = _away;
-        _clock.Visible = !paused;
+        _clock.Visible = !paused && !_atStart;
         _shade.Visible = _panel.Visible = paused;
     }
 }

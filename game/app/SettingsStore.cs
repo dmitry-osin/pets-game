@@ -7,44 +7,68 @@ namespace Pets;
 
 internal sealed class SettingsStore
 {
-    private readonly string _path = ProjectSettings.GlobalizePath("user://settings.cfg");
+    private string? _path;
+    internal event Action<AudioLevels>? AudioChanged;
     private bool _dirty;
     private bool _unreadable;
     internal SettingsData Data { get; private set; } = new(AudioLevels.Defaults);
     internal string Notice { get; private set; } = "";
 
-    internal void Load()
+    internal void Load(string root, WorldSnapshot? profile)
     {
-        try
+        _path = Path.Combine(root, "device.cfg");
+        string? device = ReadOptional(_path);
+        if (device != null)
         {
-            if (SettingsData.TryDecode(File.ReadAllText(_path), out var settings))
-                Data = settings!;
-            else
-                BlockWrite();
+            if (SettingsData.TryDevice(device, out var saved)) Data = saved!;
+            else BlockWrite();
         }
-        catch (FileNotFoundException)
+
+        // Import display and profile audio independently. A failed write never
+        // changes the legacy file, and saved profile audio always wins.
+        bool importDisplay = device == null && !_unreadable;
+        if (importDisplay || profile == null)
         {
-            // First launch. Merely opening the menu must not create a file.
+            string? old = ReadOptional(Path.Combine(root, "settings.cfg"));
+            if (old != null && SettingsData.TryDecode(old, out var legacy))
+            {
+                if (importDisplay)
+                {
+                    Data = legacy!;
+                    _dirty = true;
+                    Save();
+                }
+                else Data = Data with { Audio = legacy!.Audio };
+            }
         }
+        if (profile != null) Data = Data with { Audio = profile.Audio };
+        Apply();
+    }
+
+    private string? ReadOptional(string path)
+    {
+        try { return File.ReadAllText(path); }
+        catch (FileNotFoundException) { return null; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            BlockWrite();
+            if (path == _path) BlockWrite();
+            else Notice = "Не удалось прочитать прежние настройки.";
+            return null;
         }
-        Apply();
     }
 
     private void BlockWrite()
     {
         _unreadable = true;
-        Notice = "Не удалось прочитать настройки. Изменения действуют до выхода.";
+        Notice = "Настройки экрана недоступны. Изменения действуют до выхода.";
     }
 
     internal void SetAudio(AudioLevels levels)
     {
         if (levels == Data.Audio) return;
         Data = Data with { Audio = levels };
-        _dirty = true;
         Apply();
+        AudioChanged?.Invoke(levels);
     }
 
     internal void SetDisplay(DisplayChoice display, GraphicsOptions graphics)
@@ -70,7 +94,7 @@ internal sealed class SettingsStore
     internal bool Save()
     {
         if (_unreadable) return false;
-        if (!_dirty) return true;
+        if (!_dirty || _path == null) return true;
         // A second running instance must never publish another writer's partial file.
         string temp = $"{_path}.{Guid.NewGuid():N}.tmp";
         bool created = false;
@@ -79,7 +103,7 @@ internal sealed class SettingsStore
             using (var stream = new FileStream(temp, FileMode.CreateNew, System.IO.FileAccess.Write, FileShare.None))
             {
                 created = true;
-                stream.Write(System.Text.Encoding.UTF8.GetBytes(Data.Encode()));
+                stream.Write(System.Text.Encoding.UTF8.GetBytes(Data.EncodeDevice()));
                 stream.Flush(true);
             }
             File.Move(temp, _path, true);

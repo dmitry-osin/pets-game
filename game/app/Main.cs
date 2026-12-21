@@ -1,5 +1,8 @@
+using System;
+using System.IO;
 using Godot;
 using Pets.Rules;
+using Pets.Storage;
 
 namespace Pets;
 
@@ -9,32 +12,99 @@ public partial class Main : Node3D
     [Export] public HandView Hand { get; set; } = null!;
     private readonly SettingsStore _settings = new();
     private WorldSession _session = null!;
-
-    public override void _EnterTree() => _settings.Load();
-
-    public override void _ExitTree()
-    {
-        _settings.Save();
-        _session?.Finish();
-    }
-
-    public void RestartMeeting() => _session.RestartMeeting();
+    private SaveCoordinator _saves = null!;
+    private StartScreen _start = null!;
+    private PauseController _pause = null!;
 
     public override void _Ready()
     {
+        _saves = GetNode<SaveCoordinator>("Saves");
+        _start = GetNode<StartScreen>("Start");
+        _pause = GetNode<PauseController>("Pause");
+        var live = DisplayServer.GetName() == "headless" ? null : ProjectSettings.GlobalizePath("user://");
+        var root = GetTree().CurrentScene == this
+            ? StorageRoot.Resolve(live, OS.GetCmdlineArgs(), OS.GetCmdlineUserArgs()) : null;
+        var opened = root == null ? new OpenResult(LoadStatus.Empty) : WorldStore.Open(Path.Combine(root, "world"));
+        if (opened.Store != null) _settings.Load(root!, opened.State);
+
         var display = new Windows.DisplayController(GetWindow(), _settings);
+        Sound.Bind(_settings, display);
         _session = new WorldSession(Hand, display);
+        var mode = _session.Launch.Select(opened.Status, opened.State?.Mode == MeadowMode.Greeting);
         var meadow = GetNode<Meadow>("Meadow");
         _session.Attach(meadow);
-        Sound.Bind(_settings, display);
-        // A directly mounted meadow stays playable. The launched scene owns the introduction.
-        if (GetTree().CurrentScene == this)
+        if (mode == EntryMode.Error)
         {
-            meadow.GetNode<GreetingDirector>("Greeting").Begin();
-            CloseForeground.PrepareFirstFrame(meadow);
+            _saves.Bind(_session, opened);
+            return;
         }
+        _session.Initialize(opened.State, _settings.Data);
+        _settings.AudioChanged += _session.ChangeAudio;
+        if (root != null) _saves.Bind(_session, opened);
+        if (_saves.LoadFailed || GetTree().CurrentScene != this) return;
 
-        var start = SessionStart.New();
-        GD.Print($"PETS_READY day={start.Day} stage={start.Stage} mood={start.Mood}");
+        _start.Chosen += Choose;
+        if (mode == EntryMode.Start) ShowTitle(meadow);
+        else
+        {
+            Begin(meadow);
+            _saves.Request(SaveReason.Result);
+        }
+        CloseForeground.PrepareFirstFrame(meadow);
+        var pet = _session.State.Pet;
+        GD.Print($"PETS_READY day={pet.Day} stage={pet.Stage} mood={pet.Mood}");
+    }
+
+    private void ShowTitle(Meadow meadow)
+    {
+        _pause.SetPresentation(EntryMode.Start);
+        _start.Present(meadow);
+    }
+
+    private void Choose(bool replay)
+    {
+        if (_saves.Blocked || GetTree().Paused) return;
+        if (_session.AudioPending) _saves.Request(SaveReason.Boundary);
+        if (_saves.Writing)
+        {
+            _start.WaitForSave(_saves, replay);
+            return;
+        }
+        if (replay) _session.Launch.Replay();
+        else _session.Launch.Continue();
+        _start.Leave();
+        _pause.SetPresentation(_session.Launch.Mode);
+        var next = _session.Replace();
+        if (replay || _session.Launch.Mode == EntryMode.Intro) Begin(next);
+        else _start.Approach(next);
+    }
+
+    private void Begin(Meadow meadow)
+    {
+        var greeting = meadow.GetNode<GreetingDirector>("Greeting");
+        greeting.Finished += Done;
+        greeting.Begin();
+
+        void Done()
+        {
+            greeting.Finished -= Done;
+            if (_session.Launch.FinishGreeting() == EntryMode.Start)
+                Callable.From(ReturnFromReplay).CallDeferred();
+            else _saves.Request(SaveReason.Result);
+        }
+    }
+
+    private void ReturnFromReplay()
+    {
+        if (IsInsideTree()) ShowTitle(_session.Replace());
+    }
+
+    public override void _ExitTree()
+    {
+        if (_session == null) return;
+        _settings.AudioChanged -= _session.ChangeAudio;
+        _start.Chosen -= Choose;
+        if (!_saves.LoadFailed) _settings.Save();
+        _session.Finish();
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
@@ -16,7 +17,12 @@ public static class WorldCodec
         TypeInfoResolver = new DefaultJsonTypeInfoResolver().WithAddedModifier(info =>
         {
             // Missing fields, even zero-valued struct members, are not valid saves.
-            foreach (var property in info.Properties) property.IsRequired = true;
+            for (int i = info.Properties.Count - 1; i >= 0; i--)
+            {
+                var property = info.Properties[i];
+                if (info.Type == typeof(Volume) && property.Name == nameof(Volume.Gain)) info.Properties.RemoveAt(i);
+                else property.IsRequired = true;
+            }
         })
     };
 
@@ -36,9 +42,18 @@ public static class WorldCodec
                 || field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out int version) || version < 1)
                 return new(ReadStatus.Invalid);
 
-            // Version 1 is the first world format. Settings from 0.1 are a separate file.
-            if (version != WorldSnapshot.CurrentVersion) return new(ReadStatus.Unsupported);
-            var state = root.Deserialize<WorldSnapshot>(Options);
+            if (version > WorldSnapshot.CurrentVersion) return new(ReadStatus.Unsupported);
+            WorldSnapshot? state;
+            if (version == 1)
+            {
+                // Pre-launch snapshots had no sound preferences. Never read device settings here.
+                if (root.TryGetProperty(nameof(WorldSnapshot.Audio), out _)) return new(ReadStatus.Invalid);
+                var upgraded = JsonObject.Create(root)!;
+                upgraded[nameof(WorldSnapshot.Version)] = WorldSnapshot.CurrentVersion;
+                upgraded[nameof(WorldSnapshot.Audio)] = JsonSerializer.SerializeToNode(AudioLevels.Defaults, Options);
+                state = upgraded.Deserialize<WorldSnapshot>(Options);
+            }
+            else state = root.Deserialize<WorldSnapshot>(Options);
             return state is not null && state.IsValid() ? new(ReadStatus.Success, state) : new(ReadStatus.Invalid);
         }
         catch (JsonException)

@@ -58,9 +58,14 @@ public partial class SaveCoordinator : Node
         _pause.RefreshSaveBlock();
     }
 
+    internal bool Writing => _write != null;
+
+    private bool MayWrite => _session != null && (_session.Launch.CanSave ||
+        (_session.Launch.Mode == EntryMode.Start && _session.AudioPending));
+
     internal void Request(SaveReason reason)
     {
-        if (_queue == null || Blocked) return;
+        if (!MayWrite || Blocked) return;
         double now = Now;
         _schedule.Request(reason, now);
         if (_schedule.Due(now)) Submit();
@@ -80,6 +85,7 @@ public partial class SaveCoordinator : Node
     internal Task<WriteResult> FlushAsync()
     {
         if (_queue == null) return Task.FromResult(WriteResult.Closed);
+        if (!MayWrite) return _write ?? Task.FromResult(WriteResult.Success);
         Request(SaveReason.Boundary);
         return LoadFailed ? Task.FromResult(WriteResult.Invalid) : _write ?? Task.FromResult(WriteResult.Failed);
     }
@@ -87,7 +93,7 @@ public partial class SaveCoordinator : Node
     internal void ConfirmExit()
     {
         if (Blocked) return;
-        if (_queue == null)
+        if (_queue == null || (!MayWrite && !Writing))
         {
             GetTree().Quit();
             return;
@@ -122,7 +128,7 @@ public partial class SaveCoordinator : Node
             }
         }
 
-        if (Blocked) return;
+        if (Blocked || !MayWrite) return;
         double now = Now;
         if (!GetTree().Paused && now >= _sampleAt)
         {

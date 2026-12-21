@@ -20,6 +20,7 @@ public partial class GreetingDirector : CanvasLayer
     private LeafFace _face = null!;
 
     public double Elapsed => _clock.Elapsed;
+    internal event System.Action? Finished;
 
     public override void _Ready() => ProcessMode = ProcessModeEnum.Disabled;
 
@@ -163,5 +164,6 @@ public partial class GreetingDirector : CanvasLayer
             node.ProcessMode = ProcessModeEnum.Inherit;
         Hide();
         ProcessMode = ProcessModeEnum.Disabled;
+        Finished?.Invoke();
     }
 }

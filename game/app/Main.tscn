@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://ui/Hand.tscn" id="4_hand"]
 [ext_resource type="Script" path="res://app/SaveCoordinator.cs" id="5_saves"]
 [ext_resource type="PackedScene" path="res://ui/SaveNotice.tscn" id="6_notice"]
+[ext_resource type="PackedScene" path="res://ui/StartScreen.tscn" id="7_start"]
 
 [node name="Main" type="Node3D" node_paths=PackedStringArray("Sound", "Hand")]
 script = ExtResource("1_main")
@@ -23,3 +24,5 @@ process_mode = 3
 script = ExtResource("5_saves")
 
 [node name="SaveNotice" parent="Saves" instance=ExtResource("6_notice")]
+
+[node name="Start" parent="." instance=ExtResource("7_start")]

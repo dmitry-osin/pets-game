@@ -4,7 +4,6 @@ using Pets.Rules;
 
 namespace Pets.Storage;
 
-internal enum LoadStatus { Denied, Locked, Invalid, Unsupported, Empty, Success }
 internal enum WriteResult { Failed, Closed, Invalid, Conflict, Success }
 internal enum WriteStage { Created, Written, Flushed, BeforePublish }
 internal readonly record struct OpenResult(LoadStatus Status, WorldStore? Store = null, WorldSnapshot? State = null,

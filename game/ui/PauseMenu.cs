@@ -10,7 +10,8 @@ public partial class PauseMenu : Control
     internal event Action<MenuAction>? Decided;
     private readonly MenuState _state = new();
     private BaseButton[] _buttons = [];
-    private TextureButton _resume = null!, _restart = null!, _exit = null!, _gear = null!;
+    private TextureButton _resume = null!, _exit = null!, _gear = null!;
+    private EntryMode _mode;
     private Control _confirm = null!;
     private SoundPanel _settings = null!;
     private TextureRect _badge = null!;
@@ -31,16 +32,14 @@ public partial class PauseMenu : Control
         _gear = GetNode<TextureButton>("Gear");
         _ring = _gear.GetNode<TextureProgressBar>("Ring");
         _exit = GetNode<TextureButton>("Exit");
-        _restart = GetNode<TextureButton>("Restart");
         _resume = GetNode<TextureButton>("Resume");
         var accept = _confirm.GetNode<BaseButton>("Accept");
         var cancel = _confirm.GetNode<BaseButton>("Cancel");
         var back = _settings.GetNode<BaseButton>("Back");
-        _buttons = [_resume, _restart, _exit, _gear, accept, cancel, back];
+        _buttons = [_resume, _exit, _gear, accept, cancel, back];
         foreach (var button in _buttons) button.PivotOffset = button.Size / 2;
 
         _resume.Pressed += () => Continue?.Invoke();
-        _restart.Pressed += () => Ask(MenuAction.Restart);
         _exit.Pressed += () => Ask(MenuAction.Exit);
         _gear.ButtonDown += StartHold;
         _gear.ButtonUp += Release;
@@ -89,6 +88,7 @@ public partial class PauseMenu : Control
             CancelHold();
             _state.CloseSettings();
             Refresh();
+            if (_mode == EntryMode.Start) Continue?.Invoke();
         }
     }
 
@@ -101,24 +101,38 @@ public partial class PauseMenu : Control
 
     private void Refresh()
     {
-        _gear.Visible = _restart.Visible = _exit.Visible = _resume.Visible = OnMainPage;
+        _exit.Visible = _resume.Visible = OnMainPage;
+        _gear.Visible = OnMainPage && _mode != EntryMode.Replay;
         _confirm.Visible = Confirming;
         _settings.Visible = !Confirming && _state.Settings;
         _badge.Texture = _state.Pending switch
         {
             MenuAction.Exit => _exit.TextureNormal,
-            MenuAction.Restart => _restart.TextureNormal,
             _ => _state.Settings ? _gear.TextureNormal : _clock
         };
     }
 
-    private void StartHold()
+    internal void SetPresentation(EntryMode mode)
+    {
+        _mode = mode;
+        Refresh();
+    }
+
+    internal float Progress => _state.Progress;
+    internal bool CheckAccess()
+    {
+        if (!_holding) return false;
+        UpdateHold();
+        return _state.Settings;
+    }
+
+    internal void StartHold()
     {
         _holding = true;
         _state.BeginGear(Now);
     }
 
-    private void CancelHold()
+    internal void CancelHold()
     {
         _holding = false;
         _state.CancelHold();

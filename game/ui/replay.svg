@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 160 160">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#98efff"/><stop offset="1" stop-color="#218cdb"/></linearGradient>
+  <linearGradient id="pear" x2=".2" y2="1"><stop stop-color="#e7ff80"/><stop offset="1" stop-color="#7bc43d"/></linearGradient>
+  <linearGradient id="bush" x2="0" y2="1"><stop stop-color="#96dc4d"/><stop offset="1" stop-color="#248744"/></linearGradient>
+  <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#fffcef"/><stop offset="1" stop-color="#ffc04c"/></linearGradient>
+ </defs>
+ <g stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="80" cy="86" r="72" fill="#162e23" opacity=".3"/>
+  <circle cx="80" cy="81" r="71" fill="#a45724"/>
+  <circle cx="80" cy="76" r="70" fill="url(#rim)" stroke="#d98935" stroke-width="3"/>
+  <circle cx="80" cy="76" r="60" fill="url(#sky)" stroke="#975321" stroke-width="3"/>
+  <path d="M66 54Q61 32 48 30M94 54Q99 32 112 30" stroke="#477332" stroke-width="5" fill="none"/>
+  <path d="M59 37Q37 43 35 19Q58 16 59 37ZM101 37Q123 43 125 19Q102 16 101 37Z" stroke="#477332" stroke-width="3" fill="url(#pear)"/>
+  <circle cx="80" cy="75" r="39" stroke="#518431" stroke-width="3" fill="url(#pear)"/>
+  <ellipse cx="80" cy="79" rx="33" ry="29" fill="#fff3ba"/>
+  <g fill="#4a2817"><ellipse cx="65" cy="72" rx="8" ry="10"/><ellipse cx="95" cy="72" rx="8" ry="10"/></g>
+  <g fill="white"><circle cx="62" cy="68" r="3"/><circle cx="92" cy="68" r="3"/></g>
+  <path d="M74 84Q80 94 86 84" fill="#ee7871" stroke="#733b29" stroke-width="3"/>
+  <path d="M33 109Q14 91 37 84Q53 81 53 99Q66 86 80 103Q96 88 107 99Q107 78 129 84Q144 92 126 111Q88 159 33 109Z" stroke="#38803a" stroke-width="3" fill="url(#bush)"/>
+  <path d="M117 103Q88 147 45 110M46 124L44 108L61 108" stroke="#276428" stroke-width="11" fill="none"/>
+  <path d="M117 101Q88 145 45 108M46 122L44 106L61 106" stroke="#fff9dc" stroke-width="7" fill="none"/>
+ </g>
+</svg>

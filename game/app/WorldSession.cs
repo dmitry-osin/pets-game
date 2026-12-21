@@ -9,7 +9,21 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private readonly SessionEpoch _epochs = new();
     private Meadow? _current;
     private bool _replaced;
-    private WorldSnapshot _state = WorldSnapshot.New(Guid.NewGuid());
+    private WorldSnapshot _state = null!;
+    internal LaunchState Launch { get; } = new();
+    internal bool AudioPending { get; private set; }
+    internal WorldSnapshot State => _state;
+
+    internal void Initialize(WorldSnapshot? existing, SettingsData settings) =>
+        _state = Launch.Open(existing, settings);
+
+    internal void ChangeAudio(AudioLevels audio)
+    {
+        if (Launch.Mode is EntryMode.Replay or EntryMode.Error) return;
+        _state = _state with { Audio = audio };
+        AudioPending = true;
+        SaveRequested?.Invoke(SaveReason.Burst);
+    }
 
     internal event Action<SaveReason>? SaveRequested;
     internal bool CanCapture => _state.Revision < long.MaxValue - 1;
@@ -17,7 +31,10 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     internal WorldSnapshot Capture()
     {
         if (!CanCapture) throw new InvalidOperationException("No valid revision remains.");
-        return _state = Sample() with { Revision = _state.Revision + 1 };
+        var source = Launch.CanSave ? Sample() : Launch.Mode == EntryMode.Start && AudioPending
+            ? _state : throw new InvalidOperationException("Presentation cannot publish a world.");
+        AudioPending = false;
+        return _state = source with { Revision = _state.Revision + 1 };
     }
 
     private WorldSnapshot Sample()
@@ -44,7 +61,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     // explicit changes without polling nodes or passing them to the writer.
     internal void ObserveChanges()
     {
-        if (_current == null) return;
+        if (_current == null || !Launch.CanSave) return;
         var next = Sample();
         if (next == _state) return;
         var before = _state;
@@ -76,12 +93,12 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
 
         void RecordStock()
         {
-            if (_epochs.Accepts(epoch)) SaveRequested?.Invoke(SaveReason.Result);
+            if (_epochs.Accepts(epoch) && Launch.CanSave) SaveRequested?.Invoke(SaveReason.Result);
         }
 
         void RecordPortion(Activity activity, Intent gesture)
         {
-            if (!_epochs.Accepts(epoch)) return;
+            if (!_epochs.Accepts(epoch) || !Launch.CanSave) return;
             if (activity == Activity.Water) _state = _state with { Drank = true };
             if (activity == Activity.Apple) _state = _state with { Ate = true };
             SaveRequested?.Invoke(SaveReason.Result);
@@ -120,12 +137,11 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         meadow.GetNode<BasketView>("Basket").Restore(snapshot.Basket, snapshot.Choice);
         meadow.GetNode<CupView>("Cup").Restore(snapshot.Cup, snapshot.Choice);
         if (snapshot.Mode == MeadowMode.Close) meadow.GetNode<MeadowCamera>("Camera").RestoreClose();
-        if (snapshot.Mode == MeadowMode.Greeting) meadow.GetNode<GreetingDirector>("Greeting").Begin();
     }
 
-    internal void RestartMeeting()
+    internal Meadow Replace()
     {
-        if (_current is not { } old) return;
+        var old = _current ?? throw new InvalidOperationException("No meadow is attached.");
         var parent = old.GetParent();
         int index = old.GetIndex();
         var fresh = GD.Load<PackedScene>(old.SceneFilePath).Instantiate<Meadow>();
@@ -135,8 +151,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         old.QueueFree();
         parent.AddChild(fresh);
         parent.MoveChild(fresh, index);
-        _state = WorldSnapshot.New(_state.ProfileId) with { Revision = _state.Revision };
-        Attach(fresh);
-        fresh.GetNode<GreetingDirector>("Greeting").Begin();
+        Attach(fresh, Launch.CanSave ? _state : null);
+        return fresh;
     }
 }
