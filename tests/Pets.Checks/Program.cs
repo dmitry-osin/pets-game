@@ -3,6 +3,16 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-15", PantryTests.FruitRows),
+    ("02-15", PantryTests.ReserveCancel),
+    ("02-15", PantryTests.Protected),
+    ("02-15", PantryTests.SixLimits),
+    ("02-15", PantryTests.AllBusy),
+    ("02-15", PantryTests.WholeOnlyOnReturn),
+    ("02-15", PantryTests.ExactSnapshot),
+    ("02-15", PantryTests.RejectInvalid),
+    ("02-15", PantryTests.MoveAndRelease),
+    ("02-15", PantryTests.CancelInPlace),
     ("02-13", HouseEntryTests.Addressed),
     ("02-13", HouseEntryTests.General),
     ("02-13", HouseEntryTests.PassThrough),
