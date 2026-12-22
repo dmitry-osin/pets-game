@@ -63,8 +63,12 @@ public partial class LeafMotion : AnimationTree
 
     public void PlayReaction(string clip)
     {
-        if (clip == "Settle")
+        if (clip is "Settle" or "StretchYawn" or "CurlUp")
+        {
+            var graph = (AnimationNodeBlendTree)TreeRoot;
+            ((AnimationNodeAnimation)graph.GetNode("Settle")).Animation = clip;
             Set(Reaction, (int)AnimationNodeOneShot.OneShotRequest.Fire);
+        }
         else if (clip.StartsWith("Ball", System.StringComparison.Ordinal))
         {
             var graph = (AnimationNodeBlendTree)TreeRoot;
@@ -74,6 +78,7 @@ public partial class LeafMotion : AnimationTree
     }
 
     internal void EndPlay() => Set(BallShot, (int)AnimationNodeOneShot.OneShotRequest.FadeOut);
+    internal void EndRest() => Set(Reaction, (int)AnimationNodeOneShot.OneShotRequest.FadeOut);
 
     public override void _PhysicsProcess(double delta)
     {

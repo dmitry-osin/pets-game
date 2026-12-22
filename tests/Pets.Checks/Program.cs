@@ -3,6 +3,10 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-30", EnergyTests.RestCap),
+    ("02-30", EnergyTests.Rates),
+    ("02-30", EnergyTests.Boundaries),
+    ("02-30", EnergyTests.Saved),
     ("02-22", TasteTests.TasteOnce),
     ("02-22", TasteTests.ReturnBanana),
     ("02-22", TasteTests.TravellingSelection),

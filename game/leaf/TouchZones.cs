@@ -31,6 +31,7 @@ public partial class TouchZones : Node
     internal event System.Action? Stroked;
     internal float Roll => _pose.Roll;
     internal bool Stroking => _stroking;
+    internal Response StrokeResponse { get; private set; }
     internal bool PettingHead => _stroking && _zone == Zone.Head;
     internal Vector2 Pointer => _point;
     internal Vector3 Contact => (_zone is Zone.Head or Zone.Nose or Zone.Antenna ? _head : _segments[_nearest]).GlobalPosition;
@@ -159,6 +160,7 @@ public partial class TouchZones : Node
     {
         _state.End();
         _stroking = false;
+        StrokeResponse = Response.None;
         _duration = 0;
     }
 
@@ -198,6 +200,7 @@ public partial class TouchZones : Node
     {
         float dt = (float)delta;
         var stroke = Stroke(dt);
+        StrokeResponse = stroke.Kind;
         _linger = stroke.Roll ? 1.1f : Mathf.Max(0, _linger - dt);
         _roll = Mathf.MoveToward(_roll, _linger > 0 ? 1 : 0, dt / 0.72f);
         _pose.Roll = Mathf.SmoothStep(0, 1, _roll);

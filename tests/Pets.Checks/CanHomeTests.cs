@@ -43,15 +43,17 @@ internal static class CanHomeTests
         Check(WorldCodec.Decode(WorldCodec.Encode(state)).State == state, "Keep dock and exact fill.");
         var doc = JsonNode.Parse(WorldCodec.Encode(state))!.AsObject();
         doc.Remove("Can");
+        Check(WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).Status == ReadStatus.Invalid, "Missing can.");
         doc.AsObject().Remove("Garden");
         doc.AsObject().Remove("Orchard");
-        Check(WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).Status == ReadStatus.Invalid, "Missing can.");
+        doc.AsObject().Remove("Fatigue");
         doc["Version"] = 7;
         Check(WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).State == state with { Can = default }, "Legacy world.");
         var legacy = JsonNode.Parse(WorldCodec.Encode(WorldSnapshot.New(Guid.NewGuid())))!.AsObject();
         legacy["Version"] = 6;
         legacy.Remove("Garden");
         legacy.Remove("Orchard");
+        legacy.Remove("Fatigue");
         legacy.Remove("Transfer");
         legacy["Cup"]!["ToKitchen"] = false;
         Check(WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(legacy)).Status == ReadStatus.Invalid, "Unexpected field in v6.");

@@ -69,6 +69,8 @@ public partial class LeafFace : Node
     internal Voice Voice { get; private set; } = null!;
 
     internal float Repose;
+    internal float Yawn, SlowBlink;
+    private float _restLids, _yawn;
     internal float Contentment, Laugh, Squint, Wrinkle;
     internal Vector2 TipLook;
     internal Vector2 Look { get; set; }
@@ -114,7 +116,10 @@ public partial class LeafFace : Node
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        _blinkIn -= dt;
+        // Release the expression over a few frames without delaying gaze or touch.
+        _restLids = Mathf.MoveToward(_restLids, Mathf.Max(Repose * .78f, SlowBlink), 8 * dt);
+        _yawn = Mathf.MoveToward(_yawn, Yawn, 8 * dt);
+        if (_restLids == 0 || _blinkIn <= 0) _blinkIn -= dt;
         if (_blinkIn < -0.22f)
             _blinkIn = (float)GD.RandRange(2.6, 4.8);
 
@@ -125,7 +130,7 @@ public partial class LeafFace : Node
         float lick = Mathf.Max(Lick, _flavor == Flavor.Juicy ? Pulse(_tasteAge - .36f, .2f, .31f) : 0);
         float closed = Mathf.Max(Pulse(-_blinkIn, 0.09f, 0.13f), _flavor == Flavor.Sweet ? savor : 0);
         closed = Mathf.Max(closed, Mathf.Max(Squint, Contentment));
-        closed = Mathf.Max(closed, Repose * 0.78f);
+        closed = Mathf.Max(closed, _restLids);
         _lids.Set(closed);
         // Keep lateral fixation while the lids lower. Only the vertical
         // offset must collapse with the height of the iris.
@@ -146,6 +151,7 @@ public partial class LeafFace : Node
         surprise *= 1 - smile;
         float chew = Chew * (1 - lick) * (1 - .66f * savor);
         float free = Mathf.Max(0, 1 - Nibble - chew - lick - Sip);
+        surprise = Mathf.Max(surprise, _yawn);
         _surprise.Set(surprise * free);
         _smile.Set(smile * (1 - surprise) * free);
         _open.Set(Nibble);

@@ -69,6 +69,7 @@ internal static class TransferTests
         doc.AsObject().Remove("Can");
         doc.AsObject().Remove("Garden");
         doc.AsObject().Remove("Orchard");
+        doc.AsObject().Remove("Fatigue");
         doc["Version"] = 5;
         doc["Basket"] = JsonSerializer.SerializeToNode(new BasketSnapshot(new(4,0), new(4,0), new(4,0), null, null, null));
         doc["Cup"] = JsonSerializer.SerializeToNode(new { Portions = 2, Position = new MeadowPoint(1,1), RefillElapsed = 0 });
@@ -97,6 +98,7 @@ internal static class TransferTests
         doc.AsObject().Remove("Can");
         doc.AsObject().Remove("Garden");
         doc.AsObject().Remove("Orchard");
+        doc.AsObject().Remove("Fatigue");
         doc["Route"]!["Target"]!["Place"] = (int)Location.Kitchen;
         doc["Cup"]!["ToKitchen"] = true;
         var legacy = WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).State;

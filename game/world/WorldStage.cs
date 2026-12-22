@@ -31,6 +31,11 @@ public partial class WorldStage : Node3D
     private LeafTravel _travel = null!;
     private LeafBall _play = null!;
     private LeafActivity _activity = null!;
+    internal Energy Energy => _activity.Energy;
+    internal void RestoreEnergy(double fatigue) => _activity.Energy = new(fatigue);
+    public double Fatigue => Energy.Fatigue;
+    internal Occupation CurrentOccupation => Travel.Moving ? Occupation.Move
+        : PantryPanel.Visible ? Occupation.Normal : _activity.CurrentOccupation;
     private HintView _hints = null!;
     internal WorldMap Map { get; private set; } = null!;
     internal DayLight Light { get; private set; } = null!;

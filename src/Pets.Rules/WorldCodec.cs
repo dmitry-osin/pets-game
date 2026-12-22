@@ -81,8 +81,13 @@ public static class WorldCodec
                     if (upgraded.ContainsKey("Garden")) return new(ReadStatus.Invalid);
                     upgraded["Garden"] = JsonSerializer.SerializeToNode(GardenState.Initial, Options);
                 }
-                if (upgraded.ContainsKey("Orchard")) return new(ReadStatus.Invalid);
-                upgraded["Orchard"] = JsonSerializer.SerializeToNode(OrchardState.Initial, Options);
+                if (version < 10)
+                {
+                    if (upgraded.ContainsKey("Orchard")) return new(ReadStatus.Invalid);
+                    upgraded["Orchard"] = JsonSerializer.SerializeToNode(OrchardState.Initial, Options);
+                }
+                if (upgraded.ContainsKey("Fatigue")) return new(ReadStatus.Invalid);
+                upgraded["Fatigue"] = 0;
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
             }
             else state = root.Deserialize<WorldSnapshot>(Options);

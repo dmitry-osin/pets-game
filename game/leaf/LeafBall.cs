@@ -40,6 +40,7 @@ public partial class LeafBall : Node
     private Vector3 Offset => (_ball.GlobalPosition - _travel.Front) * Flat;
 
     internal bool Offering => _inviting && _phase == Phase.Wait && _ball.Settled;
+    internal bool ActivePlay => _phase is not (Phase.Idle or Phase.Wait or Phase.Explore);
 
     internal Turn Occupation => _phase switch
     {

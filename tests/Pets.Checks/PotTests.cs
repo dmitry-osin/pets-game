@@ -104,8 +104,9 @@ internal static class PotTests
         doc["Garden"]!["First"]!["Kind"] = (int)FruitKind.Apple;
         Check(Decode().Status == ReadStatus.Invalid, "Tree in a pot");
         doc.Remove("Garden");
-        doc.Remove("Orchard");
         Check(Decode().Status == ReadStatus.Invalid, "Missing garden");
+        doc.Remove("Orchard");
+        doc.Remove("Fatigue");
         doc["Version"] = 8;
         Check(Decode().State == state, "Upgrade v8");
     }

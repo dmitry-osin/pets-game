@@ -26,6 +26,21 @@ public partial class LeafActivity : Node
     private bool _inExchange;
     private bool _animating;
     private bool _restFirst, _sniffFirst;
+    private readonly RestPose _rest = new();
+    internal Energy Energy { get; set; } = new();
+
+    internal Occupation CurrentOccupation
+    {
+        get
+        {
+            if (_touch.StrokeResponse == Response.Tickle) return Occupation.Tickle;
+            if (_touch.StrokeResponse is Response.Nuzzle or Response.Stretch) return Occupation.Pet;
+            if (_play.ActivePlay) return Occupation.Ball;
+            if (_travel.Walking && !_travel.Wandering && !_travel.Playing) return Occupation.Move;
+            if (_pond?.WatchingFish == true) return Occupation.Watch;
+            return _current == Activity.Rest ? Occupation.Rest : Occupation.Normal;
+        }
+    }
 
     internal Activity Wish => _current switch
     {
@@ -80,7 +95,7 @@ public partial class LeafActivity : Node
         if (_current == Activity.Belly && id != GetParent().GetInstanceId())
             _touch.EndOffer();
         _gaze.Curiosity = Vector2.Zero;
-        _face.Repose = 0;
+        EndRest();
         StopPond();
         _harvest = null;
         _inExchange = _animating = false;
@@ -98,6 +113,13 @@ public partial class LeafActivity : Node
         BallFree: _travel.BallSettled,
         Last: _last);
 
+    private void EndRest()
+    {
+        if (_current != Activity.Rest) return;
+        _motion.EndRest();
+        _rest.Clear(_face);
+    }
+
     internal void ObservePond(PondLife pond)
     {
         if (!_travel.Resting || !_pointer.WideView || _touch.Roll>0 || _pointer.Selected.Kind!=TargetKind.None)
@@ -105,6 +127,7 @@ public partial class LeafActivity : Node
             pond.StopWatching();
             return;
         }
+        EndRest();
         _pond = pond;
         _current = Activity.Observe;
     }
@@ -181,6 +204,7 @@ public partial class LeafActivity : Node
     public override void _PhysicsProcess(double delta)
     {
         var c = Context();
+        if (_current == Activity.Rest && _gaze.AttendingPointer) Interrupt(0);
         if (_pond!=null)
         {
             if (!_pond.Watching || !c.Available || c.Selected) StopPond();
@@ -232,6 +256,8 @@ public partial class LeafActivity : Node
 
     private ActivityContext Offer(ActivityContext c)
     {
+        if (_rest.Due(Energy.Band, c.Last))
+            return c with { Wish = Activity.Rest };
         // Alternate quiet and active turns, varying which comes first in each pair.
         if (_step == 0)
         {
@@ -243,7 +269,7 @@ public partial class LeafActivity : Node
         return turn switch
         {
             0 or 4 => c with { Suggestion = (turn == 0) == _sniffFirst ? Activity.Sniff : Activity.Survey },
-            1 or 5 => c with { Wish = (turn == 1) == _restFirst ? Activity.Rest : Activity.Belly },
+            1 or 5 => c with { Wish = c.Last != Activity.Rest && (turn == 1) == _restFirst ? Activity.Rest : Activity.Belly },
             2 => c with { Invite = true },
             AfterPlay when c.Last == Activity.Explore && _cup is { Visible: true, Available: true } => c with { Wish = Activity.Water },
             6 => c with { Suggestion = Activity.Explore },
@@ -254,6 +280,7 @@ public partial class LeafActivity : Node
 
     private void Start(Activity next)
     {
+        EndRest();
         _animating = next != Activity.Invite;
         _current = next;
         _age = 0;
@@ -270,9 +297,8 @@ public partial class LeafActivity : Node
                 _travel.GoTo(start.MoveToward(point, 1.9f), LeafTravel.RouteKind.Wander);
                 break;
             case Activity.Rest:
-                _motion.PlayReaction("Settle");
+                _duration = _rest.Begin(Energy.Band, _motion, _duration);
                 _face.Voice.PlayCue("snuffle");
-                _duration += 1.3f;
                 break;
             case Activity.Belly:
                 _duration += 3.6f;
@@ -304,7 +330,7 @@ public partial class LeafActivity : Node
         _age += dt;
         float t = Mathf.Clamp(_age / _duration, 0, 1);
         float weight = Mathf.SmoothStep(0, 0.24f, t) * (1 - Mathf.SmoothStep(0.74f, 1, t));
-        _face.Repose = _current == Activity.Rest ? weight : 0;
+        if (_current == Activity.Rest) _rest.Animate(_face, _age, weight);
         _gaze.Curiosity = weight * (_current switch
         {
             Activity.Observe => _gaze.Track(point),

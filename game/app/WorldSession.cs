@@ -32,6 +32,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
         double step = _clock.Advance(seconds, mode);
         if (step == 0) return;
+        world.Energy.Advance(world.CurrentOccupation, step);
         world.Light.Apply(_clock.ActiveSeconds, mode);
         world.Orchard.Advance(step);
         if (world.Travel.Moving || world.Active.Food is not { } food) return;
@@ -71,7 +72,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (world.Travel.InTransit || world.Travel.Moving || world.Active != world.Layout.Resolve(world.Travel.Current))
             return _state with
             {
-                ActiveSeconds = _clock.ActiveSeconds, Route = world.Travel.State,
+                ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Route = world.Travel.State,
                 Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
                 Basket = world.Stock.CaptureAtRest() with { Reserved = null }, Cup = cup,
                 Choice = MeadowChoice.None, Transfer = world.Transfer.Pending
@@ -82,6 +83,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         var snapshot = _state with
         {
             ActiveSeconds = _clock.ActiveSeconds,
+            Fatigue = world.Fatigue,
             Route = world.Travel.State,
             Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen,
             Mode = mode,
@@ -222,6 +224,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         var world = _current!;
         var place = world.Active;
         _state = snapshot;
+        world.RestoreEnergy(snapshot.Fatigue);
         world.House.Seen = snapshot.HouseSeen;
         var pet = world.Pet;
         pet.Position = new(snapshot.Position.X, 0, snapshot.Position.Z);
