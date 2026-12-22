@@ -123,7 +123,7 @@ public partial class BasketView : Node3D
     {
         get
         {
-            if (!Choosing || Serving) return MeadowChoice.None;
+            if (!Choosing || Serving || _chosen == _sample) return MeadowChoice.None;
             int seat = System.Array.IndexOf(_seats, _chosen);
             if (seat >= 0)
             {
@@ -146,7 +146,7 @@ public partial class BasketView : Node3D
     internal void Refresh(bool home, bool sparkle = false)
     {
         var world = GetParent<LocationView>().Stage;
-        bool show = PileView.AvailableAt(_place, home) &&
+        bool show = _tray?.Tray.IsOpen == true || PileView.AvailableAt(_place, home) &&
             !(world.Travel.State.Target.Spring && world.Travel.Target == _place);
         _willow.Visible = show;
         var seats = show ? FruitLibrary.Seats(Stock) : new FruitKind?[3];
@@ -369,7 +369,7 @@ public partial class BasketView : Node3D
     internal void Serve()
     {
         bool extracted = Extract();
-        Stock.Protect(_loose[_chosen], FruitUse.AtMouth);
+        if (!Magic) Stock.Protect(_loose[_chosen], FruitUse.AtMouth);
         Serving = true;
         _preview = false;
         if (extracted) StockChanged?.Invoke();
@@ -378,6 +378,7 @@ public partial class BasketView : Node3D
     internal void StopServing(Vector3 beside)
     {
         Serving = false;
+        if (Magic) return;
         Stock.Protect(_loose[_chosen], FruitUse.Selected);
         _drop = Landing(beside);
         _home = _drop + Vector3.Up * Chosen.RestHeight;
@@ -388,11 +389,15 @@ public partial class BasketView : Node3D
         if (!Serving || item != Selected)
             throw new System.InvalidOperationException("The offered fruit changed before contact.");
 
-        int remaining = Stock.Bite(_loose[_chosen]);
+        bool magic = Magic;
+        int remaining = magic ? _tray!.Tray.BiteApple() : Stock.Bite(_loose[_chosen]);
+        if (magic) _offer = _offer with { Remaining = remaining };
         if (remaining > 0)
             Chosen.Show(Chosen.Kind, remaining, Chosen.Peeled);
         else
         {
+            if (magic) _sample = 0;
+            RefreshTray = _tray != null;
             RemoveFruit(_chosen);
             _chosen = 0;
             Serving = _dragging = _preview = false;
@@ -410,6 +415,7 @@ public partial class BasketView : Node3D
         Target result = default;
         foreach (var (id, model) in _fruit)
         {
+            if (id == _hidden) continue;
             // Keep the handle clear during the bounce after a harvest. A direct click
             // on a seated fruit still switches the selection, including during feeding.
             int seat = HasLooseSelection ? System.Array.IndexOf(_seats, id) : -1;
@@ -451,18 +457,21 @@ public partial class BasketView : Node3D
             _settling.Kill();
         }
         Cancel();
+        // A restored selection owns the real fruit, including its saved position.
+        if (id == _hidden) ClearSample();
         SettleFlight(id);
         _chosen = id;
         int slot = System.Array.IndexOf(_seats, id);
         if (slot >= 0) _roll[slot]?.Kill();
         _home = slot < 0 ? _fruit[id].GlobalPosition : ToGlobal(_anchors[slot]);
         if (_loose.TryGetValue(id, out var guid)) Stock.Protect(guid, FruitUse.Selected);
-        else Stock.Reserve(Chosen.Kind);
+        else if (id != _sample) Stock.Reserve(Chosen.Kind);
         _fruit[id].GlobalPosition = _home + Vector3.Up * 0.10f;
     }
 
     private bool Extract()
     {
+        if (_chosen == _sample) return ExtractSample();
         int slot = System.Array.IndexOf(_seats, _chosen);
         if (slot < 0) return false;
         // With every slot in flight there is no free overflow candidate. Complete
@@ -473,6 +482,7 @@ public partial class BasketView : Node3D
             SettleFlight(_loose.First(entry=>entry.Value==oldest.Id).Key);
         }
         var id = Stock.Take(Chosen.Kind, _place);
+        if (_tray != null) RefreshTray = true;
         _loose.Add(_chosen, id);
         _seats[slot] = 0;
         _contents[slot].Clear();
@@ -564,6 +574,7 @@ public partial class BasketView : Node3D
 
     internal void Place(Vector3 point)
     {
+        if (Magic) { Cancel(); return; }
         bool extracted = Extract();
         _home = Landing(point) + Vector3.Up * Chosen.RestHeight;
         Cancel();
@@ -586,7 +597,12 @@ public partial class BasketView : Node3D
     {
         if (!Choosing)
             return;
-        if (_dragging)
+        if (_chosen == _sample)
+        {
+            _home = ToGlobal(_plate);
+            retain = false;
+        }
+        else if (_dragging)
             _home = _drop + Vector3.Up * Chosen.RestHeight;
         _dragging = _preview = false;
         _glow.Mesh.ClearSurfaces();
@@ -597,6 +613,7 @@ public partial class BasketView : Node3D
             Stock.Settle(id, _place, new(_home.X, _home.Z));
         else Stock.CancelReservation();
         _chosen = 0;
+        if (_tray != null) RefreshTray = true;
     }
 
     internal PantrySnapshot Capture()

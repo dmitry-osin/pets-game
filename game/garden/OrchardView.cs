@@ -46,6 +46,13 @@ public partial class OrchardView : Node3D
         _trees[1].Render(state.Pears);
     }
 
+    internal System.Guid PickForTray(FruitKind kind, int slot)
+    {
+        var id = _orchard.Pick(kind == FruitKind.Apple ? TreeKind.Apple : TreeKind.Pear,slot);
+        Render(State);
+        return id;
+    }
+
     public double Remaining(int tree, int slot) => _orchard.Remaining((TreeKind)tree,slot);
 
     internal void Advance(double seconds)

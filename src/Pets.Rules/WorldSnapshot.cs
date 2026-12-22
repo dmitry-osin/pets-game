@@ -78,7 +78,7 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
     SessionStart Pet, MeadowMode Mode, MeadowPoint Position, TrailSnapshot? Trail, MeadowPoint Ball,
     PantrySnapshot Basket, CupSnapshot Cup, MeadowChoice Choice, bool Ate, bool Drank)
 {
-    public const int CurrentVersion = 13;
+    public const int CurrentVersion = 14;
     public BedState Bed { get; init; }
     public PromptState Prompts { get; init; }
     public double Fatigue { get; init; }
@@ -134,7 +134,8 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
         if (selected == MeadowChoice.Cup)
             return Route.InTransit ? Cup.Portions > 0 && !Cup.AtSink :
                 Cup.Position.HasValue || Route.Origin.Place == (Cup.Portions == 0 ? Location.Kitchen : home);
-        if (Route.Origin.Spring || !PileView.AvailableAt(Route.Origin.Place, home == Location.Kitchen)) return false;
+        bool tray = Route.Origin.Place == Location.Bedroom && (Route.InTransit || Bed.Tray.Open);
+        if (Route.Origin.Spring || !tray && !PileView.AvailableAt(Route.Origin.Place, home == Location.Kitchen)) return false;
         var kind = FruitSelection.Kind(selected);
         return pantry.Count(kind) > (kind == FruitKind.Apple ? selected - MeadowChoice.Seat1 : 0);
     }

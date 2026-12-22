@@ -2,10 +2,10 @@ namespace Pets.Rules;
 
 public enum BedResult { None, NeedTable, SleepRequested }
 
-public readonly record struct BedState(bool LampOn = false, bool InBed = false, bool Selected = false, bool Covered = false)
+public readonly record struct BedState(bool LampOn = false, bool InBed = false, bool Selected = false, bool Covered = false, TrayState Tray = default)
 {
     internal bool Valid(WorldSnapshot world) =>
-        (!InBed || world.Mode == MeadowMode.Explore && !world.Route.InTransit &&
+        Tray.Valid(this) && (!InBed || world.Mode == MeadowMode.Explore && !world.Route.InTransit &&
             world.Route.Origin.Place == Location.Bedroom) &&
         (!Selected || InBed && !Covered && world.Choice == MeadowChoice.None) &&
         (!Covered || InBed && world.Ate && world.Drank);

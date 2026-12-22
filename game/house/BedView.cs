@@ -10,7 +10,19 @@ public partial class BedView : Node3D
     internal event Action? Changed;
     internal CareDay Care { get; set; } = null!;
     private Bedtime _bed = new();
-    internal BedState State => _bed.State;
+    internal TrayView Table { get; private set; } = null!;
+    internal BedState State => _bed.State with { Tray = Table.Tray.State };
+    internal WishKind? Need => State.InBed && !State.Covered && !Table.Tray.IsOpen
+        ? !Care.Drank ? WishKind.Water : !Care.Ate ? WishKind.Food : null
+        : null;
+
+    internal void ShowTable()
+    {
+        if (Need == null) return;
+        _world.Pointer.ClearForTray();
+        Table.Open();
+        Changed?.Invoke();
+    }
     private WorldStage _world = null!;
     private NightLight _lamp = null!;
     private LeafMotion _motion = null!;
@@ -37,6 +49,8 @@ public partial class BedView : Node3D
     internal void Bind(WorldStage world)
     {
         _world = world;
+        Table = GetNode<TrayView>("../../Tray");
+        Table.Bind(world);
         _support = Support;
         _lamp = GetNode<NightLight>("../Lantern");
         _travel = world.Pet.GetNode<LeafTravel>("Travel");
@@ -76,7 +90,8 @@ public partial class BedView : Node3D
 
     internal void Restore(BedState state)
     {
-        _bed = new(state);
+        _bed = new(state with { Tray = default });
+        Table.Restore(state.Tray);
         if (!state.InBed) return;
         _travel.Lift();
         Settle();
@@ -148,9 +163,11 @@ public partial class BedView : Node3D
         var result = _bed.Release(onPet, Care.Ate, Care.Drank);
         if (result == BedResult.NeedTable)
         {
+            ShowTable();
             _peek = 1.38f;
             _face.React("Surprise");
         }
+        if (result == BedResult.SleepRequested) Table.Close();
         Changed?.Invoke();
         if (result != BedResult.None) EmitSignal(SignalName.Requested, (int)result);
     }
@@ -232,6 +249,7 @@ public partial class BedView : Node3D
         if (!Occupied) return;
         if (_climbing) _travel.Relax(1);
         _climbing = false;
+        Table.Close();
         _bed.Leave();
         _motion.FollowPassage("");
         _motion.SetPace(0,0);

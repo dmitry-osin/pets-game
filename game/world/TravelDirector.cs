@@ -185,6 +185,7 @@ public partial class TravelDirector : Node
         bool starting = !InTransit;
         if (starting && !world.Pointer.CanProcess()) return 0;
         if (!_route.Confirm(target, source)) return 0;
+        if (starting) world.Active.Food?.Basket.PrepareTransfer();
         _pending = ++_nextTicket;
         world.Transfer.Confirm(_pending, world.Pointer.Choice);
         if (starting) world.BeginTravel();

@@ -13,7 +13,10 @@ public partial class FeedingView : MeshInstance3D
     private Feeding _meal => _world.Meal;
     private readonly ImmediateMesh _hearts = new();
     private MeadowCamera _camera = null!;
-    private CupView _cup = null!;
+    internal CupView Cup { get; private set; } = null!;
+    internal CupView? BedCup { get; private set; }
+    internal CupView ActiveCup => BedCup is { Choosing:true } bedside ? bedside : Cup;
+    private CupView _cup => ActiveCup;
     private BasketView _basket = null!;
     private LeafFace _face = null!;
     private LeafGaze _gaze = null!;
@@ -33,7 +36,6 @@ public partial class FeedingView : MeshInstance3D
     private float _exhale = 1;
     internal event System.Action<Serving, Intent>? PortionTaken;
     internal BasketView Basket => _basket;
-    internal CupView Cup => _cup;
     internal bool Serving => _basket.Serving || _cup.Serving;
     internal bool Finishing => _meal.Chewing || _lickAge < 0.48f || _exhale < 1;
     internal bool Busy => Serving || _cup.Choosing || _meal.Chewing || _lickAge < 0.48f;
@@ -44,7 +46,8 @@ public partial class FeedingView : MeshInstance3D
         _world = GetParent<LocationView>().Stage;
         _sound = _world.Audio;
         _camera = _world.Camera;
-        _cup = GetNode<CupView>("../Cup");
+        Cup = GetNode<CupView>("../Cup");
+        BedCup = GetNodeOrNull<CupView>("../BedCup");
         _basket = GetNode<BasketView>("../Basket");
         var pet = _world.Pet;
         _face = pet.GetNode<LeafFace>("Face");

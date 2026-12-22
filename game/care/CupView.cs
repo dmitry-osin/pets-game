@@ -10,7 +10,20 @@ public partial class CupView : Node3D
     private static readonly StringName Fill = "fill";
     private static readonly StringName Slope = "slope";
     private WorldStage _world = null!;
-    private Cup _cup => _world.Water;
+    private TrayView? _tray;
+    internal bool Bedside => _tray != null;
+    private Cup _cup => _tray?.Tray.Water ?? _world.Water;
+    internal void OnTray(TrayView tray, Vector3 seat)
+    {
+        _tray = tray;
+        _home = _rest = seat + Vector3.Up * Height;
+        _fill = (float)Level;
+        _settled = false;
+        _fall = 1;
+        Model.Transform = new(Basis.Identity, _rest);
+        Show();
+        Water(0);
+    }
     internal KitchenSink? Sink { get; private set; }
     internal bool CanPick => Visible && (Available || Sink != null && !_cup.Returning);
     private readonly FruitGlow _glow = new();
@@ -222,9 +235,9 @@ public partial class CupView : Node3D
     {
         if (!Choosing)
             return;
-        if (Dragging)
+        if (Dragging && !Bedside)
             _rest = _drop + Vector3.Up * Height;
-        _area.DroppedCup = _rest == _home || Sink?.Docked == true ? null : _rest;
+        if (!Bedside) _area.DroppedCup = _rest == _home || Sink?.Docked == true ? null : _rest;
         Choosing = Dragging = _preview = false;
         _glow.Mesh.ClearSurfaces();
         if (immediately)
@@ -260,9 +273,12 @@ public partial class CupView : Node3D
     internal void StopServing(Vector3 beside)
     {
         Serving = false;
-        _drop = _basket.Landing(beside, true);
-        _rest = _drop + Vector3.Up * Height;
-        _area.DroppedCup = _rest;
+        if (!Bedside)
+        {
+            _drop = _basket.Landing(beside, true);
+            _rest = _drop + Vector3.Up * Height;
+            _area.DroppedCup = _rest;
+        }
         _start = Model.GlobalPosition;
         _from = Model.GlobalBasis;
         _fall = 0;
@@ -306,8 +322,14 @@ public partial class CupView : Node3D
     {
         _start = Model.GlobalPosition;
         _from = Model.GlobalBasis;
-        _area.DroppedCup = null;
         Serving = Choosing = Dragging = false;
+        if (_tray != null)
+        {
+            _tray.Tray.Refill();
+            _fall = 0;
+            return;
+        }
+        _area.DroppedCup = null;
         _sprinkle = !_sprinkle;
         if (_sprinkle)
             _spray = 0;

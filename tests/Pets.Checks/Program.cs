@@ -3,6 +3,9 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-33", BedTrayTests.TrayOrder),
+    ("02-33", BedTrayTests.Care),
+    ("02-33", BedTrayTests.Saved),
     ("02-32", BedtimeTests.Cover),
     ("02-32", BedtimeTests.Lamp),
     ("02-32", BedtimeTests.Saved),

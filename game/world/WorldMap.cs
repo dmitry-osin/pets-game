@@ -152,7 +152,8 @@ public partial class WorldMap : CanvasLayer
 
     private void ShowSelection()
     {
-        _choice = _world.Pointer.Choice;
+        _choice = _world.Active.Food?.Basket is { PendingTrayFruit: true } preview
+            ? FruitSelection.For(preview.Chosen.Kind) : _world.Pointer.Choice;
         bool can = _world.Spring.Can.Selected;
         if ((!can && _choice == MeadowChoice.None) || _world.Active.Food is not { } food) return;
         bool mug = _choice == MeadowChoice.Cup;

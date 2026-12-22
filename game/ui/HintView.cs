@@ -21,12 +21,12 @@ public partial class HintView : Control
     private TextureRect _picture = null!;
     private LeafGaze _gaze = null!;
     private WorldStage _world = null!;
-    private WishKind? _shown;
+    private WishKind? _shown, _bedside;
     private double _quietAfter;
     private bool _home;
     public bool TapHint => _shown == WishKind.Tap || _shown == WishKind.Water && !_world.Water.Available;
     public bool Inviting => TapHint || _shown is WishKind.Home or WishKind.Can;
-    public string Prompt => _shown?.ToString() ?? "";
+    public string Prompt => (_bedside ?? _shown)?.ToString() ?? "";
 
     internal void InviteTap()
     {
@@ -102,6 +102,13 @@ public partial class HintView : Control
 
     private void Highlight()
     {
+        if (_bedside != null)
+        {
+            _bedside = null;
+            Clear();
+            _world.Bed.ShowTable();
+            return;
+        }
         switch (_shown)
         {
             case WishKind.Can:
@@ -165,6 +172,11 @@ public partial class HintView : Control
 
     internal void EndInvitation()
     {
+        if (_bedside != null)
+        {
+            _bedside = null;
+            Clear();
+        }
         _home = false;
         // Restoring a different room detaches the initial meadow before it ever displays a request.
         if (_shown != null) _world.Prompts.Dismiss(_world.ActiveSeconds);
@@ -272,6 +284,23 @@ public partial class HintView : Control
 
     public override void _Process(double delta)
     {
+        var need = _world.Bed.Need;
+        if (need != null && _pointer.CapturedId == 0 && !_world.Bed.State.Selected)
+        {
+            if (_shown != null) EndInvitation();
+            if (_bedside != need)
+            {
+                _bedside = need;
+                _age = _pulse = 0;
+                _picture.Texture = _icon;
+                _icon.Region = Tile(need == WishKind.Water ? 2 : 1);
+            }
+            _age += (float)delta;
+            _side = Mathf.Clamp(Size.Y * .145f,84,236);
+            PlaceCloud(_camera.UnprojectPosition(_head.GlobalPosition));
+            return;
+        }
+        if (_bedside != null) EndInvitation();
         var offer = Optional();
         var queue = _world.Prompts;
         var current = queue.Next(_world.ActiveSeconds, Busy(offer), offer);

@@ -151,12 +151,12 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         {
             world.Travel.Restore(snapshot.Route, snapshot.Transfer);
             restoring = false;
+            world.Bed.Restore(snapshot.Bed);
             world.Active.Food?.Basket.RestoreChoice(snapshot.Choice);
             if (snapshot.Cup.Portions == 0)
                 world.GetNode<HintView>("Wish/View").InviteTap();
             if (snapshot.Mode == MeadowMode.Close) world.Camera.RestoreClose();
         }
-        world.Bed.Restore(snapshot?.Bed ?? default);
         world.Bed.Changed += RecordRoute;
         world.GetNode<WorldHud>("../WorldHud").Bind(world);
         return epoch;

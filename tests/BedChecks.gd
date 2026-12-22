@@ -117,6 +117,7 @@ func exercise(previous: Dictionary) -> void:
     await pull()
     await frames(33)
     check(events==[1] and quilt.get_blend_shape_value(0)>.7,"request table")
+    check(world.get_node("Layout/Bedroom/Tray").visible and world.get_node("Layout/Bedroom/BedCup").Level==1,"early cover opens tray")
     move(Vector2(160,700))
     await frames(5)
     await shot("peek")

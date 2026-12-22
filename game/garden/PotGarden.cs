@@ -45,6 +45,13 @@ public partial class PotGarden : Node
     private void Render(int i, WaterResult result = WaterResult.None, int pickedSlot = -1) =>
         _views[i].Render(_garden[i].State, result, _garden[i].Remaining, pickedSlot);
 
+    internal System.Guid PickForTray(int pot, int slot)
+    {
+        var id = _garden[pot].Pick(slot);
+        Render(pot);
+        return id;
+    }
+
     internal void Advance(double seconds)
     {
         for (int i=0;i<4;i++)
