@@ -36,6 +36,7 @@ public partial class WorldStage : Node3D
     private LeafActivity _activity = null!;
     internal Energy Energy => _activity.Energy;
     public double ActiveSeconds { get; internal set; }
+    internal InvitationHistory Invitations { get; set; }
     internal PromptQueue Prompts { get; set; } = null!;
     internal void RestoreEnergy(double fatigue) => _activity.Energy = new(fatigue);
     public double Fatigue => Energy.Fatigue;

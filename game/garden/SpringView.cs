@@ -21,6 +21,8 @@ public partial class SpringView : Node3D
     private readonly MeshInstance3D[] _sparks = new MeshInstance3D[12];
     private bool _diverted;
     public bool Running => _diverted || _fill.Flowing;
+    internal Vector3 TapPoint => _leaf.GlobalPosition;
+    internal Vector3 ExitPoint(Location side) => ToGlobal(new(side==Location.Pots ? -3.82f : 3.82f,0,3.8f));
     internal Vector3 Dock => _dock.GlobalPosition;
     internal PondLife Life { get; private set; } = null!;
     internal Vector3 StreamEnd { get; private set; }
@@ -223,11 +225,11 @@ public partial class SpringView : Node3D
 
     internal void Click(ulong id)
     {
-        if (!Open) World.Travel.ApproachSpring(TravelSource.Manual);
+        if (!Open) World.Travel.ApproachSpring(World.Travel.FollowSpring ? TravelSource.Hint : TravelSource.Manual);
         else if (id == _leaf.GetInstanceId()) Toggle();
         else if (id == _dock.GetInstanceId() && Can.Selected) Install();
-        else if (id == _paths[0].GetInstanceId()) World.Travel.Page(-1);
-        else if (id == _paths[1].GetInstanceId()) World.Travel.Page(1);
+        else if (id == _paths[0].GetInstanceId()) World.Travel.TakePath(Location.Pots);
+        else if (id == _paths[1].GetInstanceId()) World.Travel.TakePath(Location.Orchard);
         else World.Audio.PlayAt("dew", _pond.GlobalPosition);
     }
 

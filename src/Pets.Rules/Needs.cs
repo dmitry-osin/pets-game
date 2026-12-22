@@ -11,6 +11,7 @@ public sealed class Needs(CareDay day, double thirst = 0, double hunger = 0)
     private double EatAt => day.Ate ? 420 : 120;
     public bool Thirsty => Thirst >= DrinkAt;
     public bool Hungry => Hunger >= EatAt;
+    internal bool DueSoon => !Thirsty && DrinkAt-Thirst<=5 || !Hungry && EatAt-Hunger<=5;
 
     public static FruitKind? RipeTreat(OrchardState orchard, GardenState garden)
     {

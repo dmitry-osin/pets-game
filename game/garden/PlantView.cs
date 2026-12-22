@@ -148,6 +148,9 @@ public partial class PlantView : Node3D
 
     internal void StopWatching() => _drop?.Hide();
 
+    internal Vector3? RipePoint(int slot) => (uint)slot<_poses.Length && _poses[slot].Pickable
+        ? _poses[slot].Fruit.GlobalPosition : null;
+
     internal int FruitAt(Camera3D camera,Vector2 at, ref float best)
     {
         int found = -1;

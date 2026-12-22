@@ -132,6 +132,10 @@ func observe() -> void:
         check(not lens.visible or not lens.get_global_rect().intersects(rect), "clear of loupe")
         check(not rect.has_point(cam.unproject_position(head.global_position)), "face clear")
         var kind: String = view.WishName
+        # The new outings may take Leaf off the meadow. Stay here to check local gestures.
+        if kind=="Idle":
+            check(view.Prompt in ["Flowers","Draw","Pond","Harvest","Fireflies","Splash","Garden"] and !hand.visible,"outing without automatic gesture")
+            continue
         if not clicked.has(kind):
             clicked.append(kind)
             click(rect.get_center())
@@ -170,7 +174,8 @@ func observe() -> void:
     check(first_exchange and view.LearnedCount==0, "no synthetic play or learning")
 
 func interrupt() -> void:
-    for i in 2100:
+    # The first game invitation now needs 45–60 idle seconds.
+    for i in 4200:
         if hand.visible:
             break
         await process_frame
@@ -263,8 +268,14 @@ func mug_point() -> Vector2:
 func familiar() -> void:
     var seen := []
     var advanced := false
-    for i in 16000:
+    # Finish with a flower so the last activity is neither of the gestures under test.
+    var flower := main.get_node("World/Meadow/Foliage/Flowers/Sunny") as Node3D
+    click(cam.unproject_position(flower.global_position+Vector3.UP*.4))
+    for i in 36000:
         await process_frame
+        if cloud.visible and view.Prompt=="Flowers":
+            click(cloud.get_global_rect().get_center())
+            continue
         if not cloud.visible:
             # Check invitations before advancing to repeat needs and sleepy rest.
             if not advanced and seen.has("Invite") and seen.has("Belly") and activity.Current=="Idle":
@@ -281,7 +292,9 @@ func familiar() -> void:
     print("19/familiar ",seen)
 
 func follow_short_gesture(kind: String) -> void:
-    for i in 11300:
+    # Ignoring the first invitation gives the child at least three quiet minutes.
+    # Water and food can take the next two slots before the quiet period ends.
+    for i in 25500:
         if hand.visible and view.WishName == kind:
             break
         await process_frame

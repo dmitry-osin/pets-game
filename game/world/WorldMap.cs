@@ -244,6 +244,19 @@ public partial class WorldMap : CanvasLayer
         if (trip != 0) Fly(trip);
     }
 
+    internal void Guide(RoutePoint target)
+    {
+        if (Opened) return;
+        Open();
+        if (!Opened) return;
+        _world.ProcessMode = _previous;
+        long trip = target.Spring ? _world.Travel.ConfirmSpring(target.Place,TravelSource.Hint)
+            : _world.Travel.Confirm(target.Place,TravelSource.Hint);
+        _world.ProcessMode = ProcessModeEnum.Disabled;
+        if (trip==0) Cancel();
+        else Fly(trip);
+    }
+
     internal void Return()
     {
         if (Opened || !_world.Pointer.CanProcess() || !_world.Travel.CanReturn) return;

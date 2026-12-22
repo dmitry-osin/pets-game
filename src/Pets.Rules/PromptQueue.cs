@@ -2,7 +2,7 @@ using System;
 
 namespace Pets.Rules;
 
-public enum WishKind { Water, Food, Sleep, Home, Tap, Can, Ball, Belly }
+public enum WishKind { Water, Food, Sleep, Home, Tap, Can, Ball, Belly, Flowers, Draw, Pond, Harvest, Fireflies, Splash, Garden }
 
 public readonly record struct Reminder(int Count, double At)
 {
@@ -70,6 +70,11 @@ public sealed class PromptQueue(CareDay day, Energy energy, PromptState saved = 
         if (energy.Band == EnergyBand.Sleepy && now >= _state.Sleep.At) return WishKind.Sleep;
         return null;
     }
+
+    // Do not start a five-second game invitation just as a reminder becomes ready.
+    public bool CanInvite(double now) => Showing==null && now>=_state.QuietUntil && !Needs.DueSoon &&
+        (!Needs.Thirsty || _state.Water.At>now+5) && (!Needs.Hungry || _state.Food.At>now+5) &&
+        (energy.Band!=EnergyBand.Sleepy || _state.Sleep.At>now+5);
 
     public bool CanSuggestTap(double activeSeconds) =>
         !Needs.Thirsty && Math.BitIncrement(activeSeconds) >= _state.TapAt;

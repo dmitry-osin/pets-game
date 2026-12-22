@@ -179,6 +179,13 @@ public partial class Foliage : Node3D
             picker.Add(plant.Root, Rules.TargetKind.Decoration, 0.035f);
     }
 
+    internal bool OwnsFlower(ulong id)
+    {
+        foreach (var plant in _plants)
+            if (plant.Flower && plant.Root.GetInstanceId()==id) return true;
+        return false;
+    }
+
     internal void Brush(ulong id)
     {
         foreach (var plant in _plants)

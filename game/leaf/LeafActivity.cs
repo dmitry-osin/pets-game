@@ -31,10 +31,13 @@ public partial class LeafActivity : Node
     internal bool Quiet => _travel.Resting && !_play.ActivePlay && !_gaze.AttendingPointer && _touch.Roll == 0 &&
         _current is Activity.Idle or Activity.Survey or Activity.Sniff or Activity.Rest or Activity.Water or Activity.Apple;
 
+    internal bool Considering { get; set; }
+
     internal void Request(Activity wish)
     {
-        if (wish is Activity.Apple or Activity.Water && Quiet)
-            Start(wish);
+        if (!Quiet) return;
+        if (wish==Activity.Invite) _face.Voice.PlayCue("invite");
+        if (wish is Activity.Apple or Activity.Water or Activity.Belly) Start(wish);
     }
 
     internal void EndRequest()
@@ -263,7 +266,7 @@ public partial class LeafActivity : Node
         }
 
         _current = Activity.Idle;
-        if (_touch.Roll > 0 || _gaze.AttendingPointer || (_delay -= dt) > 0) return;
+        if (Considering || _touch.Roll > 0 || _gaze.AttendingPointer || (_delay -= dt) > 0) return;
         Start(ActivityChoice.Next(Offer(c)));
     }
 
@@ -300,7 +303,6 @@ public partial class LeafActivity : Node
         {
             case Activity.Invite:
                 _play.Invite();
-                _face.Voice.PlayCue("invite");
                 break;
             case Activity.Explore:
                 var start = _travel.Front;

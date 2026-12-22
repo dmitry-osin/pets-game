@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1792" height="256" viewBox="0 0 896 128">
+ <defs>
+  <linearGradient id="leaf" x2="0" y2="1"><stop stop-color="#bdeb45"/><stop offset="1" stop-color="#4f9d35"/></linearGradient>
+  <linearGradient id="drop" x2="0" y2="1"><stop stop-color="#91efff"/><stop offset="1" stop-color="#329ee3"/></linearGradient>
+  <g id="flower" fill="#ff9ace" stroke="#ad5267" stroke-width="4">
+   <path d="M0 -26C-25 -50 -50 -20 -27 0C-51 26 -20 46 0 26C25 50 49 17 26 0C47 -24 20 -47 0 -26Z"/>
+   <circle r="18" fill="#ffc638"/><circle cx="-6" cy="-7" r="5" fill="#fff2b0" stroke="none"/>
+  </g>
+  <path id="water" d="M0 -39Q-31 -1 -31 11A31 31 0 0 0 31 11Q31 -2 0 -39Z" fill="url(#drop)" stroke="#2478b3" stroke-width="5"/>
+ </defs>
+ <g stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M63 113V72M62 112Q19 112 18 83Q52 80 62 112M65 112Q68 87 108 83Q106 115 65 112Z" fill="url(#leaf)" stroke="#407d2a"/>
+  <use xlink:href="#flower" x="63" y="46"/>
+  <g transform="translate(128)" stroke="#954b2e">
+   <path d="M72 109C28 130 -8 75 28 34C68 -10 142 30 104 76C90 93 73 70 72 109Z" fill="#ffcd88"/>
+   <circle cx="33" cy="68" r="10" fill="#f35f56"/><circle cx="52" cy="40" r="10" fill="#ffdb33"/><circle cx="83" cy="41" r="10" fill="#7dcc54"/>
+   <path d="M58 104L103 27L116 34L68 108Z" fill="#39bce7"/><path d="M61 91Q26 94 28 114Q60 120 67 102Z" fill="#9768e2"/>
+  </g>
+  <g transform="translate(256)">
+   <ellipse cx="64" cy="92" rx="56" ry="17" fill="url(#drop)" stroke="#267ebb"/>
+   <path d="M24 70L8 43L44 50C64 26 109 26 120 64Q90 106 45 77L9 93Z" fill="#ff9c40" stroke="#b65c26"/>
+   <circle cx="89" cy="58" r="10" fill="white"/><circle cx="92" cy="58" r="6" fill="#6a3730"/>
+   <circle cx="106" cy="24" r="8" fill="#95ecff" stroke="#267ebb"/>
+  </g>
+  <g transform="translate(384)" stroke="#944725">
+   <path d="M65 48Q72 31 64 13M69 31Q99 36 102 11Q72 9 69 31Z" fill="url(#leaf)"/>
+   <path d="M64 45C18 14 -6 76 41 111Q50 118 64 111Q83 119 95 104C136 50 92 20 64 45Z" fill="#ff5041"/>
+   <path d="M31 70Q31 54 46 54" fill="none" stroke="#fffacc" stroke-width="9"/>
+  </g>
+  <g transform="translate(512 0)" stroke="#4b466b">
+   <circle cx="64" cy="64" r="59" stroke="none" fill="#525096"/>
+   <ellipse cx="64" cy="81" rx="24" ry="28" fill="#ffeb47"/>
+   <path d="M64 45C4 18 4 101 49 77ZM64 45C124 18 124 101 79 77Z" fill="#b5f7ff"/>
+   <circle cx="64" cy="40" r="18" fill="#986147"/>
+   <path d="M57 39V42M70 39V42M95 19V35M87 27H103M25 86V104M16 95H34" stroke="#fffac6"/>
+  </g>
+  <g transform="translate(704 66)">
+   <use xlink:href="#water"/><circle cx="-10" cy="5" r="7" fill="white"/>
+   <path d="M-39 -8L-52 -24M37 -14L47 -29M42 8L55 7" stroke="#328ac4" stroke-width="8"/>
+  </g>
+  <g transform="translate(768 0)" stroke="#457632">
+   <path d="M64 78Q70 19 29 18Q21 60 64 57Q59 18 108 23Q100 60 64 57" fill="url(#leaf)"/>
+   <path d="M24 67L36 112H92L104 67Z" fill="#ec884f" stroke="#ab5530"/>
+   <rect x="17" y="59" width="94" height="21" rx="9" fill="#ffc783" stroke="#ab5530"/>
+   <circle cx="65" cy="95" r="8" fill="#fff2aa" stroke="none"/>
+  </g>
+ </g>
+</svg>

@@ -39,6 +39,13 @@ internal sealed class TreeCrown
     internal float Size(int slot) => _slots[slot].Size;
     internal Vector3 Center(int slot) => _slots[slot].Center;
 
+    internal int FirstRipe()
+    {
+        for (int i=0;i<_slots.Length;i++)
+            if (_slots[i].Ripe) return i;
+        return -1;
+    }
+
     internal int RipeSlots(System.Span<int> slots)
     {
         int n = 0;

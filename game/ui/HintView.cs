@@ -28,7 +28,13 @@ public partial class HintView : Control
     public bool Inviting => TapHint || _shown is WishKind.Home or WishKind.Can;
     public string Prompt => (_bedside ?? _shown)?.ToString() ?? "";
 
-    internal void Morning() => _quietAfter = 0;
+    internal void Morning()
+    {
+        _quietAfter = 0;
+        _world.Invitations = default;
+        ResetInterest();
+        StopGuide();
+    }
 
     internal void InviteTap()
     {
@@ -78,6 +84,8 @@ public partial class HintView : Control
         _touch.Stroked += Stroke;
         if (_ball != null) _ball.RolledToLeaf += Roll;
         _pointer.Pressed += Interrupt;
+        world.Travel.Departing += Depart;
+        ResetInterest();
     }
 
     public override void _ExitTree() => Unbind();
@@ -91,6 +99,7 @@ public partial class HintView : Control
         _touch.Stroked -= Stroke;
         if (_ball != null) _ball.RolledToLeaf -= Roll;
         _pointer.Pressed -= Interrupt;
+        _world.Travel.Departing -= Depart;
         _pointer = null!;
         _state.Advance(Activity.Idle, 0);
         Clear();
@@ -110,6 +119,17 @@ public partial class HintView : Control
             Clear();
             _world.Bed.ShowTable();
             return;
+        }
+        if (_shown is { } offered && Invitation.IsActivity(offered))
+        {
+            if (offered is not (WishKind.Ball or WishKind.Belly) ||
+                Invitation.Destination(offered,_world.Travel.State.Origin)!=_world.Travel.State.Origin)
+            {
+                AcceptActivity(offered);
+                return;
+            }
+            _accepted = true;
+            _world.Invitations = _world.Invitations.Played(offered,_world.ActiveSeconds);
         }
         switch (_shown)
         {
@@ -134,11 +154,8 @@ public partial class HintView : Control
             case WishKind.Water:
                 _cup?.BringNear();
                 break;
-            case WishKind.Food when _basket?.Treat == null:
-                EndInvitation();
-                if (FruitLibrary.Seats(_world.Stock)[0] != null)
-                    _world.House.OpenRoom(Location.Kitchen, TravelSource.Hint);
-                else _world.Map.Open();
+            case WishKind.Food:
+                GuideFood();
                 return;
         }
         _state.Highlight();
@@ -160,6 +177,10 @@ public partial class HintView : Control
 
     private void Interrupt(ulong id)
     {
+        if (Guiding && !Related(id)) StopGuide();
+        else if (Guiding) _guideUntil = _world.ActiveSeconds+15;
+        Played(id);
+        ResetInterest();
         EndInvitation();
         _quietAfter = _world.ActiveSeconds + 1.65;
     }
@@ -189,6 +210,9 @@ public partial class HintView : Control
     {
         if (_shown == null) return;
         if (_shown == WishKind.Can) _world.Spring.ClearTrail();
+        if (Invitation.IsActivity(_shown.Value) && !_accepted)
+            _world.Invitations = _world.Invitations.Ignored(_shown.Value,_world.ActiveSeconds);
+        _activity.Considering = false;
         _shown = null;
         _picture.Texture = _icon;
         _gaze.HomeGlance = Vector2.Zero;
@@ -206,12 +230,7 @@ public partial class HintView : Control
         // An empty cup is also the pending invitation after a restart in any room.
         if (!_world.Water.Available && !_world.Water.Returning &&
             _world.Prompts.CanSuggestTap(_world.ActiveSeconds)) return WishKind.Tap;
-        return _activity.Wish switch
-        {
-            Activity.Invite => WishKind.Ball,
-            Activity.Belly => WishKind.Belly,
-            _ => null
-        };
+        return Suggest();
     }
 
     private bool Busy(WishKind? offer)
@@ -222,12 +241,11 @@ public partial class HintView : Control
             return true;
         if (_world.Prompts.Showing is { } showing) return showing switch
         {
-            WishKind.Ball => _activity.Wish != Activity.Invite,
-            WishKind.Belly => _activity.Wish != Activity.Belly,
+            WishKind.Ball => _ball?.IsHeld == true,
             WishKind.Tap => _world.Water.Available,
             _ => false
         };
-        if (_world.ActiveSeconds < _quietAfter) return true;
+        if (_world.ActiveSeconds < _quietAfter || Guiding) return true;
         if (_activity.Quiet) return false;
         return offer is not (WishKind.Ball or WishKind.Belly) || _world.Prompts.Pending(_world.ActiveSeconds) != null;
     }
@@ -248,7 +266,21 @@ public partial class HintView : Control
     private void BeginDisplay(WishKind kind, Activity wish)
     {
         _shown = kind;
+        _accepted = false;
+        _interest = null;
         _age = _pulse = 0;
+        if (kind>=WishKind.Flowers)
+        {
+            _activity.Considering = true;
+            _picture.Texture = new AtlasTexture { Atlas=_activities,Region=Tile((int)kind-(int)WishKind.Flowers) };
+            _world.Pet.GetNode<LeafFace>("Face").Voice.PlayCue("invite");
+            return;
+        }
+        if (kind==WishKind.Ball)
+        {
+            _activity.Considering = true;
+            if (_ball==null) { _icon.Region = Tile(3); return; }
+        }
         if (Inviting)
         {
             if (kind == WishKind.Can)
@@ -272,9 +304,9 @@ public partial class HintView : Control
         _icon.Region = Tile(tile);
         if (kind == WishKind.Food)
         {
-            var fruit = _basket?.Treat?.Kind ?? FruitLibrary.Seats(_world.Stock)[0];
-            if (fruit == null && _world.Stock.Outside.Count > 0) fruit = _world.Stock.Outside[0].Kind;
-            fruit ??= Needs.RipeTreat(_world.Orchard.State, _world.Garden.State);
+            var path = FoodPath.Find(_world.Snapshot());
+            FruitKind? fruit = path.Length>0 ? path[^1].Kind : null;
+            _mealPoint = path.Length==1 ? _basket?.Locate(path[0]) : null;
             _picture.Texture = fruit switch
             {
                 null => GD.Load<Texture2D>("res://ui/map.svg"),
@@ -303,20 +335,13 @@ public partial class HintView : Control
             return;
         }
         if (_bedside != null) EndInvitation();
+        GuideFrame();
         var offer = Optional();
         var queue = _world.Prompts;
         var current = queue.Next(_world.ActiveSeconds, Busy(offer), offer);
         if (_shown != current) EndDisplay();
         if (current is not { } kind) return;
-        var wish = kind switch
-        {
-            WishKind.Food => Activity.Apple,
-            WishKind.Water => Activity.Water,
-            WishKind.Sleep => Activity.Rest,
-            WishKind.Ball => Activity.Invite,
-            WishKind.Belly => Activity.Belly,
-            _ => Activity.Idle
-        };
+        var wish = ActivityChoice.ForPrompt(kind,_ball!=null);
         if (_shown == null) BeginDisplay(kind, wish);
         _age += (float)delta;
         _pulse = Mathf.Max(0, _pulse - (float)delta * 3);
@@ -326,6 +351,13 @@ public partial class HintView : Control
             ShowInvitation();
             return;
         }
+        if (kind>=WishKind.Flowers || kind==WishKind.Ball && _ball==null)
+        {
+            Look(kind,_age%3);
+            PlaceCloud(_camera.UnprojectPosition(_head.GlobalPosition));
+            return;
+        }
+        if (kind==WishKind.Ball) Look(kind,_age%3);
         _state.Advance(wish, delta, queued: true);
         var head = _camera.UnprojectPosition(_head.GlobalPosition);
         _target = TargetPoint(head);
@@ -335,9 +367,10 @@ public partial class HintView : Control
         QueueRedraw();
     }
 
+    private Vector3? _mealPoint;
     private bool LocalTarget => _shown switch
     {
-        WishKind.Food => _basket?.Treat != null,
+        WishKind.Food => _mealPoint.HasValue,
         WishKind.Water => _cup is { Visible: true, Available: true },
         _ => true
     };
@@ -346,7 +379,7 @@ public partial class HintView : Control
 
     private Vector2 TargetPoint(Vector2 head) => _state.Wish switch
     {
-        Activity.Apple when _basket?.ApplePosition is Vector3 fruit => _camera.UnprojectPosition(fruit),
+        Activity.Apple when _mealPoint is Vector3 fruit => _camera.UnprojectPosition(fruit),
         Activity.Water when _cup != null => _camera.UnprojectPosition(_cup.Model.GlobalPosition),
         Activity.Invite when _ball != null => _camera.UnprojectPosition(_ball.GlobalPosition),
         Activity.Belly => head + Vector2.Up * (_side * 0.22f),
@@ -424,6 +457,7 @@ public partial class HintView : Control
 
     public override void _Draw()
     {
+        DrawGuide();
         if (!_cloud.Visible || !LocalTarget || _state.Stage is HintStage.None or HintStage.Invitation) return;
         float radius = _side * (_state.Wish switch
         {

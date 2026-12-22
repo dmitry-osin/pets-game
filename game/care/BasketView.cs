@@ -42,6 +42,18 @@ public partial class BasketView : Node3D
             return null;
         }
     }
+    internal Vector3? Locate(HelpStep step)
+    {
+        if (step.Action==FoodAction.Loose)
+        {
+            foreach (var (key,id) in _loose)
+                if (id==step.Id && _fruit.TryGetValue(key,out var item) && item.Flight==null) return item.GlobalPosition;
+        }
+        else
+            foreach (int seat in _seats)
+                if (_fruit.TryGetValue(seat,out var item) && item.Kind==step.Kind) return item.GlobalPosition;
+        return null;
+    }
     internal Vector3? ApplePosition => Treat?.GlobalPosition;
 
     internal bool Choosing => _chosen != 0;

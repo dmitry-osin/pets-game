@@ -12,6 +12,20 @@ public partial class OrchardView : Node3D
     private int _pressed = -1, _slot = -1, _contact = -1;
     private TreeGesture? _gesture;
     private float _startX;
+    internal bool HasRipe => _trees[0].FirstRipe()>=0 || _trees[1].FirstRipe()>=0;
+
+    internal Vector3? FirstRipe()
+    {
+        foreach (var tree in _trees)
+        {
+            int slot = tree.FirstRipe();
+            if (slot>=0) return tree.Center(slot);
+        }
+        return null;
+    }
+
+    internal Vector3 Trunk(int tree) => _trees[tree].Base+Vector3.Up;
+    internal Vector3 FruitPoint(int tree,int slot) => _trees[tree].Center(slot);
     internal bool Shaking => _gesture != null;
     private CanView Can => _world.Spring.Can;
     private Camera3D Camera => _world.Camera;

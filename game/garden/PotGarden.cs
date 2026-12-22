@@ -20,6 +20,9 @@ public partial class PotGarden : Node
     private int _packet = -1;
     private int _pressedPot = -1, _slot = -1;
     private bool _onChest;
+    internal Vector3 ChestPoint => _chest.GlobalPosition+Vector3.Up*.63f;
+    internal Vector3 Soil(int pot) => _views[pot].GlobalPosition+Vector3.Up*.91f;
+    internal Vector3? RipePoint(int pot,int slot) => _views[pot].RipePoint(slot);
     internal bool Choosing => _chest.Active;
     internal GardenState State => _garden.Capture();
     private bool Here => _world.Travel.Current == Location.Pots && !_world.Travel.AtSpring && !_world.Travel.InTransit;

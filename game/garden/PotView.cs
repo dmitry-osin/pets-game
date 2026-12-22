@@ -51,6 +51,7 @@ public partial class PotView : Node3D
 
     internal Vector3 Watch(float t, LeafGaze gaze) => _plant.Watch(t,gaze);
     internal void StopWatching() => _plant.StopWatching();
+    internal Vector3? RipePoint(int slot) => _plant.RipePoint(slot);
     internal int FruitAt(Camera3D camera, Vector2 at, ref float best) => _plant.FruitAt(camera,at,ref best);
     internal void SendHarvest(Node3D basket) => _plant.SendHarvest(basket);
 }

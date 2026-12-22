@@ -4,6 +4,8 @@ var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
     ("02-41", RoomPictureTests.OneOriginalThreeFrames),
+    ("02-42", InvitationTests.IdleWindows),
+    ("02-42", InvitationTests.NearestMeal),
     ("02-40", GalleryTests.Wrap),
     ("02-40", GalleryTests.LastHeart),
     ("02-40", GalleryTests.Bookmark),

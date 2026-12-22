@@ -13,6 +13,17 @@ public readonly record struct ActivityContext(
 
 public static class ActivityChoice
 {
+    // Outings use a picture and a glance. Only local gestures need a demonstration.
+    public static Activity ForPrompt(WishKind kind,bool localBall) => kind switch
+    {
+        WishKind.Food => Activity.Apple,
+        WishKind.Water => Activity.Water,
+        WishKind.Sleep => Activity.Rest,
+        WishKind.Ball when localBall => Activity.Invite,
+        WishKind.Belly => Activity.Belly,
+        _ => Activity.Idle
+    };
+
     // Each decision uses only live inputs. A declined invitation is never queued.
     public static Activity Next(ActivityContext context)
     {

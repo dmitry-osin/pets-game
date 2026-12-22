@@ -148,10 +148,17 @@ public static class WorldCodec
                         book[flag] = false;
                     }
                 }
-                var emptyFrames = JsonSerializer.SerializeToNode(default(PictureState),Options);
-                if (upgraded.ContainsKey("Pictures") && !JsonNode.DeepEquals(upgraded["Pictures"],emptyFrames))
+                if (version < 20)
+                {
+                    var emptyFrames = JsonSerializer.SerializeToNode(default(PictureState),Options);
+                    if (upgraded.ContainsKey("Pictures") && !JsonNode.DeepEquals(upgraded["Pictures"],emptyFrames))
+                        return new(ReadStatus.Invalid);
+                    upgraded["Pictures"] = emptyFrames;
+                }
+                var blankHistory = JsonSerializer.SerializeToNode(default(InvitationHistory),Options);
+                if (upgraded.ContainsKey("Invitations") && !JsonNode.DeepEquals(upgraded["Invitations"],blankHistory))
                     return new(ReadStatus.Invalid);
-                upgraded["Pictures"] = emptyFrames;
+                upgraded["Invitations"] = blankHistory;
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
                 // v13/14 let a child select an item while tucked in. Keep it at its saved place.
                 if (version < 15 && state is { Bed.Covered: true, Choice: not MeadowChoice.None })

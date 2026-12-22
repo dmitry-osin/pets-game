@@ -48,7 +48,7 @@ public sealed class Night
                 {
                     Bed = bed with { Stage = NightStage.Waking, LampOn = false },
                     DaysLived = checked(world.DaysLived + 1), ActiveSeconds = 0, Fatigue = 0,
-                    Orchard = OrchardState.Initial, Prompts = default, Ate = false, Drank = false
+                    Orchard = OrchardState.Initial, Invitations = default, Prompts = default, Ate = false, Drank = false
                 };
             case NightStage.Waking:
                 return world with { Bed = default };

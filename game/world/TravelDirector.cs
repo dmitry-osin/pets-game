@@ -42,6 +42,27 @@ public partial class TravelDirector : Node
     // circuit even when the final address is the place we started from.
     private bool _bankLeg;
 
+    internal bool FollowSpring { get; set; }
+    internal Location? SuggestedExit { get; set; }
+
+    internal void TakePath(Location side)
+    {
+        int direction = side==Location.Pots ? -1 : 1;
+        if (SuggestedExit!=side) { Page(direction); return; }
+        var target = new RoutePoint(side);
+        var source = CanReturn && State.ReturnPath[^1]==target ? TravelSource.Return : TravelSource.Hint;
+        if (Begin(target,source,guided:true)!=0) StartBank(direction,direction<0 ? 4 : 5);
+    }
+    internal event Action<TravelSource>? Departing;
+
+    internal void Guide(RoutePoint target)
+    {
+        if (target==State.Origin || InTransit) return;
+        if (target.Spring && Current==target.Place) ApproachSpring(TravelSource.Hint);
+        else if (HouseEntry.IsRoom(target.Place)) _world.House.OpenRoom(target.Place,TravelSource.Hint);
+        else _world.Map.Guide(target);
+    }
+
     internal void ApproachSpring(TravelSource source)
     {
         if (InTransit || AtSpring || Current is not (Location.Pots or Location.Orchard)) return;
@@ -178,13 +199,16 @@ public partial class TravelDirector : Node
     public long ConfirmSpring(Location side, TravelSource source) => Begin(new(side, true), source);
     public long ReturnStep() => CanReturn ? Begin(State.ReturnPath[^1], TravelSource.Return) : 0;
 
-    private long Begin(RoutePoint target, TravelSource source)
+    private long Begin(RoutePoint target, TravelSource source, bool guided=false)
     {
         if (!IsInsideTree() || !CanProcess()) return 0;
         var world = GetParent<WorldStage>();
         bool starting = !InTransit;
         if (starting && !world.Pointer.CanProcess()) return 0;
         if (!_route.Confirm(target, source)) return 0;
+        FollowSpring = false;
+        SuggestedExit = null;
+        if (!guided) Departing?.Invoke(source);
         if (starting) world.Active.Food?.Basket.PrepareTransfer();
         _pending = ++_nextTicket;
         world.Transfer.Confirm(_pending, world.Pointer.Choice);

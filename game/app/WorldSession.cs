@@ -44,6 +44,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (step == 0) return;
         world.ActiveSeconds = _clock.ActiveSeconds;
         var occupation = world.CurrentOccupation;
+        if (occupation==Occupation.Draw)
+            world.Invitations = world.Invitations.Played(WishKind.Draw,world.ActiveSeconds);
         world.Energy.Advance(occupation, step);
         world.Prompts.Needs.Advance(occupation, step);
         world.Light.Apply(_clock.ActiveSeconds, mode);
@@ -146,7 +148,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (world.Travel.InTransit || world.Travel.Moving || world.Active != world.Layout.Resolve(world.Travel.Current))
             return _state with
             {
-                Pictures = world.Album.Pictures.State, Album = world.Album.State, Draft = link, ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
+                Invitations = world.Invitations, Pictures = world.Album.Pictures.State, Album = world.Album.State, Draft = link, ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
                 Bed = new(world.Bed.State.LampOn), Route = world.Travel.State,
                 Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
                 Basket = world.Stock.CaptureAtRest() with { Reserved = null }, Cup = cup,
@@ -161,6 +163,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         {
             ActiveSeconds = _clock.ActiveSeconds,
             Fatigue = world.Fatigue,
+            Invitations = world.Invitations,
             Prompts = world.Prompts.State,
             Route = world.Travel.State,
             Draft = link,
@@ -222,6 +225,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (snapshot != null) Restore(snapshot);
         world.ActiveSeconds = snapshot?.ActiveSeconds ?? 0;
         world.Prompts = new(Care, world.Energy, snapshot?.Prompts ?? default);
+        world.Invitations = snapshot?.Invitations ?? default;
+        world.GetNode<HintView>("Wish/View").ResetInterest();
         Connect(place);
         hand.Bind(world);
         world.Album.Store = Art;

@@ -128,6 +128,8 @@ public partial class KitchenSink : Node3D
         return null;
     }
 
+    internal bool Owns(ulong id) => id==_press.GetInstanceId() || id==_dock.GetInstanceId() || id==_spout.GetInstanceId();
+
     internal bool Click(ulong id)
     {
         if (id == _press.GetInstanceId()) Toggle(true);
