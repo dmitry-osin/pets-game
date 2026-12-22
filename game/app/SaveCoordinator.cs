@@ -18,10 +18,12 @@ public partial class SaveCoordinator : Node
     private Task<WriteResult>? _write;
     private double _sampleAt;
     private MenuAction _leaving;
+    private FinishChoice? _publishing;
+    private WorldSnapshot? _publication;
     internal event System.Action? StartReady;
     private bool _retrying, _artReported;
     internal bool LoadFailed { get; private set; }
-    internal bool Blocked => LoadFailed || _leaving != MenuAction.None || _notice?.Visible == true;
+    internal bool Blocked => LoadFailed || _publishing.HasValue || _leaving != MenuAction.None || _notice?.Visible == true;
     private static double Now => Time.GetTicksMsec() / 1000.0;
 
     public override void _Ready()
@@ -49,6 +51,7 @@ public partial class SaveCoordinator : Node
         _session.Draft = opened.Draft;
         _queue = new WriteQueue((state,draft) => _store.CommitDraft(state,draft));
         _session.SaveRequested += Request;
+        _session.PublishRequested += Publish;
         var notice = _pause.GetNode<Label>("Panel/Settings/Recovered");
         notice.Visible = opened.Recovered;
         if (opened.ArtUnavailable) ReportArt();
@@ -104,6 +107,36 @@ public partial class SaveCoordinator : Node
         return LoadFailed ? Task.FromResult(WriteResult.Invalid) : _write ?? Task.FromResult(WriteResult.Failed);
     }
 
+    private void Publish(FinishChoice choice)
+    {
+        if (Blocked || !MayWrite) return;
+        // First make the exact draft recoverable, even on a click immediately after a stroke.
+        _ = FlushAsync();
+        if (LoadFailed || _session!.Draft == null) return;
+        _publishing = choice;
+        _pause.RefreshSaveBlock();
+    }
+
+    private void AdvancePublication(FinishChoice choice)
+    {
+        if (_publication == null)
+        {
+            if (!_session!.CanCapture)
+            {
+                StopSaving(LoadStatus.Invalid);
+                return;
+            }
+            // Keep the live canvas and the previous revision until the queue confirms BOTH files and index.
+            _publication = _session.Publication(choice);
+            _write = _queue!.Enqueue(_publication, _session.Draft);
+            return;
+        }
+        _session!.Published(_publication, choice);
+        _publication = null;
+        _publishing = null;
+        _pause.RefreshSaveBlock();
+    }
+
     internal void ConfirmExit() => Leave(MenuAction.Exit);
 
     internal void Leave(MenuAction destination)
@@ -150,7 +183,12 @@ public partial class SaveCoordinator : Node
             {
                 _retrying = false;
                 _notice.Hide();
-                if (_leaving == MenuAction.None) _pause.RefreshSaveBlock();
+                if (_leaving == MenuAction.None && !_publishing.HasValue) _pause.RefreshSaveBlock();
+            }
+            if (_publishing is { } choice)
+            {
+                AdvancePublication(choice);
+                return;
             }
             if (_leaving != MenuAction.None)
             {
@@ -185,7 +223,11 @@ public partial class SaveCoordinator : Node
     public override void _ExitTree()
     {
         _notice.ActionPressed -= Respond;
-        if (_session != null) _session.SaveRequested -= Request;
+        if (_session != null)
+        {
+            _session.SaveRequested -= Request;
+            _session.PublishRequested -= Publish;
+        }
         // A forced scene removal cannot receive callbacks. The worker uses no nodes.
         var store = _store;
         if (store == null) return;

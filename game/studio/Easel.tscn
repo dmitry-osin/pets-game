@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" uid="uid://did6e538xqjcs" path="res://studio/easel.glb" id="model"]
 [ext_resource type="Texture2D" path="res://ui/page-leaf.svg" id="return"]
 
+[ext_resource type="PackedScene" path="res://studio/FinishDrawing.tscn" id="finish"]
+
 [sub_resource type="QuadMesh" id="sheet"]
 size = Vector2(3.6, 2)
 
@@ -39,3 +41,5 @@ texture_normal = ExtResource("return")
 flip_h = true
 ignore_texture_size = true
 stretch_mode = 0
+
+[node name="FinishDrawing" parent="Tools" instance=ExtResource("finish")]

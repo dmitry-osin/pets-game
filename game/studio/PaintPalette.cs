@@ -14,7 +14,7 @@ public partial class PaintPalette : Control
     internal PaintTool Tool { get; private set; } = new();
     public int Thickness => Tool.Size;
     public int InkIndex => (int)Tool.Ink;
-    private float Unit => Mathf.Min(Size.X / 17, Size.Y * .098f);
+    private float Unit => Mathf.Min(Size.X / 18.4f, Size.Y * .09f);
     private static readonly Color Cream = new("fffbd3"), Brown = new("864226");
 
     public override void _Ready()
@@ -33,16 +33,19 @@ public partial class PaintPalette : Control
 
     public Vector2 ToolPoint(int index)
     {
+        if (index == 17) return new(Size.X*.5f + Unit * 8.32f,Size.Y*.912f);
+        // Pause occupies a fixed 124 px corner even in the smallest window.
+        if (index == 18) return new(Mathf.Min(Size.X*.837f,Size.X-124-Unit*.69f),Size.Y*.089f);
         if (index is 15 or 16)
-            return new(Size.X*.88f + (index == 15 ? -.56f : .56f)*Unit,Size.Y*.264f);
+            return new(Size.X*.88f + (index == 15 ? -.56f : .56f)*Unit,Mathf.Max(Size.Y*.264f,124+Unit*.69f));
         float offset = index < 3 ? -.18f : index < 11 ? 0 : .18f;
-        if (index == 14) offset = .94f;
-        return new(Size.X * .5f + Unit * (index - 7.35f + offset), Size.Y * .912f);
+        if (index == 14) offset = .8f;
+        return new(Size.X * .5f + Unit * (index - 7.94f + offset), Size.Y * .912f);
     }
 
     internal int Hit(Vector2 point)
     {
-        for (int i=15; i<=16; i++)
+        for (int i=15; i<=18; i++)
             if (point.DistanceTo(ToolPoint(i)) < Unit*.55f) return i;
         for (int i = 0; i < 14; i++)
         {
@@ -50,6 +53,15 @@ public partial class PaintPalette : Control
             if (d.X <= Unit * .5f && d.Y <= Unit * .8f) return i;
         }
         return -1;
+    }
+
+    internal void ResetTools()
+    {
+        _brush = 1;
+        _paint = Ink.Red;
+        Tool = new PaintTool();
+        _spark = 0;
+        QueueRedraw();
     }
 
     internal void Restore(DraftSnapshot draft)
@@ -92,6 +104,8 @@ public partial class PaintPalette : Control
     public override void _Draw()
     {
         float u = Unit;
+        FinishDrawing.Badge(this, ToolPoint(17),u*.66f,FinishIcon.Done);
+        FinishDrawing.Badge(this, ToolPoint(18),u*.49f,FinishIcon.Clear);
         Arrow(ToolPoint(15),1,_canUndo);
         Arrow(ToolPoint(16),-1,_canRedo);
         if (_spark > 0) Glitter();
@@ -175,7 +189,7 @@ public partial class PaintPalette : Control
         item.DrawCircle(b, width / 2, color, true, -1, true);
     }
 
-    private static void Brush(CanvasItem item, Vector2 tip, float u, int size, Color ink)
+    internal static void Brush(CanvasItem item, Vector2 tip, float u, int size, Color ink)
     {
         var dir = new Vector2(.42f,-.91f) * u;
         void Band(float start, float end, float width, Color color, float shift = 0)

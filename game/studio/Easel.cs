@@ -10,6 +10,9 @@ public partial class Easel : Node3D
     private CanvasView _canvas = null!;
     private PaintPalette _palette = null!;
     private CanvasLayer _tools = null!;
+    private FinishDrawing _finish = null!;
+    internal event System.Action<FinishChoice>? PublishRequested;
+    [Signal] public delegate void PlacementRequestedEventHandler(string artworkId);
     private LeafGaze _gaze = null!;
     private LeafFace _face = null!;
     private LeafTravel _travel = null!;
@@ -87,6 +90,9 @@ public partial class Easel : Node3D
     {
         _tools = GetNode<CanvasLayer>("Tools");
         _palette = GetNode<PaintPalette>("Tools/Palette");
+        _finish = GetNode<FinishDrawing>("Tools/FinishDrawing");
+        _finish.Chosen += Choose;
+        _finish.ClearAccepted += ClearConfirmed;
         _palette.GetNode<TextureButton>("Back").Pressed += Close;
         _canvas = GetNode<CanvasView>("Canvas");
         _seat = GetNode<Node3D>("Stand/CloverStool").Position + Vector3.Up * 1.004f;
@@ -131,12 +137,37 @@ public partial class Easel : Node3D
         SetProcess(true);
     }
 
+    private void Choose(FinishChoice choice)
+    {
+        if (choice == FinishChoice.Continue) return;
+        if (choice == FinishChoice.Leave)
+        {
+            Close();
+            return;
+        }
+        PublishRequested?.Invoke(choice);
+    }
+
+    internal void Published(PublishResult result)
+    {
+        _finish.Dismiss();
+        _canvas.NewSheet();
+        _unavailable = System.Guid.Empty;
+        _palette.ResetTools();
+        Actions = 0;
+        UpdateArrows();
+        _face.React("Smile");
+        _face.Voice.PlayCue("purr");
+        Close();
+        if (result.Place) EmitSignal(SignalName.PlacementRequested, result.Original!.Value.ToString());
+    }
+
     private void Close()
     {
         if (!Opened || _leaving) return;
         Finish();
         _leaving = true;
-        Changed?.Invoke(SaveReason.Burst);
+        Changed?.Invoke(SaveReason.Result);
         _tools.Hide();
         _lastMark = null;
         _gaze.ArtAim = null;
@@ -199,7 +230,7 @@ public partial class Easel : Node3D
         return new Rect2(top, Camera.UnprojectPosition(paper - corner) - top);
     }
 
-    internal bool CursorAt(Vector2 point) => ReadyToPaint && PaperRect().HasPoint(point);
+    internal bool CursorAt(Vector2 point) => ReadyToPaint && !_finish.Visible && PaperRect().HasPoint(point);
 
     private void Follow(Vector2 uv)
     {
@@ -209,6 +240,7 @@ public partial class Easel : Node3D
 
     internal bool Handle(InputEvent input)
     {
+        if (_finish.Visible) return _finish.Handle(input);
         if (input.IsActionPressed("cancel") || input.IsActionPressed("back"))
         {
             if (Drawing) Finish();
@@ -232,16 +264,21 @@ public partial class Easel : Node3D
         var uv = (point - rect.Position) / rect.Size;
         if (Drawing)
         {
-            if (mouse is InputEventMouseMotion || input.IsActionReleased("primary")) Add(uv);
+            // Hover updates can arrive between real drag samples, including on window changes.
+            if (mouse is InputEventMouseMotion motion && (motion.ButtonMask & MouseButtonMask.Left) != 0 ||
+                input.IsActionReleased("primary")) Add(uv);
             if (input.IsActionReleased("primary") || !GetViewport().GetVisibleRect().HasPoint(point)) Finish();
             return true;
         }
         if (input.IsActionPressed("primary"))
         {
+            if (mouse is InputEventMouseButton press && _finish.RepeatedClick(press)) return true;
             int index = _palette.Hit(point);
             if (index >= 0)
             {
-                if (index >= 15) Navigate(index == 16);
+                if (index is 17 or 18)
+                    _finish.Present(_canvas.Preview(),index == 18);
+                else if (index >= 15) Navigate(index == 16);
                 else
                 {
                     _palette.Choose(index);
@@ -297,6 +334,9 @@ public partial class Easel : Node3D
     public override void _Notification(int what)
     {
         if (what == NotificationPaused || what == NotificationWMWindowFocusOut || what == NotificationWMMouseExit)
+        {
+            _finish?.Interrupt();
             Finish();
+        }
     }
 }

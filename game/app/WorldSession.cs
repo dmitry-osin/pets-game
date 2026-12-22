@@ -99,6 +99,21 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     }
 
     internal event Action<SaveReason>? SaveRequested;
+    internal event Action<FinishChoice>? PublishRequested;
+
+    internal WorldSnapshot Publication(FinishChoice choice)
+    {
+        var result = _state.Catalog.Publish(_state.Draft!.Id, choice);
+        return _state with { Revision = _state.Revision + 1, Catalog = result.Catalog, Draft = null };
+    }
+
+    internal void Published(WorldSnapshot committed, FinishChoice choice)
+    {
+        var result = _state.Catalog.Publish(_state.Draft!.Id, choice);
+        _state = committed;
+        Draft = null;
+        _current!.Easel.Published(result);
+    }
     internal bool CanCapture => _state.Revision < long.MaxValue - 1;
 
     internal WorldSnapshot Capture()
@@ -210,9 +225,15 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             if (snapshot.Draft?.AtEasel == true) world.Easel.Open();
         }
         world.Easel.Changed += RecordArt;
+        world.Easel.PublishRequested += Publish;
         world.Bed.Changed += RecordRoute;
         world.GetNode<WorldHud>("../WorldHud").Bind(world);
         return epoch;
+
+        void Publish(FinishChoice choice)
+        {
+            if (_epochs.Accepts(epoch) && Launch.CanSave) PublishRequested?.Invoke(choice);
+        }
 
         void RecordArt(SaveReason reason)
         {
@@ -271,6 +292,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Garden.Changed -= RecordRoute;
             world.Orchard.Changed -= RecordRoute;
             world.Spring.Changed -= RecordRoute;
+            world.Easel.PublishRequested -= Publish;
             world.Easel.Changed -= RecordArt;
             world.Bed.Changed -= RecordRoute;
             if (!_epochs.Detach(epoch)) return;

@@ -98,6 +98,20 @@ internal sealed class WorldStore : IDisposable
 
             try
             {
+                var previous = _published?.Catalog ?? ArtworkCatalog.Empty;
+                if (state.Catalog != previous)
+                {
+                    if (state.Draft != null || draft == null || _published?.Draft?.Id != draft.Id ||
+                        state.Catalog != previous.Publish(draft.Id, FinishChoice.Book).Catalog)
+                        return WriteResult.Invalid;
+                    // The preceding revision owns the exact canvas. Replay only to its undo cursor.
+                    var verified = Art.ReadDraft(draft.Id);
+                    if (verified == null) return WriteResult.Failed;
+                    if (verified.Cursor != draft.Cursor) return WriteResult.Invalid;
+                    var pixels = new DraftHistory(verified).Pixels.ToArray();
+                    var result = Art.Put(draft.Id, pixels);
+                    if (result != WriteResult.Success) return result;
+                }
                 if (state.Draft is { } link && _published?.Draft?.Id != link.Id)
                 {
                     if (draft == null || draft.Id != link.Id) return WriteResult.Invalid;

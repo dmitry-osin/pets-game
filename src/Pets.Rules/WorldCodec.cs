@@ -115,8 +115,15 @@ public static class WorldCodec
                     }
                     bed["Stage"] = (int)(covered ? NightStage.Settling : NightStage.Awake);
                 }
-                if (upgraded["Draft"] != null) return new(ReadStatus.Invalid);
-                upgraded["Draft"] = null;
+                if (version < 16)
+                {
+                    if (upgraded["Draft"] != null) return new(ReadStatus.Invalid);
+                    upgraded["Draft"] = null;
+                }
+                if (!upgraded.ContainsKey("Catalog"))
+                    upgraded["Catalog"] = JsonSerializer.SerializeToNode(ArtworkCatalog.Empty, Options);
+                else if (upgraded["Catalog"] is not JsonObject catalog || catalog["Originals"] is not JsonArray { Count: 0 })
+                    return new(ReadStatus.Invalid);
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
                 // v13/14 let a child select an item while tucked in. Keep it at its saved place.
                 if (version < 15 && state is { Bed.Covered: true, Choice: not MeadowChoice.None })

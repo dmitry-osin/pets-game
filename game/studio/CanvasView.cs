@@ -46,6 +46,23 @@ public partial class CanvasView : MeshInstance3D
         Refresh();
     }
 
+    internal Texture2D Preview()
+    {
+        // A dot and the finish click may be received before the next render tick.
+        if (IsProcessing() || _texture == null)
+        {
+            if (_texture == null) Refresh();
+            Upload();
+        }
+        return _texture!;
+    }
+
+    internal void NewSheet()
+    {
+        _history = new DraftHistory();
+        Refresh();
+    }
+
     internal void Restore(DraftSnapshot draft)
     {
         _history = new(draft);
@@ -80,7 +97,9 @@ public partial class CanvasView : MeshInstance3D
     }
 
     // One upload per dirty frame, including a final dot immediately before a pause.
-    public override void _Process(double delta)
+    public override void _Process(double delta) => Upload();
+
+    private void Upload()
     {
         SetProcess(false);
         if (_refresh) RefreshPixels();
