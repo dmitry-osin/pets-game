@@ -27,6 +27,11 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     internal void Advance(double seconds)
     {
         if (Launch.Mode != EntryMode.Play || _current is not { } world) return;
+        if (world.Bed.State.Covered)
+        {
+            AdvanceNight(world, seconds);
+            return;
+        }
         var mode = world.Map.Opened ? WorldMode.Map : world.House.Opened ? WorldMode.Cutaway :
             world.PantryPanel.Visible ? WorldMode.Basket :
             world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
@@ -45,6 +50,42 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.Garden.Advance(step);
         bool filled = food.Cup.Sink?.Advance(step) == true;
         if (food.Cup.Advance(step) || filled) SaveRequested?.Invoke(SaveReason.Result);
+    }
+
+    private void AdvanceNight(WorldStage world, double seconds)
+    {
+        if (seconds <= 0) return;
+        var director = world.Bed.Director;
+        var stage = director.Advance(seconds);
+        // Long frames may cross multiple checkpoints. Never credit surplus time to the new day.
+        while (world.Bed.State.Stage != stage)
+        {
+            var before = Sample();
+            _state = Night.Complete(before);
+            switch (_state.Bed.Stage)
+            {
+                case NightStage.Moon:
+                    foreach (var fruit in before.Basket.Outside)
+                        world.Stock.Return(fruit.Id);
+                    foreach (var location in Enum.GetValues<Location>())
+                        world.Layout.Resolve(location).Food!.Basket.Reconcile();
+                    world.SyncBaskets();
+                    break;
+                case NightStage.Waking:
+                    _clock = new();
+                    world.ActiveSeconds = 0;
+                    world.GetNode<HintView>("Wish/View").Morning();
+                    world.Light.Sunrise();
+                    world.Orchard.Restore(_state.Orchard);
+                    world.RestoreEnergy(0);
+                    world.Bed.Care = Care = new CareDay(world.Session);
+                    world.Prompts = new(Care, world.Energy);
+                    break;
+            }
+            world.Bed.Checkpoint(_state.Bed);
+            if (_state.Bed.Covered) SaveRequested?.Invoke(SaveReason.Result);
+        }
+        director.Present();
     }
 
     internal void ChangeAudio(AudioLevels audio)
@@ -153,7 +194,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             restoring = false;
             world.Bed.Restore(snapshot.Bed);
             world.Active.Food?.Basket.RestoreChoice(snapshot.Choice);
-            if (snapshot.Cup.Portions == 0)
+            if (snapshot.Cup.Portions == 0 && !snapshot.Bed.Covered)
                 world.GetNode<HintView>("Wish/View").InviteTap();
             if (snapshot.Mode == MeadowMode.Close) world.Camera.RestoreClose();
         }

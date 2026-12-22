@@ -22,12 +22,12 @@ public partial class Atmosphere : Node3D
         foreach (MeshInstance3D cloud in _clouds.GetChildren()) cloud.MaterialOverride = _cotton;
     }
 
-    internal void SetLight(float day, float dusk)
+    internal void SetLight(float day, float dusk, float shade = 0, float warmth = 0)
     {
         // Never tint the shared sunrise used by a fresh greeting or replay.
         if (_localAir == null)
         {
-            if (day == 0) return;
+            if (day == 0 && shade == 0) return;
             _localAir = (Godot.Environment)_world.Environment.Duplicate();
             _world.Environment = _localAir;
         }
@@ -39,6 +39,14 @@ public partial class Atmosphere : Node3D
         air.FogDensity = Mathf.Lerp(.66f,.19f,day) + .32f*dusk;
         _cotton.AlbedoColor = new Color(1,.98f,.87f).Lerp(Colors.White,day).Lerp(new(1,.63f,.71f),dusk);
         _cotton.Emission = new Color(.82f,.86f,.95f).Lerp(new(1,.35f,.48f),dusk);
+        if (shade <= 0) return;
+        air.BackgroundColor = air.BackgroundColor.Lerp(new(.06f,.085f,.27f),shade)
+            .Lerp(new(1,.66f,.49f),warmth);
+        air.AmbientLightColor = air.AmbientLightColor.Lerp(new(.63f,.72f,1),shade);
+        air.AmbientLightEnergy *= 1 - .49f*shade;
+        air.FogLightColor = air.FogLightColor.Lerp(new(.16f,.21f,.51f),shade);
+        _cotton.Emission *= 1 - .94f*shade;
+        _cotton.AlbedoColor = _cotton.AlbedoColor.Lerp(new(.28f,.33f,.62f),shade);
     }
 
     public override void _Process(double delta)

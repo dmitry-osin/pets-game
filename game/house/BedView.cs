@@ -10,6 +10,7 @@ public partial class BedView : Node3D
     internal event Action? Changed;
     internal CareDay Care { get; set; } = null!;
     private Bedtime _bed = new();
+    internal NightDirector Director { get; private set; } = null!;
     internal TrayView Table { get; private set; } = null!;
     internal BedState State => _bed.State with { Tray = Table.Tray.State };
     internal WishKind? Need => State.InBed && !State.Covered && !Table.Tray.IsOpen
@@ -51,6 +52,7 @@ public partial class BedView : Node3D
         _world = world;
         Table = GetNode<TrayView>("../../Tray");
         Table.Bind(world);
+        Director = GetNode<NightDirector>("../../Night");
         _support = Support;
         _lamp = GetNode<NightLight>("../Lantern");
         _travel = world.Pet.GetNode<LeafTravel>("Travel");
@@ -98,6 +100,13 @@ public partial class BedView : Node3D
         _press = 1;
         _fold = state.Covered ? 1 : 0;
         Dress(0);
+        if (state.Covered) Director.Resume(_world, state.Stage);
+    }
+
+    internal void Checkpoint(BedState state)
+    {
+        if (state.Covered) _bed = new(state);
+        else Leave();
     }
 
     internal void Guide()
@@ -167,7 +176,12 @@ public partial class BedView : Node3D
             _peek = 1.38f;
             _face.React("Surprise");
         }
-        if (result == BedResult.SleepRequested) Table.Close();
+        if (result == BedResult.SleepRequested)
+        {
+            Table.Close();
+            StopWatching();
+            Director.Resume(_world, State.Stage);
+        }
         Changed?.Invoke();
         if (result != BedResult.None) EmitSignal(SignalName.Requested, (int)result);
     }
@@ -292,12 +306,13 @@ public partial class BedView : Node3D
     {
         _guide = Mathf.Max(0,_guide-dt);
         _peek = Mathf.Max(0,_peek-dt);
-        _press = Mathf.MoveToward(_press, State.InBed ? 1 : 0,dt*3);
+        float wake = Director.WakeTime;
+        _press = Mathf.MoveToward(_press, State.InBed && wake < 1.12f ? 1 : 0,dt*3);
         _mattress.Position = Vector3.Down*(.045f*_press);
         _pillow.Position = Vector3.Down*(.114f*_press);
         _mattress.MaterialOverlay = Highlight || _guide > 0 ? _green : null;
         _quilt.MaterialOverlay = State.Selected ? _gold : null;
-        float goal = State.Covered ? 1 : _peek > .59f ? .82f : _pull;
+        float goal = State.Covered ? 1 - Mathf.SmoothStep(.06f,.64f,wake) : _peek > .59f ? .82f : _pull;
         _fold = Mathf.MoveToward(_fold,goal,dt*2.35f);
         _quilt.SetBlendShapeValue(0,Mathf.SmoothStep(0,1,_fold));
         // Follow the actual Nest pose, including its phase after a pause or reload.
@@ -306,6 +321,6 @@ public partial class BedView : Node3D
         if (!State.InBed) return;
         float peek = Mathf.SmoothStep(0,.47f,_peek)*Mathf.SmoothStep(1.38f,.9f,_peek);
         _motion.Nestle(_press*(1-.83f*peek));
-        _face.SlowBlink = State.Covered ? _fold : 0;
+        _face.SlowBlink = State.Covered ? _fold * (1 - Mathf.SmoothStep(.05f,.28f,wake)) : 0;
     }
 }

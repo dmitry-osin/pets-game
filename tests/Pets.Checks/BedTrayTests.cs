@@ -79,6 +79,7 @@ internal static class BedTrayTests
         Check(!(world with { Bed = world.Bed with { InBed = false } }).IsValid(), "No table on the floor");
         var doc = JsonNode.Parse(encoded)!.AsObject();
         doc["Version"] = 13;
+        doc["Bed"]!.AsObject().Remove("Stage");
         doc["Bed"]!.AsObject().Remove("Tray");
         Check(WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).State?.Bed == new BedState(InBed:true),
             "Old bedroom stays occupied");

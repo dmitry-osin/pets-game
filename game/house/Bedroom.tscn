@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" uid="uid://h386532v2cy4" path="res://house/tray.glb" id="tray"]
 [ext_resource type="Script" uid="uid://c7g0n33jnbfwi" path="res://house/TrayView.cs" id="tray_view"]
 [ext_resource type="PackedScene" path="res://care/Cup.tscn" id="mug"]
+[ext_resource type="Script" uid="uid://c4p5rhb8tkqmf" path="res://house/NightDirector.cs" id="night"]
 
 [sub_resource type="CylinderShape3D" id="frame"]
 radius = 0.96
@@ -20,6 +21,10 @@ height = 0.6
 
 [node name="Bedroom" type="Node3D"]
 script = ExtResource("place")
+
+[node name="Night" type="Node2D" parent="."]
+visible = false
+script = ExtResource("night")
 
 [node name="Tray" type="Node3D" parent="."]
 visible = false

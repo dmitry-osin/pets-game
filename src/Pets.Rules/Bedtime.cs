@@ -2,13 +2,24 @@ namespace Pets.Rules;
 
 public enum BedResult { None, NeedTable, SleepRequested }
 
-public readonly record struct BedState(bool LampOn = false, bool InBed = false, bool Selected = false, bool Covered = false, TrayState Tray = default)
+public readonly record struct BedState(bool LampOn = false, bool InBed = false, bool Selected = false, bool Covered = false, TrayState Tray = default,
+    NightStage Stage = NightStage.Awake)
 {
     internal bool Valid(WorldSnapshot world) =>
         Tray.Valid(this) && (!InBed || world.Mode == MeadowMode.Explore && !world.Route.InTransit &&
             world.Route.Origin.Place == Location.Bedroom) &&
         (!Selected || InBed && !Covered && world.Choice == MeadowChoice.None) &&
-        (!Covered || InBed && world.Ate && world.Drank);
+        (Covered ? ValidNight(world) : Stage == NightStage.Awake);
+
+    private bool ValidNight(WorldSnapshot world)
+    {
+        if (!InBed || Selected || world.Choice != MeadowChoice.None || world.Basket == null || world.Basket.Outside.IsDefault ||
+            Stage == NightStage.Awake || !System.Enum.IsDefined(Stage)) return false;
+        if (Stage != NightStage.Settling && !world.Basket.Outside.IsEmpty) return false;
+        if (Stage != NightStage.Waking) return world.Ate && world.Drank && world.DaysLived < int.MaxValue;
+        return !LampOn && world.DaysLived > 0 && !world.Ate && !world.Drank && world.ActiveSeconds == 0 &&
+            world.Fatigue == 0 && world.Prompts == default && world.Orchard == OrchardState.Initial;
+    }
 }
 
 public sealed class Bedtime(BedState saved = default)
@@ -40,7 +51,7 @@ public sealed class Bedtime(BedState saved = default)
         if (!State.InBed || State.Covered) return BedResult.None;
         Cancel();
         if (!fed || !drank) return BedResult.NeedTable;
-        State = State with { Covered = true };
+        State = State with { Covered = true, Stage = NightStage.Settling };
         return BedResult.SleepRequested;
     }
 }

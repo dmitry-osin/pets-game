@@ -28,6 +28,8 @@ public partial class HintView : Control
     public bool Inviting => TapHint || _shown is WishKind.Home or WishKind.Can;
     public string Prompt => (_bedside ?? _shown)?.ToString() ?? "";
 
+    internal void Morning() => _quietAfter = 0;
+
     internal void InviteTap()
     {
         _quietAfter = _world.ActiveSeconds + 1.65;

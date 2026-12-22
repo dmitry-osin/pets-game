@@ -57,6 +57,13 @@ public partial class Voice : AudioStreamPlayer
         Play();
     }
 
+    internal void GreetMorning()
+    {
+        // A pre-sleep reaction can still own the audio channel on an accelerated frame clock.
+        EndGreeting();
+        PlayCue("hello");
+    }
+
     internal void EndGreeting()
     {
         Stop();

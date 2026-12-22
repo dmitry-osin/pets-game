@@ -37,7 +37,10 @@ func exercise(previous: Dictionary) -> void:
     await frames(3)
     if !previous.is_empty():
         check(route.Current==0 and previous.Bed.InBed and pillow.position.y<-.09,"restored at pillow")
-        check(!previous.Bed.LampOn and !lamp.get_node("Stars").visible,"restored manual off")
+        if !previous.Bed.Covered:
+            check(!previous.Bed.LampOn and !lamp.get_node("Stars").visible,"restored manual off")
+        else:
+            check(previous.Bed.LampOn and lamp.get_node("Glow").light_energy<1,"restored dim night light")
         check(events.is_empty(),"no replay")
         if previous.Bed.Covered:
             check(quilt.get_blend_shape_value(0)>.98, "restored cover")
@@ -183,7 +186,7 @@ func checkpoint(covered: bool) -> void:
         OS.delay_msec(8)
         var data := read_save()
         if data.has("Bed") and data.Bed.InBed and data.Bed.Covered==covered and data.Bed.Selected!=covered:
-            check(!data.Bed.LampOn and paused,"saved off")
+            check(data.Bed.LampOn==covered and paused,"saved light")
             return
     check(false,"bed checkpoint")
 
@@ -230,8 +233,7 @@ func ready_for_sleep() -> void:
     await switch_light()
     click(camera.unproject_position(Vector3(2,0,1.3)))
     await frames(15)
-    await carry(at_bed(Vector3(0,.8,0)))
-    await pull()
-    await frames(50)
-    check(events==[2,2],"drag with light off")
+    check(events==[2] and quilt.get_blend_shape_value(0)>.99 and pillow.position.y<-.09,"night blocks floor exit")
+    check(lamp.get_node("Glow").light_energy>0,"night blocks light switch")
+    # NightChecks twice34 exercises drag with the light off on the following day.
     await checkpoint(true)

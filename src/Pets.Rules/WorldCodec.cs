@@ -105,10 +105,23 @@ public static class WorldCodec
                 }
                 else
                 {
-                    if (upgraded["Bed"] is not JsonObject bed || bed.ContainsKey("Tray")) return new(ReadStatus.Invalid);
-                    bed["Tray"] = JsonSerializer.SerializeToNode(default(TrayState), Options);
+                    if (upgraded["Bed"] is not JsonObject bed || bed.ContainsKey("Stage") ||
+                        bed["Covered"] is not JsonValue cover || !cover.TryGetValue<bool>(out bool covered))
+                        return new(ReadStatus.Invalid);
+                    if (version == 13)
+                    {
+                        if (bed.ContainsKey("Tray")) return new(ReadStatus.Invalid);
+                        bed["Tray"] = JsonSerializer.SerializeToNode(default(TrayState), Options);
+                    }
+                    bed["Stage"] = (int)(covered ? NightStage.Settling : NightStage.Awake);
                 }
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
+                // v13/14 let a child select an item while tucked in. Keep it at its saved place.
+                if (state is { Bed.Covered: true, Choice: not MeadowChoice.None })
+                {
+                    if (state.Route is not { Valid: true } || !state.ValidFood()) return new(ReadStatus.Invalid);
+                    state = state with { Choice = MeadowChoice.None };
+                }
             }
             else state = root.Deserialize<WorldSnapshot>(Options);
             return state is not null && state.IsValid() ? new(ReadStatus.Success, state) : new(ReadStatus.Invalid);

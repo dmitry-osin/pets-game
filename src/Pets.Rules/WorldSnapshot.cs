@@ -78,7 +78,7 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
     SessionStart Pet, MeadowMode Mode, MeadowPoint Position, TrailSnapshot? Trail, MeadowPoint Ball,
     PantrySnapshot Basket, CupSnapshot Cup, MeadowChoice Choice, bool Ate, bool Drank)
 {
-    public const int CurrentVersion = 14;
+    public const int CurrentVersion = 15;
     public BedState Bed { get; init; }
     public PromptState Prompts { get; init; }
     public double Fatigue { get; init; }
@@ -114,7 +114,7 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
             Choice == MeadowChoice.None && Transfer == MeadowChoice.None) && Enum.IsDefined(Mode) &&
         (!Cup.AtSink || Route.Visited(new(Location.Kitchen))) && ValidFood();
 
-    private bool ValidFood()
+    internal bool ValidFood()
     {
         var selected = Route.InTransit ? Transfer : Choice;
         if (Basket == null || Basket.Reserved != null || !Enum.IsDefined(selected)) return false;

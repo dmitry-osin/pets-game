@@ -85,6 +85,13 @@ public partial class LeafMotion : AnimationTree
         }
     }
 
+    internal void Wake()
+    {
+        var graph = (AnimationNodeBlendTree)TreeRoot;
+        ((AnimationNodeAnimation)graph.GetNode("Settle")).Animation = "WakeStretch";
+        Set(Reaction, (int)AnimationNodeOneShot.OneShotRequest.Fire);
+    }
+
     internal void EndPlay() => Set(BallShot, (int)AnimationNodeOneShot.OneShotRequest.FadeOut);
     internal void EndRest() => Set(Reaction, (int)AnimationNodeOneShot.OneShotRequest.FadeOut);
 

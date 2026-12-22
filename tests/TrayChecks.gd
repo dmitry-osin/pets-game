@@ -90,6 +90,10 @@ func bite() -> void:
 
 func exercise(previous: Dictionary) -> void:
     suite = "02-33/"+mode
+    bind_bed()
+    await tray_case(previous)
+
+func bind_bed() -> void:
     room = world.get_node("Layout/Bedroom")
     table = room.get_node("Tray")
     bed = room.get_node("Scenery/Bed")
@@ -101,6 +105,8 @@ func exercise(previous: Dictionary) -> void:
     pet = world.get_node("Target")
     hints = world.get_node("Wish/View")
     cloud = hints.get_node("Cloud")
+
+func tray_case(previous: Dictionary) -> void:
     current_scene.set_process(false)
     move(Vector2(160,700))
     await frames(5)

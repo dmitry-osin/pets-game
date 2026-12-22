@@ -86,15 +86,8 @@ public partial class DayLight : Node
         var sky = Sky.At(activeSeconds);
         if (_last?.Day != sky.Day || _last?.Dusk != sky.Dusk)
         {
-            _sun.RotationDegrees = new(sky.Mix(-46, -69, -24), sky.Mix(-62, -18, 54), 0);
-            _sun.LightColor = sky.Tint(new(1,.875f,.634f), new(1,.976f,.93f), new(1,.645f,.425f));
-            _sun.LightEnergy = sky.Mix(.83f,.92f,.84f);
-            _bounce.LightColor = sky.Tint(new(1,.96f,.78f), Colors.White, new(.96f,.87f,1));
-            _bounce.LightEnergy = sky.Mix(.19f,.17f,.27f);
-            _air.SetLight(sky.Day, sky.Dusk);
+            SetLighting(sky,0,0);
             _visitors.VisitInterval = sky.Mix(1,.72f,1.85f);
-            _sky.AlbedoColor = sky.Tint(new(.54f,.85f,1), new(.46f,.83f,1), new(1,.61f,.57f));
-            _sky.Emission = _sky.AlbedoColor * (.13f + .18f * sky.Dusk);
         }
         if (_last?.Day != sky.Day || _last?.Dusk != sky.Dusk || _last?.Bloom != sky.Bloom)
             _plants.SetLight(1 - sky.Day, .45f * (1 - sky.Bloom) + .78f * sky.Dusk);
@@ -107,6 +100,36 @@ public partial class DayLight : Node
             UpdateWindows();
         }
         if (crossed) EmitSignal(SignalName.EveningStarted);
+    }
+
+    private void SetLighting(Sky sky, float shade, float warmth)
+    {
+        _sun.RotationDegrees = new(sky.Mix(-46,-69,-24),sky.Mix(-62,-18,54),0);
+        _sun.LightEnergy = sky.Mix(.83f,.92f,.84f) * (1 - .78f*shade);
+        _sun.LightColor = sky.Tint(new(1,.875f,.634f),new(1,.976f,.93f),new(1,.645f,.425f))
+            .Lerp(new(.57f,.69f,1),shade).Lerp(new(1,.64f,.38f),warmth);
+        _bounce.LightColor = sky.Tint(new(1,.96f,.78f),Colors.White,new(.96f,.87f,1));
+        _bounce.LightEnergy = sky.Mix(.19f,.17f,.27f) * (1 - .61f*shade);
+        _sky.AlbedoColor = sky.Tint(new(.54f,.85f,1),new(.46f,.83f,1),new(1,.61f,.57f))
+            .Lerp(new(.08f,.12f,.41f),shade).Lerp(new(1,.72f,.55f),warmth);
+        _sky.Emission = _sky.AlbedoColor * (.13f + .18f * sky.Dusk);
+        _air.SetLight(sky.Day,sky.Dusk,shade,warmth);
+    }
+
+    internal void Moonlight(double seconds, float shade, float dawn)
+    {
+        // Fade from the saved sun angle to morning under the moon, even after re-entry.
+        var sky = Sky.At(seconds);
+        float previous = 1 - Mathf.SmoothStep(0,.7f,dawn);
+        SetLighting(sky with { Day = sky.Day*previous, Dusk = sky.Dusk*previous },
+            shade, 3.2f*dawn*(1-dawn));
+        foreach (var lamp in _lamps) lamp.LightEnergy = 1.12f * sky.Lamps * (1 - .94f*shade)*previous;
+    }
+
+    internal void Sunrise()
+    {
+        _last = null;
+        Apply(0,WorldMode.Location);
     }
 
     internal void Invite(float strength)
