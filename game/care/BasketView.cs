@@ -33,15 +33,16 @@ public partial class BasketView : Node3D
     internal bool Serving { get; private set; }
     public FruitView Chosen => _fruit[_chosen];
     internal bool Exists(int id) => _fruit.ContainsKey(id);
-    internal Vector3? ApplePosition
+    internal FruitView? Treat
     {
         get
         {
-            foreach (var apple in _fruit.Values)
-                return apple.GlobalPosition;
+            foreach (var fruit in _fruit.Values)
+                if (fruit.Flight == null) return fruit;
             return null;
         }
     }
+    internal Vector3? ApplePosition => Treat?.GlobalPosition;
 
     internal bool Choosing => _chosen != 0;
     internal bool IsBowl(Target hit) => _willow.Visible && hit.Id == _willow.GetInstanceId();

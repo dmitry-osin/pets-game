@@ -121,6 +121,20 @@ public partial class CupView : Node3D
         if (sparkle) _glow.Burst(0, Model.Position);
     }
 
+    internal void BringNear()
+    {
+        if (!Available) return;
+        var home = _world.Layout.Resolve(_world.Transfer.CupHome).Food!.Cup;
+        if (home != this)
+        {
+            home.Leave(true);
+            home.Hide();
+        }
+        Place(_world.Pet.GlobalPosition + new Vector3(1, 0, .6f));
+        ReleaseGrip();
+        Arrive(false, true);
+    }
+
     internal void Dock(bool restore = false)
     {
         if (Sink == null) return;

@@ -32,6 +32,8 @@ public partial class WorldStage : Node3D
     private LeafBall _play = null!;
     private LeafActivity _activity = null!;
     internal Energy Energy => _activity.Energy;
+    internal double ActiveSeconds { get; set; }
+    internal PromptQueue Prompts { get; set; } = null!;
     internal void RestoreEnergy(double fatigue) => _activity.Energy = new(fatigue);
     public double Fatigue => Energy.Fatigue;
     internal Occupation CurrentOccupation => Travel.Moving ? Occupation.Move
@@ -94,6 +96,7 @@ public partial class WorldStage : Node3D
         _travel = Pet.GetNode<LeafTravel>("Travel");
         _play = Pet.GetNode<LeafBall>("BallPlay");
         _activity = Pet.GetNode<LeafActivity>("Activity");
+        Prompts ??= new(new CareDay(Session), Energy);
         _hints = GetNode<HintView>("Wish/View");
         Pointer.GroundClicked += _travel.GoTo;
         Bind(Active ?? Layout.Resolve(Location.Meadow));

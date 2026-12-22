@@ -48,6 +48,7 @@ anchor_bottom = 0.698
 mouse_filter = 2
 texture = SubResource("Icon")
 expand_mode = 1
+stretch_mode = 5
 
 [node name="Hand" type="TextureRect" parent="View"]
 visible = false

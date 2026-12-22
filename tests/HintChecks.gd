@@ -81,6 +81,7 @@ func run() -> void:
         await interrupt()
         await learn()
         await familiar()
+        await reenter()
         for kind in ["Belly","Invite"]:
             await fresh()
             hand = view.get_node("Hand")
@@ -111,10 +112,19 @@ func observe() -> void:
     var clock := main.get_node("Pause/Clock") as Control
     var lens := main.get_node("World/Loupe/Button") as Control
     var rest_checked := false
-    for i in 5500:
+    var first_exchange := false
+    var evening := false
+    for i in 28000:
         await process_frame
+        if !first_exchange and play.Activity=="Explore":
+            check(play.Hits==2,"no synthetic ball hits in the first exchange")
+            first_exchange = true
         if not cloud.visible:
             check(not hand.visible, "no stray hand")
+            if !evening and demos.size()==4 and activity.Current=="Idle":
+                # The sleep icon is reserved for the sleepy band.
+                main._process(610)
+                evening = true
             continue
         var rect := cloud.get_global_rect()
         check(root.get_visible_rect().encloses(rect), "inside viewport")
@@ -153,7 +163,7 @@ func observe() -> void:
         check(clicked.has(kind),kind + " offered")
         check(demos.has(kind)==(kind!="Rest"),kind + " gesture")
     check(apple.global_position.is_equal_approx(fruit) and cup.Level==1, "no automatic care")
-    check(play.Hits==2 and view.LearnedCount==0, "no synthetic play or learning")
+    check(first_exchange and view.LearnedCount==0, "no synthetic play or learning")
 
 func interrupt() -> void:
     for i in 2100:
@@ -188,6 +198,9 @@ func learn() -> void:
     click(cam.unproject_position(ball.global_position))
     await frames(5)
     check(view.LearnedCount==4, "rolled ball")
+
+func reenter() -> void:
+    # Detaching the world also closes its session clock. Check this after the timed offers.
     var meadow := main.get_node("World")
     main.remove_child(meadow)
     main.add_child(meadow)
@@ -196,6 +209,15 @@ func learn() -> void:
 
 func follow_demo(kind: String) -> void:
     var path: Array[Vector2] = []
+    if kind=="Apple":
+        main._process(120)
+        await frames(4)
+        check(view.WishName=="Water", "water before food")
+        main._process(5)
+        await frames(3)
+        main._process(30)
+    else:
+        main._process(60)
     for i in 5600:
         await process_frame
         if view.WishName == kind and hand.visible:
@@ -236,20 +258,26 @@ func mug_point() -> Vector2:
 
 func familiar() -> void:
     var seen := []
-    for i in 5600:
+    var advanced := false
+    for i in 16000:
         await process_frame
         if not cloud.visible:
+            # Check invitations before advancing to repeat needs and sleepy rest.
+            if not advanced and seen.has("Invite") and seen.has("Belly") and activity.Current=="Idle":
+                main._process(425)
+                advanced = true
             continue
         if hand.visible:
             check(false, "first familiar gesture should be shorter " + view.WishName)
             break
         if view.Stage == "Sparkles" and not seen.has(view.WishName):
             seen.append(view.WishName)
+            if seen.has("Invite") and seen.has("Water") and seen.has("Apple") and seen.has("Belly"): break
     check(seen.has("Invite") and seen.has("Water") and seen.has("Apple") and seen.has("Belly"), "familiar gestures still get sparkles")
     print("19/familiar ",seen)
 
 func follow_short_gesture(kind: String) -> void:
-    for i in 4700:
+    for i in 11300:
         if hand.visible and view.WishName == kind:
             break
         await process_frame

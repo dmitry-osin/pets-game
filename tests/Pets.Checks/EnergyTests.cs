@@ -80,6 +80,7 @@ internal static class EnergyTests
         }
         doc.Remove("Fatigue");
         Check(Decode().Status == ReadStatus.Invalid, "Missing fatigue.");
+        doc.Remove("Prompts");
         doc["Version"] = 10;
         Check(Decode().State == state with { Fatigue = 0 }, "No fatigue inferred from daylight.");
         doc["Fatigue"] = 0;

@@ -48,7 +48,8 @@ func fresh() -> void:
     if is_instance_valid(main):
         main.queue_free()
         await frames(2)
-    main = load("res://app/Main.tscn").instantiate()
+    # Keep one packed scene alive across the nine independent instances.
+    main = preload("res://app/Main.tscn").instantiate()
     root.add_child(main)
     pet = main.get_node("World/Target")
     cam = main.get_node("World/Camera")
@@ -95,7 +96,8 @@ func quiet() -> void:
     var rolled := false
     var returned := false
     var foot := pet.find_child("Foot03L", true, false) as Node3D
-    for i in 4800:
+    # Food becomes due after two ordinary minutes, independently of the solo cycle.
+    for i in 11500:
         await frames(1)
         if activity.Current != "Idle" and not seen.has(activity.Current):
             seen.append(activity.Current)
@@ -204,6 +206,7 @@ func next_apple() -> void:
     click(cam.unproject_position(head.global_position))
     await frames(420)
     check(not is_instance_valid(apple), "finished first apple")
+    main._process(420.0)
     for i in 4700:
         if activity.Current == "Apple":
             return

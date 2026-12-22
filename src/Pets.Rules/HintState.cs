@@ -20,7 +20,7 @@ public sealed class HintState
     public int LearnedCount => _learned.Count;
     public bool Learned(Activity wish) => _learned.ContainsKey(wish);
 
-    public HintStage Advance(Activity activity, double idleSeconds)
+    public HintStage Advance(Activity activity, double idleSeconds, bool queued = false)
     {
         if (activity is not (Activity.Apple or Activity.Water or Activity.Invite or Activity.Belly or Activity.Rest))
             activity = Activity.Idle;
@@ -30,7 +30,7 @@ public sealed class HintState
             return Stage = HintStage.None;
 
         _elapsed += idleSeconds;
-        if (_elapsed >= EndAt) return Stage = HintStage.None;
+        if (_elapsed >= EndAt) return Stage = queued ? HintStage.Sparkles : HintStage.None;
         return Stage = _elapsed switch
         {
             < GlowAt => HintStage.Invitation,

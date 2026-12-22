@@ -21,6 +21,12 @@ public partial class PantryPanel : CanvasLayer
     public string AppleCount => _fruit.Label(FruitKind.Apple);
     internal bool Hovering => _hover.HasValue;
 
+    internal Texture2D Picture(FruitKind kind)
+    {
+        GetNode<SubViewport>("Icons").RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        return _icons[(int)kind];
+    }
+
     public Vector2 Point(int index) => _fruit.Point((FruitKind)index) ?? _berries.Point((FruitKind)index) ?? Vector2.Zero;
 
     public override void _Ready()

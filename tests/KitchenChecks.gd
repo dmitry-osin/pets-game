@@ -34,7 +34,8 @@ func click(at: Vector2) -> void:
         root.push_input(event, true)
 
 func read_save() -> Dictionary:
-    # The writer replaces the file atomically. Retry an unavailable handle, never parse an open error.
+    # On Windows a test reader can prevent the writer's atomic rename.
+    if current_scene != null and current_scene.get_node("Saves").get("Writing"): return {}
     var file := FileAccess.open(path, FileAccess.READ)
     if file == null: return {}
     var body := file.get_as_text()
@@ -101,6 +102,7 @@ func run() -> void:
         await carry()
     else:
         await empty()
+    check(!current_scene.get_node("Saves/SaveNotice").visible, "no storage error")
     print("02-18/Kitchen failures=", failures)
     await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
@@ -148,16 +150,33 @@ func empty() -> void:
     click(mug(meadow))
     click(camera.unproject_position(head.global_position))
     var hint := world.get_node("Wish/View")
+    # The house invitation was interrupted by the first click. Its quiet time still applies.
+    await frames(475)
+    check(!hint.TapHint and cup.Level == 0, "empty mug waits for shared quiet")
+    current_scene._process(22)
     for i in 475:
         await process_frame
         if hint.TapHint and hint.get_node("Cloud").visible: break
     check(cup.Level == 0 and cup.visible and !meadow.get_node("Cup").visible, "empty before home")
     check(hint.TapHint and meadow.get_node("Basket/Willow").visible, "optional tap cloud")
+    var first_tap := Engine.get_process_frames()
     await frames(600)
     check(!hint.TapHint and cup.Level == 0 and route.Current == 5, "no forced travel")
-    for i in 1450:
+    # Advance ordinary time only. A single 80 s step in a random rest would
+    # halve hunger gain and shift the food reminder into the tap window.
+    var activity := world.get_node("Target/Activity")
+    for i in 900:
+        if activity.Current == "Idle": break
         await process_frame
+    check(activity.Current == "Idle", "ordinary interval before the next request")
+    current_scene._process(80)
+    var food_seen := false
+    for i in 4900:
+        await process_frame
+        if hint.Prompt == "Food": food_seen = true
         if hint.TapHint and hint.get_node("Cloud").visible: break
+    check(food_seen, "food can be requested while the tap reminder waits")
+    check((Engine.get_process_frames() - first_tap) / 60.0 + 80 >= 125, "five seconds plus tap reminder delay")
     await frames(25)
     check(hint.TapHint and cup.Level == 0 and route.Current == 5, "ignoring never refills or moves the pet")
     await shot("hint")

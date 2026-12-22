@@ -32,7 +32,10 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
         double step = _clock.Advance(seconds, mode);
         if (step == 0) return;
-        world.Energy.Advance(world.CurrentOccupation, step);
+        world.ActiveSeconds = _clock.ActiveSeconds;
+        var occupation = world.CurrentOccupation;
+        world.Energy.Advance(occupation, step);
+        world.Prompts.Needs.Advance(occupation, step);
         world.Light.Apply(_clock.ActiveSeconds, mode);
         world.Orchard.Advance(step);
         if (world.Travel.Moving || world.Active.Food is not { } food) return;
@@ -72,7 +75,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (world.Travel.InTransit || world.Travel.Moving || world.Active != world.Layout.Resolve(world.Travel.Current))
             return _state with
             {
-                ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Route = world.Travel.State,
+                ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
+                Route = world.Travel.State,
                 Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
                 Basket = world.Stock.CaptureAtRest() with { Reserved = null }, Cup = cup,
                 Choice = MeadowChoice.None, Transfer = world.Transfer.Pending
@@ -84,6 +88,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         {
             ActiveSeconds = _clock.ActiveSeconds,
             Fatigue = world.Fatigue,
+            Prompts = world.Prompts.State,
             Route = world.Travel.State,
             Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen,
             Mode = mode,
@@ -136,6 +141,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (snapshot != null) world.Light.Apply(snapshot.ActiveSeconds, WorldMode.Location);
         else if (Launch.Mode == EntryMode.Replay) world.Light.Apply(0, WorldMode.Replay);
         if (snapshot != null) Restore(snapshot);
+        world.ActiveSeconds = snapshot?.ActiveSeconds ?? 0;
+        world.Prompts = new(Care, world.Energy, snapshot?.Prompts ?? default);
         Connect(place);
         hand.Bind(world);
         if (snapshot != null)
@@ -143,7 +150,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Travel.Restore(snapshot.Route, snapshot.Transfer);
             restoring = false;
             world.Active.Food?.Basket.RestoreChoice(snapshot.Choice);
-            if (snapshot.Cup.Portions == 0 && world.Travel.Current == Location.Meadow)
+            if (snapshot.Cup.Portions == 0)
                 world.GetNode<HintView>("Wish/View").InviteTap();
             if (snapshot.Mode == MeadowMode.Close) world.Camera.RestoreClose();
         }
@@ -168,7 +175,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
 
             void RecordPortion(Serving portion, Intent gesture)
             {
-                if (!Active() || !Care.Record(portion)) return;
+                if (!Active() || !world.Prompts.Record(portion, world.ActiveSeconds)) return;
                 _state = _state with { Ate = Care.Ate, Drank = Care.Drank };
                 SaveRequested?.Invoke(SaveReason.Result);
             }

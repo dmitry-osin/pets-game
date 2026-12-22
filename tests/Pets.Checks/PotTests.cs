@@ -107,6 +107,7 @@ internal static class PotTests
         Check(Decode().Status == ReadStatus.Invalid, "Missing garden");
         doc.Remove("Orchard");
         doc.Remove("Fatigue");
+        doc.Remove("Prompts");
         doc["Version"] = 8;
         Check(Decode().State == state, "Upgrade v8");
     }

@@ -28,6 +28,19 @@ public partial class LeafActivity : Node
     private bool _restFirst, _sniffFirst;
     private readonly RestPose _rest = new();
     internal Energy Energy { get; set; } = new();
+    internal bool Quiet => _travel.Resting && !_play.ActivePlay && !_gaze.AttendingPointer && _touch.Roll == 0 &&
+        _current is Activity.Idle or Activity.Survey or Activity.Sniff or Activity.Rest or Activity.Water or Activity.Apple;
+
+    internal void Request(Activity wish)
+    {
+        if (wish is Activity.Apple or Activity.Water && Quiet)
+            Start(wish);
+    }
+
+    internal void EndRequest()
+    {
+        if (_current is Activity.Apple or Activity.Water) Interrupt(0);
+    }
 
     internal Occupation CurrentOccupation
     {
@@ -271,9 +284,7 @@ public partial class LeafActivity : Node
             0 or 4 => c with { Suggestion = (turn == 0) == _sniffFirst ? Activity.Sniff : Activity.Survey },
             1 or 5 => c with { Wish = c.Last != Activity.Rest && (turn == 1) == _restFirst ? Activity.Rest : Activity.Belly },
             2 => c with { Invite = true },
-            AfterPlay when c.Last == Activity.Explore && _cup is { Visible: true, Available: true } => c with { Wish = Activity.Water },
             6 => c with { Suggestion = Activity.Explore },
-            7 when c.Last == Activity.Explore && _basket?.ApplePosition != null => c with { Wish = Activity.Apple },
             _ => c
         };
     }
@@ -307,7 +318,7 @@ public partial class LeafActivity : Node
             case Activity.Water:
             case Activity.Apple:
                 _face.Voice.PlayCue("question");
-                _duration += 3.4f;
+                _duration = 5.1f;
                 _face.React("Smile");
                 break;
             default:
@@ -336,7 +347,7 @@ public partial class LeafActivity : Node
             Activity.Observe => _gaze.Track(point),
             Activity.Sniff => new Vector2(0.16f, -0.91f),
             Activity.Apple when _basket?.ApplePosition is Vector3 fruit => _gaze.Track(fruit),
-            Activity.Water when _cup != null => _gaze.Track(_cup.Model.GlobalPosition),
+            Activity.Water when _cup is { Visible: true } => _gaze.Track(_cup.Model.GlobalPosition),
             Activity.Survey or Activity.Explore => new Vector2(0.66f * Mathf.Sin(Mathf.Tau * t), 0.23f),
             _ => Vector2.Zero
         });

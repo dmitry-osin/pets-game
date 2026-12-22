@@ -61,7 +61,7 @@ func exercise(previous: Dictionary) -> void:
         click(chest.PacketPoint(1))
         click(soil(3))
         var upgraded := await until_saved("Fourth",1,4)
-        check(!upgraded.is_empty() and upgraded.Version==11 and upgraded.has("Fatigue"), "save migrated game")
+        check(!upgraded.is_empty() and upgraded.Version==12 and upgraded.has("Fatigue") and upgraded.has("Prompts"), "save migrated game")
         return
     if folder.contains("edge24-"):
         await map_to(3)
@@ -168,6 +168,10 @@ func exercise(previous: Dictionary) -> void:
     check(PackedInt32Array(data.Garden.Second.Slots)==PackedInt32Array([2,2,2,2]) and PackedInt32Array(data.Garden.Third.Slots)==PackedInt32Array([1,1,1]),"two kinds")
     check(data.Can.Site==3 and !can.visible and !can.Selected,"parked empty")
     var hint := world.get_node("Wish/View")
+    # Leaving the opening invitation starts the same 30 s cooldown as other clouds.
+    for i in 2200:
+        if hint.Inviting: break
+        await process_frame
     check(hint.Inviting,"invitation")
     if !hint.Inviting: return
     click(hint.get_node("Cloud").get_global_rect().get_center())

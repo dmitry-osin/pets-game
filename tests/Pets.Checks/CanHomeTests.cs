@@ -47,6 +47,7 @@ internal static class CanHomeTests
         doc.AsObject().Remove("Garden");
         doc.AsObject().Remove("Orchard");
         doc.AsObject().Remove("Fatigue");
+        doc.AsObject().Remove("Prompts");
         doc["Version"] = 7;
         Check(WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).State == state with { Can = default }, "Legacy world.");
         var legacy = JsonNode.Parse(WorldCodec.Encode(WorldSnapshot.New(Guid.NewGuid())))!.AsObject();
@@ -54,6 +55,7 @@ internal static class CanHomeTests
         legacy.Remove("Garden");
         legacy.Remove("Orchard");
         legacy.Remove("Fatigue");
+        legacy.Remove("Prompts");
         legacy.Remove("Transfer");
         legacy["Cup"]!["ToKitchen"] = false;
         Check(WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(legacy)).Status == ReadStatus.Invalid, "Unexpected field in v6.");
