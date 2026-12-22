@@ -107,6 +107,9 @@ func exercise(previous: Dictionary) -> void:
     move(Vector2(170,120))
     if returning:
         check(canvas.material_override.albedo_texture!=null,"restored drawn sheet")
+        var cottage := world.get_node("Meadow/House/Cottage")
+        var glow := cottage.get_node("WindowLight")
+        check(is_equal_approx(glow.get_child(0).omni_range,4.2*cottage.scale.x),"window range after title")
         await overview("reload")
         return
     await view("studio")

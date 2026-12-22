@@ -26,6 +26,7 @@ public partial class Gallery : Control
     private SubViewport _corner = null!;
     private PageView _view = null!;
     private Texture2D? _picture;
+    private readonly PictureReads<ArtReadResult> _reads = new();
     private Task<ArtReadResult>? _pending;
     private Guid _id;
     private bool _favorite, _multiple;
@@ -70,7 +71,7 @@ public partial class Gallery : Control
         _from = from;
         _id = id;
         _picture = null;
-        _pending = store == null ? null : Task.Run(() => store.Read(id));
+        _pending = store == null ? null : _reads.Read(() => store.Read(id));
         _age = _pulse = 0;
         Array.Clear(_strokes);
         _corner.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
@@ -85,6 +86,7 @@ public partial class Gallery : Control
         SetProcess(false);
         _corner.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
         _picture = null;
+        _reads.Clear();
         _pending = null;
     }
 

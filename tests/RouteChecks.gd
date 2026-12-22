@@ -33,17 +33,26 @@ func click(point: Vector2) -> void:
         root.push_input(event, true)
 
 func saved() -> Dictionary:
-    if !FileAccess.file_exists(path): return {}
-    return JSON.parse_string(FileAccess.get_file_as_string(path))
+    # A Windows replace can briefly deny a concurrent open. Poll again
+    # without trying to parse an empty string as a completed checkpoint.
+    var file := FileAccess.open(path,FileAccess.READ)
+    if !file: return {}
+    var data := file.get_as_text()
+    file.close()
+    return JSON.parse_string(data)
 
 func wait_for_route(target: int, pending: bool, depth: int) -> Dictionary:
     for i in 200:
+        if current_scene.get_node("Saves").Writing:
+            OS.delay_msec(8)
+            await process_frame
+            continue
         var route: Dictionary = saved().get("Route", {})
         if !route.is_empty() and route.Target.Place == target and route.InTransit == pending and route.ReturnPath.size() == depth:
             return route
         OS.delay_msec(8)
         await process_frame
-    check(false, "missing route on disk")
+    check(false, "missing route on disk "+str([target,pending,depth]))
     return {}
 
 func run() -> void:

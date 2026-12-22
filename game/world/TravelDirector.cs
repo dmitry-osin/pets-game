@@ -19,7 +19,7 @@ public partial class TravelDirector : Node
 
     // Tickets are process-local and never recycled when the launcher replaces the stage.
     private static long _nextTicket;
-    private long _pending;
+    private SceneResidency Residency => _world.Layout.Residency;
     private WorldStage _world = null!;
     private LeafTravel _leaf = null!;
     private int _goal, _leg, _side;
@@ -162,7 +162,7 @@ public partial class TravelDirector : Node
         if (_next == _points.Length && _leg != _goal) Plan(_leg + _side, _side);
         if (_next == _points.Length)
         {
-            Arrive(_pending);
+            Arrive(Residency.Ticket);
             return;
         }
 
@@ -210,17 +210,17 @@ public partial class TravelDirector : Node
         SuggestedExit = null;
         if (!guided) Departing?.Invoke(source);
         if (starting) world.Active.Food?.Basket.PrepareTransfer();
-        _pending = ++_nextTicket;
-        world.Transfer.Confirm(_pending, world.Pointer.Choice);
+        long trip = ++_nextTicket;
+        Residency.Prepare(target.Place,trip);
+        world.Transfer.Confirm(trip, world.Pointer.Choice);
         if (starting) world.BeginTravel();
         Changed?.Invoke();
-        return _pending;
+        return trip;
     }
 
     public bool Arrive(long trip)
     {
-        if (trip == 0 || trip != _pending || !IsInsideTree() || !CanProcess()) return false;
-        _pending = 0;
+        if (!IsInsideTree() || !CanProcess() || !Residency.Accept(Target,trip)) return false;
         var world = GetParent<WorldStage>();
         if (Moving)
         {

@@ -11,10 +11,10 @@ public partial class Meadow : LocationView
         Plants = GetNode<Foliage>("Foliage");
     }
 
-    internal void PrepareTitle()
+    internal void SetTitle(bool title)
     {
-        Guests!.ProcessMode = ProcessModeEnum.Disabled;
+        Guests!.ProcessMode = title ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
         foreach (string path in new[] { "Basket", "Cup", "Ball", "BallShadow", "Visitors" })
-            GetNode<Node3D>(path).Hide();
+            GetNode<Node3D>(path).Visible = !title;
     }
 }

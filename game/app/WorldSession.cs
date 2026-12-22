@@ -9,6 +9,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private readonly SessionEpoch _epochs = new();
     private WorldStage? _current;
     private bool _replaced;
+    private Action? _detach;
     private WorldSnapshot _state = null!;
     private WorldClock _clock = null!;
     internal CareDay Care { get; private set; } = null!;
@@ -201,12 +202,12 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         var world = place.Stage;
         long epoch = world.Session = _epochs.Attach();
         Care = new CareDay(epoch, snapshot?.Ate ?? false, snapshot?.Drank ?? false);
-        _replaced |= epoch > 1;
         _current = world;
         world.Snapshot = Sample;
         bool restoring = snapshot != null;
         Action? disconnect = null;
         var hints = world.GetNode<HintView>("Wish/View");
+        _detach = Detach;
         world.TreeExiting += Detach;
         world.Leaving += Leave;
         world.Entered += Connect;
@@ -328,6 +329,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Easel.Changed -= RecordArt;
             world.Bed.Changed -= RecordRoute;
             if (!_epochs.Detach(epoch)) return;
+            _detach = null;
             hand.Unbind();
             display.Unbind();
             _current = null;
@@ -373,6 +375,17 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         }
     }
 
+    // The title uses a fresh meadow with no gameplay. End its input and save
+    // subscriptions before restoring progress into the already prepared sets.
+    internal WorldStage Resume()
+    {
+        var world = _current ?? throw new InvalidOperationException("No title stage.");
+        world.GetNode<WorldHud>("../WorldHud").Unbind();
+        _detach!();
+        Attach(world.Active, _state);
+        return world;
+    }
+
     internal WorldStage Replace()
     {
         var old = _current ?? throw new InvalidOperationException("No stage is attached.");
@@ -383,9 +396,10 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         // RemoveChild emits TreeExiting synchronously, before the next binding.
         parent.RemoveChild(old);
         old.QueueFree();
+        _replaced = true;
         parent.AddChild(fresh);
         parent.MoveChild(fresh, index);
-        Attach(fresh.Active, Launch.CanSave ? _state : null);
+        Attach(fresh.Active);
         return fresh;
     }
 }

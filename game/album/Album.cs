@@ -66,7 +66,7 @@ public partial class Album : CanvasLayer
     private void Fit()
     {
         if (!Opened || _view.Unit <= 0) return;
-        _stage.Size = (Vector2I)(_view.Size*Mathf.Min(1,1600/_view.Size.Y));
+        _stage.Size = SceneResidency.OverviewSize(_view.Size,_world.Detail);
         _stage.GetNode<Camera3D>("Camera").Size = .00032f*_view.Size.Y/_view.Unit;
         _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         _view.QueueRedraw();

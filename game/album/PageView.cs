@@ -90,10 +90,12 @@ public partial class PageView : TextureRect
     private Guid[] _works = [];
     private bool _pages, _invitation, _prev, _next;
     private float _time, _turn;
+    private readonly PictureReads<byte[]?[]> _reads = new();
     private Task<byte[]?[]>? _loading;
 
     internal void Clear()
     {
+        _reads.Clear();
         _loading = null;
         _works = [];
         Array.Clear(_images);
@@ -107,11 +109,17 @@ public partial class PageView : TextureRect
         _invitation = invitation;
         _prev = prev;
         _next = next;
+        if (_works.AsSpan().SequenceEqual(works))
+        {
+            QueueRedraw();
+            return;
+        }
         Array.Clear(_images);
         _works = works;
+        _reads.Clear();
         // The worker only sees immutable ids and bytes. A new spread replaces the pending result.
         _loading = works.Length == 0 || store == null ? null :
-            Task.Run(() => Array.ConvertAll(works, id => store.Read(id).Preview));
+            _reads.Read(() => Array.ConvertAll(works, id => store.Read(id).Preview));
         QueueRedraw();
     }
 

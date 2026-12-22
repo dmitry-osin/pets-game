@@ -69,7 +69,7 @@ public partial class WorldMap : CanvasLayer
     private void Fit()
     {
         _size = GetViewport().GetVisibleRect().Size;
-        _stage.Size = (Vector2I)(_size * Mathf.Min(1,1600/_size.Y));
+        _stage.Size = SceneResidency.OverviewSize(_size,_world.Detail);
         _picture.Size = _size;
         _extent = Mathf.Max(32, 52*_size.Y/_size.X);
         _lens.Size = _extent;
@@ -106,15 +106,19 @@ public partial class WorldMap : CanvasLayer
         return -1;
     }
 
+    internal void Prime(WorldSnapshot state)
+    {
+        if (_garden != null) return;
+        _garden = new MapScenery(_stage);
+        _world.Layout.Resolve(Location.Meadow).Plants!.ShareBlooms(_stage);
+        Preview.Refresh(state);
+        _garden.Refresh(Preview);
+    }
+
     private void Prepare()
     {
-        if (_garden == null)
-        {
-            _garden = new MapScenery(_stage);
-            _world.Layout.Resolve(Location.Meadow).Plants!.ShareBlooms(_stage);
-        }
         Preview.Refresh(_world.Snapshot());
-        _garden.Refresh(Preview);
+        _garden!.Refresh(Preview);
         _world.Light.Project(_stage, cutaway:false);
         Fit();
         _age = _elapsed = 0;

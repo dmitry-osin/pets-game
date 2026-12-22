@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace Pets;
@@ -91,34 +92,50 @@ public partial class StartScreen : CanvasLayer
         control.Position = center - size / 2;
     }
 
+    private readonly List<(Node Node, ProcessModeEnum Mode)> _suspended = [];
+    private readonly List<(Node3D Node, Transform3D Pose, bool Visible)> _dressing = [];
+    private WorldStage? _title;
+
+    private Node3D Stage(Node root, string path)
+    {
+        var node = root.GetNode<Node3D>(path);
+        _dressing.Add((node,node.Transform,node.Visible));
+        return node;
+    }
+
     internal void Present(WorldStage world, Pets.Rules.WorldSnapshot state, Pets.Rules.DraftSnapshot? draft)
     {
+        _title = world;
         // A fresh diorama runs ambient animation only, never the saved activities.
         foreach (string path in new[] { "Camera", "PointerRouter", "Loupe", "Wish",
             "Target/Activity", "Target/BallPlay", "Target/Touch", "Target/Travel" })
-            world.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
+        {
+            var node = world.GetNode(path);
+            _suspended.Add((node,node.ProcessMode));
+            node.ProcessMode = ProcessModeEnum.Disabled;
+        }
         world.Map.Preview.Refresh(state);
         world.Map.Preview.Walls(state.Pictures);
         bool showRooms = state.Pictures is { Bedroom:not null } or { Kitchen:not null } or { Studio:not null };
         if (showRooms)
         {
             if (draft != null) world.Easel.GetNode<CanvasView>("Canvas").Restore(draft);
-            var cottage = world.GetNode<Node3D>("Meadow/House/Cottage");
+            var cottage = Stage(world,"Meadow/House/Cottage");
             // Keep the lower frames above the shrubs in this title-only diorama.
             cottage.Scale = Vector3.One*.207f;
             cottage.Position = Vector3.Right*.55f;
             var meadowSet = world.GetNode<Node3D>("Meadow");
-            meadowSet.GetNode<Node3D>("Foliage/Shrubs/EastGate").Position += Vector3.Right*1.72f;
+            Stage(meadowSet,"Foliage/Shrubs/EastGate").Position += Vector3.Right*1.72f;
             foreach (var name in new[] { "EastTuft8", "EastTuft9", "EastTuft10", "EastTuft14",
                 "EastTuft15", "EastTuft16", "Daisy" })
-                meadowSet.GetNode<Node3D>("Background/"+name).Position += Vector3.Right*2.35f;
-            cottage.GetNode<Node3D>("Front").Hide();
-            cottage.GetNode<Node3D>("Interior").Show();
+                Stage(meadowSet,"Background/"+name).Position += Vector3.Right*2.35f;
+            Stage(cottage,"Front").Hide();
+            Stage(cottage,"Interior").Show();
             world.Map.Preview.Furnish(cottage);
         }
         world.Soundscape.TitlePhase = Pets.Rules.WorldClock.PhaseAt(state.ActiveSeconds);
         world.Light.Apply(state.ActiveSeconds, Pets.Rules.WorldMode.Start);
-        if (world.Active is Meadow meadow) meadow.PrepareTitle();
+        if (world.Active is Meadow meadow) meadow.SetTitle(true);
         world.GetNode<CanvasLayer>("Loupe").Hide();
         world.GetNode<CanvasLayer>("Wish").Hide();
         var pet = world.Pet;
@@ -136,7 +153,25 @@ public partial class StartScreen : CanvasLayer
     {
         Cancel();
         SetProcess(false);
+        _camera?.FrameGreeting(Vector3.Zero, 0);
         _camera = null;
+        foreach (var (node,mode) in _suspended) node.ProcessMode = mode;
+        _suspended.Clear();
+        foreach (var (node,pose,visible) in _dressing)
+        {
+            node.Transform = pose;
+            node.Visible = visible;
+        }
+        _dressing.Clear();
+        if (_title is { } world)
+        {
+            world.Soundscape.TitlePhase = null;
+            world.Light.UpdateWindows();
+            if (world.Active is Meadow meadow) meadow.SetTitle(false);
+            world.GetNode<CanvasLayer>("Loupe").Show();
+            world.GetNode<CanvasLayer>("Wish").Show();
+            _title = null;
+        }
         Hide();
     }
 

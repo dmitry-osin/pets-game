@@ -56,7 +56,7 @@ public partial class WorldHud : CanvasLayer
         world.Travel.Stopped += ShowStop;
     }
 
-    private void Unbind()
+    internal void Unbind()
     {
         EndEdge();
         _world.TreeExiting -= Unbind;

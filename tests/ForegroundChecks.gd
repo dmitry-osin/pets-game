@@ -12,6 +12,14 @@ func check(ok: bool, label: String) -> void:
         printerr("FAIL 30/", label)
 
 func run() -> void:
+    var args := OS.get_cmdline_user_args()
+    if args.size()!=1 or !args[0].begins_with("--pets-test-root="):
+        quit(2)
+        return
+    var folder := args[0].trim_prefix("--pets-test-root=")
+    if !FileAccess.file_exists(folder.path_join(".pets-test")) or DirAccess.dir_exists_absolute(folder.path_join("world")):
+        quit(2)
+        return
     change_scene_to_file("res://app/Main.tscn")
     await scene_changed
     var meadow := current_scene.get_node("World")
@@ -27,9 +35,21 @@ func run() -> void:
     await RenderingServer.frame_post_draw
     await process_frame
     for mesh in prepared:
-        check(is_zero_approx(mesh.transparency), "restore " + str(mesh.name))
+        # The spring has permanently translucent water, independent of warmup.
+        var expected := 0.0
+        if mesh.name=="Pond": expected = .34
+        if mesh.name.begins_with("Bubble"): expected = .36
+        check(is_equal_approx(mesh.transparency,expected), "restore " + str(mesh.name))
     check(not model.visible, "no early reveal")
-    current_scene.RestartMeeting()
+    for i in 200:
+        if FileAccess.file_exists(folder.path_join("world/world.json")) and !current_scene.get_node("Saves").Writing: break
+        await process_frame
+    reload_current_scene()
+    await scene_changed
+    await process_frame
+    check(current_scene.get_node("Start").visible,"restart on title")
+    current_scene.get_node("Start/Replay").pressed.emit()
+    check(current_scene.get_node("World/Greeting").visible,"isolated replay")
     var fresh := current_scene.get_node("World/Meadow/PlayArea/Obstacles/Bush/Crown") as MeshInstance3D
     check(is_zero_approx(fresh.transparency), "no warmup on replay")
     await process_frame

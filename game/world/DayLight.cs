@@ -141,7 +141,7 @@ public partial class DayLight : Node
         UpdateWindows();
     }
 
-    private void UpdateWindows() =>
+    internal void UpdateWindows() =>
         WorldPreview.Windows(_cottage, 1.65f * (_last?.Lamps ?? 0) + _invitation);
 
     internal void Project(SubViewport view, bool cutaway)

@@ -20,6 +20,7 @@ public partial class WorldLayout : Node3D
     private readonly Node3D[] _links = new Node3D[6];
     private Node3D _spring = null!, _air = null!;
     private readonly List<(Node3D Node, float X, float Height)> _wings = [];
+    internal SceneResidency Residency { get; private set; } = null!;
     internal Vector3 Origin { get; private set; }
     internal float InteriorBlend { get; private set; }
 
@@ -61,6 +62,7 @@ public partial class WorldLayout : Node3D
         _shortcut = new Node3D { Name = "KitchenShortcut" };
         AddChild(_shortcut);
         sets.Bridge(_shortcut, Path(Location.Meadow, Location.Kitchen), Location.Meadow);
+        Residency = new(this);
         Settle(Location.Meadow);
     }
 
@@ -217,8 +219,7 @@ public partial class WorldLayout : Node3D
             _shifted.Position = active.Position;
             active.Position = Vector3.Zero;
         }
-        foreach (var view in _places)
-            view.ProcessMode = view == Resolve(location) ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+        Residency.Activate(location);
     }
 
     internal void Frame(float x)
@@ -243,7 +244,7 @@ public partial class WorldLayout : Node3D
             var centre = Centre(site);
             float dx = Offset(centre.X);
             view.Position = new(dx, centre.Y - Origin.Y, site == Location.Bedroom ? -recess : 0);
-            if (site != Location.Meadow) view.Visible = Mathf.Abs(dx) < 23;
+            Residency.Position(site,Mathf.Abs(dx));
             float bridge = Offset(centre.X + Pitch / 2);
             _links[i].Position = new(bridge - centre.X - Pitch / 2, -Origin.Y, i < 2 ? -recess : 0);
             _links[i].Visible = Mathf.Abs(bridge) < 20;

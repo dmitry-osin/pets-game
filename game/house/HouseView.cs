@@ -151,6 +151,8 @@ public partial class HouseView : CanvasLayer
         if (!Seen) _duration = 0.94f;
     }
 
+    internal void Prime() => _world.Map.Preview.Furnish(_stage.GetNode<Node3D>("House"));
+
     internal void Show(EntryPath path)
     {
         _world.Fireflies.Clear();
@@ -203,7 +205,7 @@ public partial class HouseView : CanvasLayer
     {
         _size = GetViewport().GetVisibleRect().Size;
         _picture.Size = _size;
-        _stage.Size = (Vector2I)(_size * Mathf.Min(1, 1600 / _size.Y));
+        _stage.Size = SceneResidency.OverviewSize(_size,_world.Detail);
         _restSize = Mathf.Max(23.5f, 31 * _size.Y / _size.X);
         if (Choosing) _lens.Size = _restSize;
         _back.Size = Vector2.One * Mathf.Clamp(_size.Y * 0.119f, 62, 154);

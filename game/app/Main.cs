@@ -39,6 +39,7 @@ public partial class Main : Node3D
             return;
         }
         _session.Initialize(opened.State, _settings.Data);
+        if (mode == EntryMode.New) world.PrepareOverviews(_session.State);
         _settings.AudioChanged += _session.ChangeAudio;
         if (root != null) _saves.Bind(_session, opened);
         if (_saves.LoadFailed) return;
@@ -68,6 +69,7 @@ public partial class Main : Node3D
     {
         _pause.SetPresentation(EntryMode.Start);
         _start.Present(world, _session.State, _session.Draft);
+        world.PrepareOverviews(_session.State);
     }
 
     private void Choose(bool replay)
@@ -83,7 +85,7 @@ public partial class Main : Node3D
         else _session.Launch.Continue();
         _start.Leave();
         _pause.SetPresentation(_session.Launch.Mode);
-        var next = _session.Replace();
+        var next = replay ? _session.Replace() : _session.Resume();
         if (replay || _session.Launch.Mode == EntryMode.Intro) Begin(next);
         else _start.Approach(next);
     }
@@ -98,7 +100,11 @@ public partial class Main : Node3D
         {
             greeting.Finished -= Done;
             if (_session.Launch.FinishGreeting() == EntryMode.Start)
+            {
+                // A second event in the skip frame cannot enter the isolated replay.
+                world.Pointer.ProcessMode = ProcessModeEnum.Disabled;
                 Callable.From(ReturnToStart).CallDeferred();
+            }
             else
             {
                 greeting.InviteHome();

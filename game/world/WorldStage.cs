@@ -134,6 +134,14 @@ public partial class WorldStage : Node3D
         Bind(Active ?? Layout.Resolve(Location.Meadow));
     }
 
+    internal ShadowLevel Detail { get; set; } = ShadowLevel.High;
+
+    internal void PrepareOverviews(WorldSnapshot state)
+    {
+        Map.Prime(state);
+        House.Prime();
+    }
+
     internal void Enter(Location place)
     {
         var next = Layout.Resolve(place);

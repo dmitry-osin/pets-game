@@ -37,6 +37,7 @@ internal sealed class ToySets(Node3D interior)
     internal static void Prop(Node3D parent, string name, Vector3 at, float scale)
     {
         var scene = GD.Load<PackedScene>($"res://meadow/props/{name}.glb").Instantiate<Node3D>();
+        if (parent.GetParent() is LocationView) scene.AddToGroup("distance_detail");
         parent.AddChild(scene);
         scene.Position = at;
         scene.Scale = Vector3.One * scale;

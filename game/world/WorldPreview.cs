@@ -196,13 +196,16 @@ internal sealed class WorldPreview(WorldStage stage)
                     : cottage.GetNode<Node3D>($"Interior/{room}Set").Position + new Vector3(0,3.43f,-3.43f);
                 glow.AddChild(new OmniLight3D
                 {
-                    Position = center, LightColor = new("ffbc48"),
-                    OmniRange = (inside ? 5.4f : 4.2f) * cottage.Scale.X
+                    Position = center, LightColor = new("ffbc48")
                 });
             }
         }
         glow.Visible = energy > 0;
         for (int i = 0; i < glow.GetChildCount(); i++)
-            glow.GetChild<OmniLight3D>(i).LightEnergy = energy;
+        {
+            var light = glow.GetChild<OmniLight3D>(i);
+            light.OmniRange = (inside ? 5.4f : 4.2f) * cottage.Scale.X;
+            light.LightEnergy = energy;
+        }
     }
 }

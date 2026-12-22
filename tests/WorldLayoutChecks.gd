@@ -107,6 +107,16 @@ func check_paths() -> void:
 
 func exercise() -> void:
     var current := 5
+    var props := get_nodes_in_group("distance_detail")
+    var orchard := layout.Resolve(4) as Node3D
+    var trim: GeometryInstance3D
+    for prop in props:
+        if orchard.is_ancestor_of(prop):
+            trim = prop.find_children("*","GeometryInstance3D",true,false)[0]
+            break
+    check(trim!=null and trim.is_visible_in_tree(),"orchard neighbor prepared on meadow")
+    if !trim: return
+    var secondary := trim.lod_bias
     await shot("Meadow")
     if shots.is_empty():
         var basket := world.get_node("Meadow/Basket")
@@ -132,7 +142,10 @@ func exercise() -> void:
             var prior := stops.size()
             key(direction)
             check(travel.InTransit and travel.Target == expected, "page accepted " + str(expected))
+            if expected==4: check(trim.lod_bias>secondary,"full detail on confirmation before arrival")
             await follow(PLACES[expected] if i<6 and direction==1 else "")
+            if expected==2: check(!trim.is_visible_in_tree(),"distant orchard hidden")
+            if expected==5: check(trim.is_visible_in_tree() and is_equal_approx(trim.lod_bias,secondary),"neighbor restored")
             check(stops.size() == prior+1 and travel.Current == expected, "only target stopped")
             check(layout.Resolve(expected).global_position.is_zero_approx(), "floor centred")
             check(world.get_node("PointerRouter").can_process() and root.get_camera_3d()==camera, "input returns")
@@ -195,6 +208,10 @@ func follow(label: String, limit := 150) -> void:
         if !travel.InTransit: break
         check(!world.get_node("PointerRouter").can_process(), "input during movement")
         await process_frame
+        for point in 6:
+            var site := layout.Resolve(point) as Node3D
+            if absf(site.position.x)<10:
+                check(site.get_node("Scenery").is_visible_in_tree(),"no missing scenery while steering")
         if label == "lap": track_wrap()
         if travel.Moving and label in ["Studio","Orchard"]:
             var surface := layout.Resolve(travel.Target) as Node3D

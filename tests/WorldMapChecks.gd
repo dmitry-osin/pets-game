@@ -75,12 +75,16 @@ func exercise() -> void:
     await show_map()
     await shot("atlas")
     check(atlas.Hit(Vector2(120,676))==-1,"back leaf excludes pots")
-    for size in [Vector2i(1024,768),Vector2i(1440,650),Vector2i(1280,800)]:
+    var sizes := [Vector2i(1024,768),Vector2i(1440,650),Vector2i(1280,800)]
+    if DisplayServer.get_name()=="headless": sizes.push_front(Vector2i(3840,1600))
+    for size in sizes:
         root.size = size
         await frames(6)
         for i in 6:
             var at: Vector2 = atlas.Point(i)
             check(root.get_visible_rect().has_point(at) and atlas.Hit(at)==i,"target "+str([size,i]))
+        var buffer: Vector2i = atlas.get_node("Diorama").size
+        check(buffer.x*buffer.y <= 2560*1600 and absf(buffer.aspect()-size.aspect())<.005,"bounded map with same aspect")
         if size.x==1024: await shot("compact")
     var hover := InputEventMouseMotion.new()
     hover.position = atlas.Point(4)

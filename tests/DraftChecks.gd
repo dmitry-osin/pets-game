@@ -145,6 +145,15 @@ func exercise(previous: Dictionary) -> void:
         shortcut(KEY_Z)
         shortcut(KEY_Z)
         check(canvas.InkAt(.33,.2)==-1,"undo prefix")
+        await flush_at_pause()
+        key(KEY_SPACE)
+        await frames(3)
+        key(KEY_ESCAPE)
+        await frames(70)
+        var camera := world.get_node("Camera") as Camera3D
+        check(!easel.Opened and is_equal_approx(camera.rotation_degrees.x,-24.5)
+            and is_equal_approx(camera.fov,40.1),"leave restored easel with gameplay lens")
+        return
     elif canvas.InkAt(.2,.8)==3:
         check(palette.InkIndex==3 and palette.Thickness==0,"persistent brush")
         shortcut(KEY_Y)

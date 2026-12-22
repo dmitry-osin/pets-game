@@ -8,7 +8,7 @@ internal sealed class DisplayController
     private readonly Window _window;
     private readonly SettingsStore _store;
     private DisplayTrial _trial;
-    private MeadowCamera? _camera;
+    private WorldStage? _world;
     private bool _reset;
 
     internal bool Pending => _trial.Pending.HasValue;
@@ -34,11 +34,12 @@ internal sealed class DisplayController
 
     internal void Bind(WorldStage world)
     {
-        _camera = world.Camera;
-        _camera.SetBlur(Graphics.Blur);
+        _world = world;
+        world.Detail = Graphics.Shadows;
+        world.Camera.SetBlur(Graphics.Blur);
     }
 
-    internal void Unbind() => _camera = null;
+    internal void Unbind() => _world = null;
 
     internal Vector2I Available()
     {
@@ -120,7 +121,8 @@ internal sealed class DisplayController
     {
         if (Pending) return;
         if (options.Shadows != Graphics.Shadows) SetShadows(options.Shadows);
-        if (options.Blur != Graphics.Blur) _camera?.SetBlur(options.Blur);
+        if (_world != null) _world.Detail = options.Shadows;
+        if (options.Blur != Graphics.Blur) _world?.Camera.SetBlur(options.Blur);
         SetTiming(options);
         _store.SetDisplay(_trial.Confirmed, options with { VSync = VSync });
     }

@@ -37,6 +37,11 @@ func return_visit(previous: Dictionary) -> void:
     await frames(78)
     check(absf(sun().rotation_degrees.x + 46) < 0.01 and sun().light_color.b > 0.6, "isolated morning")
     click(Vector2(400,340))
+    var map_key := InputEventAction.new()
+    map_key.action = "world_map"
+    map_key.pressed = true
+    root.push_input(map_key,true)
+    check(!current_scene.get_node("World/PointerRouter").can_process() and !current_scene.get_node("World/WorldMap").Opened, "no map between skip and title")
     await frames(64)
     check(title.visible and previous == read_save() and direction.is_equal_approx(sun().rotation), "evening restored after replay")
     press("Start/Continue")
