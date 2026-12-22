@@ -120,10 +120,17 @@ public static class WorldCodec
                     if (upgraded["Draft"] != null) return new(ReadStatus.Invalid);
                     upgraded["Draft"] = null;
                 }
-                if (!upgraded.ContainsKey("Catalog"))
-                    upgraded["Catalog"] = JsonSerializer.SerializeToNode(ArtworkCatalog.Empty, Options);
-                else if (upgraded["Catalog"] is not JsonObject catalog || catalog["Originals"] is not JsonArray { Count: 0 })
+                if (version < 17)
+                {
+                    if (!upgraded.ContainsKey("Catalog"))
+                        upgraded["Catalog"] = JsonSerializer.SerializeToNode(ArtworkCatalog.Empty, Options);
+                    else if (upgraded["Catalog"] is not JsonObject catalog || catalog["Originals"] is not JsonArray { Count: 0 })
+                        return new(ReadStatus.Invalid);
+                }
+                var blank = JsonSerializer.SerializeToNode(default(AlbumState), Options);
+                if (upgraded.ContainsKey("Album") && !JsonNode.DeepEquals(upgraded["Album"],blank))
                     return new(ReadStatus.Invalid);
+                upgraded["Album"] = blank;
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
                 // v13/14 let a child select an item while tucked in. Keep it at its saved place.
                 if (version < 15 && state is { Bed.Covered: true, Choice: not MeadowChoice.None })

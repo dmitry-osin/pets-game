@@ -194,6 +194,8 @@ public partial class HandView : CanvasLayer
             target = new(TargetKind.Panel, _router.House.GetInstanceId());
         if (!GetTree().Paused && _router.Map is { Opened: true } atlas && atlas.Hit(_point) >= 0)
             target = new(TargetKind.Panel, atlas.GetInstanceId());
+        if (!GetTree().Paused && _router.Album.Interactive(_point))
+            target = new(TargetKind.Panel, _router.Album.GetInstanceId());
         if (_router.Pages?.HoldingInTransit == true)
             ShowGesture(Intent.Drag, new(TargetKind.Object, 0));
         else ShowGesture(intent, target);
@@ -202,7 +204,7 @@ public partial class HandView : CanvasLayer
         float side = Mathf.Clamp(size.Y * 0.078f, 50, 124);
         var face = _camera.UnprojectPosition(_head.GlobalPosition);
         var offset = _point - face;
-        bool near = target.Kind != TargetKind.Panel && !GetTree().Paused && offset.LengthSquared() < side * side * 2.25f;
+        bool near = !_router.Album.Opened && target.Kind != TargetKind.Panel && !GetTree().Paused && offset.LengthSquared() < side * side * 2.25f;
         bool stroke = intent == Intent.Drag && _shape is Shape.Stroke or Shape.Tickle;
         bool left = Mirror(_point.X, size.X, side, near, offset.X, stroke, _glove.FlipH);
         bool up = Mirror(_point.Y, size.Y, side, near, offset.Y, stroke, _glove.FlipV);

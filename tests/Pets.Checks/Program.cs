@@ -3,6 +3,9 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-39", AlbumTests.FiveWorks),
+    ("02-39", AlbumTests.EmptyWithDraft),
+    ("02-39", AlbumTests.RestoreSpread),
     ("02-38", PublishTests.PublishOnce),
     ("02-38", PublishTests.CancelClear),
     ("02-37", DraftHistoryTests.Fifty),

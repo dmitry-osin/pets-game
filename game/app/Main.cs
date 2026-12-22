@@ -29,7 +29,7 @@ public partial class Main : Node3D
 
         var display = new Windows.DisplayController(GetWindow(), _settings);
         Sound.Bind(_settings, display);
-        _session = new WorldSession(Hand, display);
+        _session = new WorldSession(Hand, display) { Art = opened.Store?.Art };
         var mode = _session.Launch.Select(opened.Status, opened.State?.Mode == MeadowMode.Greeting);
         var world = GetNode<WorldStage>("World");
         _session.Attach(world.Active);

@@ -35,7 +35,7 @@ public partial class WorldStage : Node3D
     private LeafBall _play = null!;
     private LeafActivity _activity = null!;
     internal Energy Energy => _activity.Energy;
-    internal double ActiveSeconds { get; set; }
+    public double ActiveSeconds { get; internal set; }
     internal PromptQueue Prompts { get; set; } = null!;
     internal void RestoreEnergy(double fatigue) => _activity.Energy = new(fatigue);
     public double Fatigue => Energy.Fatigue;
@@ -52,6 +52,7 @@ public partial class WorldStage : Node3D
         }
     }
     private HintView _hints = null!;
+    internal Album Album { get; private set; } = null!;
     internal WorldMap Map { get; private set; } = null!;
     internal DayLight Light { get; private set; } = null!;
     internal Func<WorldSnapshot> Snapshot { get; set; } = null!;
@@ -99,6 +100,7 @@ public partial class WorldStage : Node3D
         Orchard = Layout.GetNode<OrchardView>("Orchard/Scenery");
         Garden = Layout.GetNode<PotGarden>("Pots/Garden");
         Spring = Layout.GetNode<SpringView>("Spring");
+        Album = GetNode<Album>("Album");
         Map = GetNode<WorldMap>("WorldMap");
         Light = GetNode<DayLight>("DayLight");
         House = GetNode<HouseView>("HouseView");

@@ -6,6 +6,7 @@ namespace Pets;
 public partial class PointerRouter : Node
 {
     private readonly Gesture _gesture = new();
+    internal Album Album { get; private set; } = null!;
     internal WorldMap Map { get; private set; } = null!;
     internal HouseView House { get; private set; } = null!;
     internal WorldHud? Pages { get; set; }
@@ -105,6 +106,7 @@ public partial class PointerRouter : Node
         var world = place.Stage;
         _spring = world.Spring;
         Map = world.Map;
+        Album = world.Album;
         _panel = world.PantryPanel;
         House = world.House;
         _camera = world.Camera;

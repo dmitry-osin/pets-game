@@ -13,6 +13,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private WorldClock _clock = null!;
     internal CareDay Care { get; private set; } = null!;
     internal LaunchState Launch { get; } = new();
+    internal Storage.ArtStore? Art { get; init; }
     internal DraftSnapshot? Draft { get; set; }
     internal bool AudioPending { get; private set; }
     internal WorldSnapshot State => _state;
@@ -33,7 +34,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             AdvanceNight(world, seconds);
             return;
         }
-        var mode = world.Map.Opened ? WorldMode.Map : world.House.Opened ? WorldMode.Cutaway :
+        var mode = world.Album.Opened ? WorldMode.Book :
+            world.Map.Opened ? WorldMode.Map : world.House.Opened ? WorldMode.Cutaway :
             world.PantryPanel.Visible ? WorldMode.Basket :
             world.Easel.Opened ? WorldMode.Easel :
             world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
@@ -135,7 +137,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (world.Travel.InTransit || world.Travel.Moving || world.Active != world.Layout.Resolve(world.Travel.Current))
             return _state with
             {
-                Draft = link, ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
+                Album = world.Album.State, Draft = link, ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
                 Bed = new(world.Bed.State.LampOn), Route = world.Travel.State,
                 Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
                 Basket = world.Stock.CaptureAtRest() with { Reserved = null }, Cup = cup,
@@ -153,6 +155,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             Prompts = world.Prompts.State,
             Route = world.Travel.State,
             Draft = link,
+            Album = world.Album.State,
             Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen,
             Mode = mode,
             Position = new(position.X, position.Z),
@@ -211,10 +214,12 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.Prompts = new(Care, world.Energy, snapshot?.Prompts ?? default);
         Connect(place);
         hand.Bind(world);
+        world.Album.Store = Art;
         if (snapshot != null)
         {
             // Completing an interrupted trip can publish immediately from Travel.Restore.
             if (snapshot.Draft is { } link) world.Easel.Restore(link,Draft);
+            world.Album.Restore(snapshot.Album);
             world.Travel.Restore(snapshot.Route, snapshot.Transfer);
             restoring = false;
             world.Bed.Restore(snapshot.Bed);
@@ -223,7 +228,9 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
                 world.GetNode<HintView>("Wish/View").InviteTap();
             if (snapshot.Mode == MeadowMode.Close) world.Camera.RestoreClose();
             if (snapshot.Draft?.AtEasel == true) world.Easel.Open();
+            world.Album.Resume();
         }
+        world.Album.Changed += RecordRoute;
         world.Easel.Changed += RecordArt;
         world.Easel.PublishRequested += Publish;
         world.Bed.Changed += RecordRoute;
@@ -293,6 +300,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Orchard.Changed -= RecordRoute;
             world.Spring.Changed -= RecordRoute;
             world.Easel.PublishRequested -= Publish;
+            world.Album.Changed -= RecordRoute;
             world.Easel.Changed -= RecordArt;
             world.Bed.Changed -= RecordRoute;
             if (!_epochs.Detach(epoch)) return;

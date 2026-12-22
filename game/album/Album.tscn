@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://album/Album.cs" id="album"]
+[ext_resource type="Script" path="res://album/PageView.cs" id="pages"]
+[ext_resource type="PackedScene" path="res://album/book.glb" id="book"]
+[ext_resource type="Script" path="res://leaf/LeafPalette.cs" id="palette"]
+[ext_resource type="PackedScene" path="res://leaf/leaf.glb" id="model"]
+[ext_resource type="PackedScene" path="res://studio/easel.glb" id="easel"]
+
+[sub_resource type="Environment" id="air"]
+background_mode = 1
+background_color = Color(0.82, 0.53, 0.28, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.97, 0.94, 1)
+ambient_light_energy = 0.47
+
+[node name="Album" type="CanvasLayer"]
+script = ExtResource("album")
+visible = false
+layer = 9
+
+[node name="Stage" type="SubViewport" parent="."]
+own_world_3d = true
+size = Vector2i(16, 10)
+render_target_update_mode = 0
+msaa_3d = 1
+gui_disable_input = true
+
+[node name="Camera" type="Camera3D" parent="Stage"]
+projection = 1
+size = 0.32
+near = 0.01
+far = 5.0
+current = true
+position = Vector3(0, 0, 2)
+environment = SubResource("air")
+
+[node name="Sun" type="DirectionalLight3D" parent="Stage"]
+rotation_degrees = Vector3(-28, -26, 0)
+light_energy = 0.79
+shadow_blur = 3.2
+shadow_opacity = 0.72
+shadow_enabled = true
+shadow_bias = 0.03
+directional_shadow_max_distance = 3.0
+
+[node name="Book" parent="Stage" instance=ExtResource("book")]
+rotation_degrees = Vector3(90, 0, 0)
+
+[node name="Invitation" type="Node3D" parent="Stage"]
+visible = false
+
+[node name="Leaf" type="Node3D" parent="Stage/Invitation"]
+script = ExtResource("palette")
+position = Vector3(-0.098, -0.050, 0.13)
+rotation_degrees = Vector3(0, 29, 0)
+scale = Vector3(0.062, 0.062, 0.062)
+
+[node name="Model" parent="Stage/Invitation/Leaf" instance=ExtResource("model")]
+
+[node name="Stand" parent="Stage/Invitation" instance=ExtResource("easel")]
+position = Vector3(0.1024, -0.072, 0.12)
+scale = Vector3(0.042, 0.042, 0.042)
+
+[node name="Picture" type="TextureRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+script = ExtResource("pages")

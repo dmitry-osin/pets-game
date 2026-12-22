@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://album/Album.tscn" id="album"]
+
 [ext_resource type="Script" uid="uid://d1ry8axlbuf71" path="res://world/WorldStage.cs" id="stage"]
 [ext_resource type="Script" uid="uid://de3cyisjrngy1" path="res://world/TravelDirector.cs" id="route"]
 [ext_resource type="PackedScene" path="res://world/WorldMap.tscn" id="atlas"]
@@ -89,5 +91,7 @@ script = ExtResource("4_input")
 [node name="HouseView" parent="." instance=ExtResource("cutaway")]
 
 [node name="WorldMap" parent="." instance=ExtResource("atlas")]
+
+[node name="Album" parent="." instance=ExtResource("album")]
 
 [node name="PantryPanel" parent="." instance=ExtResource("pantry")]
