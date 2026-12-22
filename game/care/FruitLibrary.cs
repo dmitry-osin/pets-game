@@ -13,6 +13,9 @@ internal static class FruitLibrary
 
     internal static readonly FruitKind[] Kinds = System.Enum.GetValues<FruitKind>();
 
+    internal static PackedScene Plant(FruitKind kind) =>
+        GD.Load<PackedScene>($"res://garden/plants/{Names[(int)kind]}.glb");
+
     internal static PackedScene Model(FruitKind kind) =>
         GD.Load<PackedScene>($"res://care/{Names[(int)kind]}.glb");
 

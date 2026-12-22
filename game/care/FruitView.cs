@@ -49,6 +49,20 @@ public partial class FruitView : Node3D
         }
     }
 
+    // Fit a whole fruit to its branch or seed packet, including the peel.
+    internal float Fit(float width)
+    {
+        Aabb? bounds = null;
+        foreach (var child in GetChildren())
+        {
+            if (child is not MeshInstance3D { Visible: true } mesh) continue;
+            var part = mesh.Transform * mesh.GetAabb();
+            bounds = bounds?.Merge(part) ?? part;
+        }
+        var span = bounds.GetValueOrDefault().Size;
+        return width / Mathf.Max(.1f, Mathf.Max(span.X, span.Y));
+    }
+
     internal void OpenRind()
     {
         Show(Kind, Remaining, true);

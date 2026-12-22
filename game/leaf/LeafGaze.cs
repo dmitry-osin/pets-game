@@ -17,6 +17,9 @@ public partial class LeafGaze : Node
     private float _splashTime;
     internal void Splash() => _splashTime = .56f;
 
+    internal Vector3 Nose => _nose.GlobalPosition;
+    internal Vector3? GardenTarget { get; set; }
+    public bool WatchingGarden => GardenTarget.HasValue;
     internal Vector3? BallTarget { get; set; }
     internal Vector2? FruitAim { get; set; }
     internal Vector2? BasketAim { get; set; }
@@ -130,7 +133,10 @@ public partial class LeafGaze : Node
             aim += new Vector2(CarryAim.X * right.Dot(_nose.GlobalBasis.X.Normalized()), CarryAim.Y);
         }
         if (BasketAim == null && FruitAim == null && BallTarget == null)
-            aim += (HomeGlance != Vector2.Zero ? HomeGlance : Curiosity) * (1 - interest);
+        {
+            var glance = GardenTarget is Vector3 plant ? Track(plant) : Curiosity;
+            aim += (HomeGlance != Vector2.Zero ? HomeGlance : glance) * (1 - interest);
+        }
         aim.X += Glance * (1 - interest);
         if (PageLook != 0)
         {

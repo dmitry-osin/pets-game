@@ -42,19 +42,21 @@ public partial class SeedChest : Node3D
     {
         Tile(_tray,new(0,0,-.12f),new(6.39f,2.52f,.14f),"965735");
         Tile(_tray,new(0,0,-.04f),new(6.27f,2.4f,.08f),"d59447");
+        var green = new StandardMaterial3D { AlbedoColor = new("65b952"), Roughness=.55f };
         for (int i=0;i<12;i++)
         {
             var packet = new Node3D { Name = "Seed"+i, TopLevel = true, Visible = false };
             AddChild(packet);
             _packets[i] = packet;
-            Tile(packet,Vector3.Zero,new(.9f,1.04f,.084f),"ffe6ae");
-            string stripe = i<6 ? "f47074" : "65b952";
-            Tile(packet,new(0,.412f,.048f),new(.91f,.19f,.069f),stripe);
-            Tile(packet,new(0,-.461f,.05f),new(.91f,.082f,.05f),stripe);
+            var envelope = MapScenery.Model(packet,"garden/packet",Vector3.Zero,1);
+            var seals = envelope.GetNode<MeshInstance3D>("Seals");
+            if (i>=6) seals.MaterialOverride = green;
+            seals.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            envelope.GetNode<MeshInstance3D>("Envelope").CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             var fruit = FruitLibrary.Create((FruitKind)i);
             packet.AddChild(fruit);
-            fruit.Position = new(0,-.052f,.34f);
-            fruit.Scale = Vector3.One * Mathf.Clamp(.25f/fruit.RestHeight,.5f,i==11 ? .78f : 1.35f);
+            fruit.Position = new(0,-.029f,.38f);
+            fruit.Scale = Vector3.One * fruit.Fit(.60f);
             foreach (var child in fruit.GetChildren())
                 if (child is MeshInstance3D part) part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }

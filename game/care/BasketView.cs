@@ -323,8 +323,12 @@ public partial class BasketView : Node3D
         Target result = default;
         foreach (var (id, model) in _fruit)
         {
-            float depth = -_camera.ToLocal(model.GlobalPosition).Z;
-            float offset = _camera.ProjectPosition(point, depth).DistanceTo(model.GlobalPosition);
+            // Keep the handle clear during the bounce after a harvest. A direct click
+            // on a seated fruit still switches the selection, including during feeding.
+            int seat = HasLooseSelection ? System.Array.IndexOf(_seats, id) : -1;
+            var center = seat >= 0 ? ToGlobal(_anchors[seat]) : model.GlobalPosition;
+            float depth = -_camera.ToLocal(center).Z;
+            float offset = _camera.ProjectPosition(point, depth).DistanceTo(center);
             if (id == _chosen && offset <= 0.26f)
                 return Selected;
             if (offset > nearest)

@@ -199,8 +199,9 @@ func harvest(swap: bool) -> void:
     move(soil(0),true)
     key(KEY_ESCAPE)
     button(soil(0),false)
-    check(bed(0).has_node("Slot0") and chest.Selection<0,"cancel swap")
+    check(bed(0).get_node("Slot0").visible and bed(0).get_node("Plant/Variety").scene_file_path.ends_with("/strawberry.glb") and chest.Selection<0,"cancel swap")
     await sow(8,0,true)
+    check(bed(0).get_node_or_null("Plant/Spark") != null and bed(0).get_node("Plant/Spark").visible,"swap sparks")
     await shot("flight")
     data = await until_saved("First",8,2)
     if !data.is_empty(): verify_mixed(data,true)
@@ -209,6 +210,12 @@ func verify_mixed(data: Dictionary, swapped: bool) -> void:
     check(PackedInt32Array(data.Garden.First.Slots)==PackedInt32Array([0,0,0] if swapped else [3,2,3]),"slots")
     check(data.Basket.Counts[0]==("2" if swapped else "0"),"only ripe")
     check(data.Basket.Outside.size()==2,"picked berries remain")
+    if swapped:
+        check(bed(0).get_node("Plant/Variety").scene_file_path.ends_with("/kiwi.glb") and
+            bed(0).get_node("Plant/Variety/Shoot").visible and !bed(0).get_node("Slot0").visible,"kiwi sprout")
+    else:
+        check(bed(0).get_node("Slot0").visible and bed(0).get_node("Slot2").visible and
+            !bed(0).get_node("Slot1").visible and bed(0).get_node("Plant/Bloom1").visible,"mixed crop")
 
 func catalog(first: int) -> void:
     await map_to(3)
@@ -246,4 +253,9 @@ func catalog(first: int) -> void:
     press("Map")
     await frames(25)
     await shot("map")
-    check(atlas.get_node("Diorama/Pots/Scenery/Pot4").has_node("Slot0"),"map updates")
+    for i in 4:
+        var pot := atlas.get_node("Diorama/Pots/Scenery/Pot"+str(i+1))
+        var source := bed(i).get_node("Plant/Variety").scene_file_path
+        check(pot.get_node("Plant/Variety").scene_file_path==source,"map variety "+str(i))
+        for j in data.Garden[["First","Second","Third","Fourth"][i]].Slots.size():
+            check(pot.get_node("Slot"+str(j)).visible,"map fruit "+str([i,j]))

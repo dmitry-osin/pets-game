@@ -13,6 +13,8 @@ public partial class PotGarden : Node
     private SeedChest _chest = null!;
     private readonly PotView[] _views = new PotView[4];
     private Watering _garden = null!;
+    private LeafGaze _gaze = null!;
+    private int _watched = -1;
     private long _gesture;
     private int _contact = -1;
     private int _packet = -1;
@@ -26,6 +28,7 @@ public partial class PotGarden : Node
     internal void Bind(WorldStage world)
     {
         _world = world;
+        _gaze = world.Pet.GetNode<LeafGaze>("Gaze");
         var scene = GetParent().GetNode<Node3D>("Scenery");
         for (int i=0; i<4; i++) _views[i] = scene.GetNode<PotView>("Pot"+(i+1));
         _chest = scene.GetNode<SeedChest>("Chest");
@@ -39,12 +42,26 @@ public partial class PotGarden : Node
         for (int i=0; i<4; i++) Render(i);
     }
 
-    private void Render(int i) => _views[i].Render(_garden[i].State);
+    private void Render(int i, WaterResult result = WaterResult.None, int pickedSlot = -1) =>
+        _views[i].Render(_garden[i].State, result, _garden[i].Remaining, pickedSlot);
 
     internal void Advance(double seconds)
     {
         for (int i=0;i<4;i++)
-            if (_garden[i].Remaining>0) _views[i].Animate(System.Math.Max(0,_garden[i].Remaining-seconds));
+        {
+            double left = _garden[i].Remaining;
+            if (left<=0 && !_views[i].Animating) continue;
+            double remaining = System.Math.Max(0,left-seconds);
+            _views[i].Animate(remaining,seconds);
+            if (i != _watched) continue;
+            if (!Here || remaining<=0)
+            {
+                StopWatching();
+                if (Here) _world.Pet.GetNode<LeafFace>("Face").React("Smile");
+                continue;
+            }
+            _gaze.GardenTarget = _views[i].Watch(1-(float)(remaining/Pot.Duration),_gaze);
+        }
         _garden.Advance(seconds);
     }
 
@@ -73,8 +90,28 @@ public partial class PotGarden : Node
         return area.HasPoint(Camera.UnprojectPosition(_chest.GlobalPosition+Vector3.Up*.63f));
     }
 
-    private int PotAt(Vector2 p)
+    private int FruitAt(Vector2 p, out int slot)
     {
+        // Outer berries extend past the rim, so compare all four crowns in screen space.
+        slot = -1;
+        float best = float.MaxValue;
+        int pot = -1;
+        for (int i=0;i<4;i++)
+        {
+            int candidate = _views[i].FruitAt(Camera,p,ref best);
+            if (candidate<0) continue;
+            slot = candidate;
+            pot = i;
+        }
+        return pot;
+    }
+
+    private int PotAt(Vector2 p) => PotAt(p,out _);
+
+    private int PotAt(Vector2 p, out int slot)
+    {
+        int fruit = FruitAt(p,out slot);
+        if (fruit>=0) return fruit;
         for (int i=0;i<4;i++)
         {
             var pos = _views[i].GlobalPosition;
@@ -92,8 +129,9 @@ public partial class PotGarden : Node
     {
         _packet = _chest.Opened ? _chest.PacketAt(p) : -1;
         _onChest = !_chest.Active && ChestAt(p);
-        _pressedPot = _chest.Opened ? -1 : PotAt(p);
-        _slot = _pressedPot>=0 && !_chest.Active && !Can.Selected ? _views[_pressedPot].FruitAt(Camera,p) : -1;
+        _slot = -1;
+        _pressedPot = _chest.Opened ? -1 : PotAt(p,out _slot);
+        if (_chest.Active || Can.Selected) _slot = -1;
     }
 
     internal void Hover(Vector2 p)
@@ -105,6 +143,14 @@ public partial class PotGarden : Node
     {
         _contact = -1;
         _chest.Close();
+        StopWatching();
+    }
+
+    private void StopWatching()
+    {
+        if (_watched>=0) _views[_watched].StopWatching();
+        _watched = -1;
+        _gaze.GardenTarget = null;
     }
 
     internal bool HoldingPot => _pressedPot>=0 && Can.Selected;
@@ -152,6 +198,7 @@ public partial class PotGarden : Node
             _world.SyncBaskets();
         }
         Render(i);
+        _views[i].Sow();
         _world.Audio.PlayAt("spark",_views[i].GlobalPosition);
         Changed?.Invoke();
     }
@@ -159,7 +206,7 @@ public partial class PotGarden : Node
     private bool Pick(int i,int slot)
     {
         var id = _garden[i].Pick(slot);
-        Render(i);
+        Render(i,pickedSlot:slot);
         Basket.Reconcile();
         _world.SyncBaskets();
         bool picked = id != System.Guid.Empty;
@@ -187,8 +234,11 @@ public partial class PotGarden : Node
 
     private void Water(int i)
     {
-        if (_garden.Apply(i,++_gesture)==WaterResult.None) return;
-        Render(i);
+        var result = _garden.Apply(i,++_gesture);
+        if (result==WaterResult.None) return;
+        Render(i,result);
+        StopWatching();
+        _watched = i;
         Can.Pour(_views[i].GlobalPosition+Vector3.Up*1.52f);
         _world.Audio.PlayAt("slosh",_views[i].GlobalPosition);
         Changed?.Invoke();
