@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://house/PictureFrame.tscn" id="picture"]
+
 [ext_resource type="Script" uid="uid://caro061phm0wf" path="res://world/LocationView.cs" id="place"]
 [ext_resource type="PackedScene" path="res://world/Surface.tscn" id="surface"]
 [ext_resource type="PackedScene" uid="uid://4fcmf5g5ck31" path="res://house/bed.glb" id="bed"]
@@ -72,3 +74,6 @@ position = Vector3(2.12, 0, -3.22)
 script = ExtResource("light")
 
 [node name="Model" parent="Scenery/Lantern" instance=ExtResource("lamp")]
+
+[node name="Frame" parent="." instance=ExtResource("picture")]
+position = Vector3(-3.07, 3.29, -4.01)

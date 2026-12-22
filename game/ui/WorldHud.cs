@@ -95,7 +95,10 @@ public partial class WorldHud : CanvasLayer
         _album.Size = _map.Size;
         _album.PivotOffset = _map.PivotOffset;
         _album.Position = new(inset+side*1.15f, inset);
-        _home.Position = new(inset+side*2.30f, inset);
+        // Leave the upper-left wall clear for the bedroom and kitchen frames.
+        _home.Position = inset+side*3.30f > size.X*.25f
+            ? new(inset, inset+side*1.15f)
+            : new(inset+side*2.30f, inset);
         _home.PivotOffset = _home.Size / 2;
         _left.Size = _right.Size = new(side, side);
         _left.PivotOffset = _right.PivotOffset = _left.Size * 0.5f;

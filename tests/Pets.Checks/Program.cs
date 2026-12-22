@@ -3,6 +3,7 @@ using Pets.Checks;
 var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
+    ("02-41", RoomPictureTests.OneOriginalThreeFrames),
     ("02-40", GalleryTests.Wrap),
     ("02-40", GalleryTests.LastHeart),
     ("02-40", GalleryTests.Bookmark),

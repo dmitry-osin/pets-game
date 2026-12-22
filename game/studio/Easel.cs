@@ -159,7 +159,11 @@ public partial class Easel : Node3D
         _face.React("Smile");
         _face.Voice.PlayCue("purr");
         Close();
-        if (result.Place) EmitSignal(SignalName.PlacementRequested, result.Original!.Value.ToString());
+        if (result.Place)
+        {
+            ReturnToFloor();
+            EmitSignal(SignalName.PlacementRequested, result.Original!.Value.ToString());
+        }
     }
 
     private void Close()
@@ -175,6 +179,7 @@ public partial class Easel : Node3D
 
     private void ReturnToFloor()
     {
+        _zoom = 0;
         _world.Pet.Transform = _origin;
         _travel.ReturnFromSeat(_pose);
         Camera.Transform = _wide;

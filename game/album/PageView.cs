@@ -27,6 +27,43 @@ public partial class PageView : TextureRect
         }
         return -1;
     }
+    internal PictureState Pictures { get; set; }
+    private readonly Texture2D _wishes = GD.Load<Texture2D>("res://ui/wishes.svg");
+    internal static Vector2 Badge(int slot,Location room) =>
+        CenterOf(slot)+new Vector2(((int)room-1)*106,136);
+
+    internal (int Slot,Location Room)? BadgeAt(Vector2 point)
+    {
+        for (int i=0; i<_works.Length; i++)
+        for (int j=0; j<3; j++)
+            if (Pictures.In((Location)j)==_works[i] && point.DistanceTo(Badge(i,(Location)j))<=49)
+                return (i,(Location)j);
+        return null;
+    }
+
+    private void RoomBadge(int slot,Location room)
+    {
+        At(Badge(slot,room));
+        Dot(Vector2.Down*3,40,new("975421"));
+        Dot(Vector2.Zero,39,Honey);
+        Dot(Vector2.Zero,34,Cream);
+        if (room==Location.Kitchen)
+            DrawTextureRectRegion(_wishes,new(-30,-30,60,60),new(256,0,256,256));
+        else if (room==Location.Studio)
+        {
+            At(Badge(slot,room)+new Vector2(3,3),0,.57f);
+            Palette();
+        }
+        else
+        {
+            DrawRect(new(-23,-10,45,19),new("69bdf3"));
+            Pill(new(-22,-19),new(-22,16),7,Ink);
+            Pill(new(22,-6),new(22,16),7,Ink);
+            Pill(new(-21,9),new(22,9),6,Ink);
+            Dot(new(-12,-10),8,Colors.White);
+        }
+    }
+
     internal Guid Work(int i) => _works[i];
     internal int Count => _works.Length;
     // The pause button keeps its physical size even in a small window.
@@ -181,7 +218,8 @@ public partial class PageView : TextureRect
         At(p,(i is 0 or 3 ? -.018f : .018f),1-_turn*_turn);
         Border(8,new("bd845c"));
         Border(0,Fabric[i]);
-        var rect = new Rect2(-255,-142,510,284);
+        bool hung = Pictures.Count(_works[i])>0;
+        var rect = hung ? new Rect2(-207,-143,414,230) : new Rect2(-255,-142,510,284);
         DrawRect(rect.Grow(9),Cream);
         if (_images[i] is { } texture) DrawTextureRect(texture,rect,false);
         else if (_loading == null)
@@ -200,6 +238,9 @@ public partial class PageView : TextureRect
         Dot(corner,13,Honey);
         if (Catalog.Favorites.Contains(_works[i]))
             DrawTextureRect(_heart,new(-corner-new Vector2(32,32),Vector2.One*64),false);
+        if (hung && _turn == 0)
+            for (int j=0; j<3; j++)
+                if (Pictures.In((Location)j)==_works[i]) RoomBadge(i,(Location)j);
     }
 
     private void PaintSun()

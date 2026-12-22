@@ -6,12 +6,15 @@ namespace Pets;
 
 public partial class Album : CanvasLayer
 {
-    private enum Hit { None, Back, Tab, Front, Previous, Next, Studio, Filter, Heart, Outside, Frame }
+    private enum Hit { None, Back, Tab, Front, Previous, Next, Studio, Filter, Heart, Outside, Frame, Badge, House, Replace, Remove }
     private WorldStage _world = null!;
     private SubViewport _stage = null!;
     private PageView _view = null!;
     private Gallery _gallery = null!;
     private int _slot;
+    private (int Slot,Location Room)? _badge;
+    private PlacementView _placement = null!;
+    internal RoomPictures Pictures { get; private set; } = new();
     private Node3D _pet = null!;
     private Node3D _cover = null!, _spread = null!, _turn = null!, _invitation = null!;
     private AnimationPlayer _wave = null!;
@@ -51,6 +54,7 @@ public partial class Album : CanvasLayer
             mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         _pet = _invitation.GetNode<Node3D>("Leaf");
         _wave = _invitation.GetNode<AnimationPlayer>("Leaf/Model/AnimationPlayer");
+        _placement = GetNode<PlacementView>("Placement");
         _gallery = GetNode<Gallery>("Gallery");
         _view = GetNode<PageView>("Picture");
         _view.Texture = _stage.GetTexture();
@@ -68,7 +72,21 @@ public partial class Album : CanvasLayer
         _view.QueueRedraw();
     }
 
-    internal void Restore(AlbumState state) => State = state;
+    internal void Restore(AlbumState state,PictureState pictures)
+    {
+        State = state;
+        Pictures = new RoomPictures(pictures);
+    }
+
+    internal void OpenFrame(Location room)
+    {
+        if (Opened || !_world.Pointer.PageFree || _world.Travel.InTransit) return;
+        var art = Pictures.State.In(room);
+        Pictures.Edit(room);
+        State = new(true,true,art,false,art!=null);
+        Present();
+        Changed?.Invoke();
+    }
 
     internal void Resume()
     {
@@ -104,10 +122,52 @@ public partial class Album : CanvasLayer
         Display(0);
         if (State.Enlarged) Enlarge(State.Anchor!.Value,Gallery.Paper.GetCenter());
         Show();
+        if (Pictures.State.Candidate is Guid id) Place(id);
+    }
+
+    internal void RecordPictures(bool walls=false)
+    {
+        if (walls) _world.Map.Preview.Walls(_world,Pictures.State);
+        Changed?.Invoke();
+    }
+
+    private void Place(Guid id)
+    {
+        if (Pictures.State.Candidate == null)
+        {
+            State = State with { Anchor=id };
+            Pictures.Begin(id);
+            if (Pictures.State.Editing is Location room) Pictures.Preview(room,id);
+            RecordPictures();
+        }
+        if (!_gallery.Visible) _gallery.Present(id,Store,false,false,Gallery.Paper.GetCenter());
+        _placement.Present();
+    }
+
+    internal void EndPlacement(bool toWorld)
+    {
+        if (toWorld) Close();
+        else if (!State.Enlarged) ToSpread(Pictures.State.Editing != null);
+        else
+        {
+            _gallery.OnWall = Pictures.State.Editing.HasValue;
+            _view.Pictures = Pictures.State;
+            _view.QueueRedraw();
+            Changed?.Invoke();
+        }
+    }
+
+    private void Visit(Location room)
+    {
+        Close();
+        if (_world.Travel.Current==room) return;
+        _world.Map.Open();
+        _world.Map.Choose(room);
     }
 
     private void Close()
     {
+        Pictures.Edit(null);
         State = State with { Open = false, Enlarged = false };
         _gallery.Dismiss();
         _view.Clear();
@@ -133,6 +193,7 @@ public partial class Album : CanvasLayer
         if (Invitation) _wave.Play("GreetingWave");
         else _wave.Stop();
         var works = Pages ? _catalog.Spread(Index,FavoritesOnly) : [];
+        _view.Pictures = Pictures.State;
         _view.Enlarged = State.Enlarged;
         _view.Filtered = FavoritesOnly;
         _view.Display(Pages, Invitation, Index > 0, Index+1 < _catalog.Spreads(FavoritesOnly), Store, works);
@@ -145,12 +206,14 @@ public partial class Album : CanvasLayer
         Index = _catalog.Find(id,FavoritesOnly);
         _view.Enlarged = true;
         _view.QueueRedraw();
+        _gallery.OnWall = Pictures.State.Editing is Location room && Pictures.State.In(room)==id;
         _gallery.Present(id,Store,_view.Catalog.Favorites.Contains(id),
             (FavoritesOnly ? _view.Catalog.Favorites.Length : _catalog.Count)>1,from);
     }
 
-    private void ToSpread()
+    private void ToSpread(bool replacing = false)
     {
+        if (!replacing) Pictures.Edit(null);
         _gallery.Dismiss();
         State = State with { Enlarged=false };
         Index = _catalog.Find(State.Anchor,FavoritesOnly);
@@ -184,6 +247,7 @@ public partial class Album : CanvasLayer
         {
             Guid id = State.Anchor!.Value;
             if (_catalog.Move(id,step,FavoritesOnly) is not Guid next || next == id) return;
+            Pictures.Edit(null);
             Enlarge(next,Gallery.Paper.GetCenter()+Vector2.Right*(step*145));
             Changed?.Invoke();
             return;
@@ -236,6 +300,7 @@ public partial class Album : CanvasLayer
     public Vector2 StudioPoint() => _view.Screen(PageView.Studio);
     public Vector2 TabPoint() => _view.Screen(_view.Tab);
 
+    public Vector2 BadgePoint(int slot,Location room) => _view.Screen(PageView.Badge(slot,room));
     public Vector2 WorkPoint(int i) => _view.Screen(PageView.CenterOf(i));
     public Vector2 FavoritesPoint() => _view.Screen(PageView.Hearts);
 
@@ -245,6 +310,9 @@ public partial class Album : CanvasLayer
         bool Near(Vector2 center,float w,float h) => new Rect2(center-new Vector2(w,h),new Vector2(w,h)*2).HasPoint(p);
         if (State.Enlarged)
         {
+            if (Near(Gallery.House,80,80)) return Hit.House;
+            if (_gallery.OnWall && Near(Gallery.Replace,80,80)) return Hit.Replace;
+            if (_gallery.OnWall && Near(Gallery.Remove,80,80)) return Hit.Remove;
             if (Near(Gallery.Heart,80,80)) return Hit.Heart;
             if (_gallery.Multiple && Near(Gallery.Previous,65,84)) return Hit.Previous;
             if (_gallery.Multiple && Near(Gallery.Next,65,84)) return Hit.Next;
@@ -254,6 +322,7 @@ public partial class Album : CanvasLayer
         if (Near(_view.Tab,79,91)) return Hit.Tab;
         if (!Pages) return Near(new(800,500),398,430) ? Hit.Front : Hit.None;
         if (!_view.Catalog.Favorites.IsEmpty && Near(PageView.Hearts,79,80)) return Hit.Filter;
+        if (_view.BadgeAt(p)!=null) return Hit.Badge;
         if (_view.Hit(p)>=0) return Hit.Frame;
         if (Invitation && Near(PageView.Studio,137,76)) return Hit.Studio;
         if (Index > 0 && Near(PageView.Previous,65,84)) return Hit.Previous;
@@ -261,7 +330,8 @@ public partial class Album : CanvasLayer
         return Hit.None;
     }
 
-    internal bool Interactive(Vector2 at) => Opened && Target(at) != Hit.None;
+    internal bool Interactive(Vector2 at) => Opened &&
+        (_placement.Visible ? _placement.Interactive(at) : Target(at) != Hit.None);
 
     public override void _Notification(int what)
     {
@@ -271,6 +341,17 @@ public partial class Album : CanvasLayer
     public override void _Input(InputEvent input)
     {
         if (!Opened || input.IsActionPressed("pause")) return;
+        if (_placement.Visible)
+        {
+            if (input is InputEventMouse pointer && _view.Clock?.GetGlobalRect().HasPoint(pointer.Position)==true)
+            {
+                _placement.Interrupt();
+                return;
+            }
+            _placement.Handle(input);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (input.IsCanceled()) _start = null;
         else if (input.IsActionPressed("back") || input.IsActionPressed("cancel") || input.IsActionPressed("album"))
         {
@@ -292,6 +373,7 @@ public partial class Album : CanvasLayer
                 _start = _transition > 0 || mouse is InputEventMouseButton { DoubleClick: true } ? null : mouse.Position;
                 _pressed = Target(mouse.Position);
                 _slot = _view.Hit(_view.Local(mouse.Position));
+                _badge = _view.BadgeAt(_view.Local(mouse.Position));
             }
             if (input.IsActionReleased("primary") && _start is Vector2 start)
             {
@@ -300,8 +382,13 @@ public partial class Album : CanvasLayer
                 if (Mathf.Abs(d.X) > Mathf.Max(110,Mathf.Abs(d.Y))) Flip(d.X < 0 ? 1 : -1);
                 else if (_pressed != Hit.None && _pressed == Target(mouse.Position))
                 {
-                    if (_pressed == Hit.Frame && _view.Hit(_view.Local(mouse.Position)) != _slot) return;
-                    if (_pressed is Hit.Back or Hit.Studio)
+                    if (_pressed == Hit.Frame && _view.Hit(_view.Local(mouse.Position)) != _slot ||
+                        _pressed == Hit.Badge && _view.BadgeAt(_view.Local(mouse.Position)) != _badge)
+                    {
+                        GetViewport().SetInputAsHandled();
+                        return;
+                    }
+                    if (_pressed is Hit.Back or Hit.Studio or Hit.Badge or Hit.Remove)
                         _world.Pointer.Pages?.ProtectReturn(mouse.Position);
                     Select(_pressed);
                 }
@@ -315,7 +402,20 @@ public partial class Album : CanvasLayer
     {
         switch (hit)
         {
+            case Hit.House:
+                Pictures.Edit(null);
+                _gallery.OnWall = false;
+                Place(State.Anchor!.Value);
+                break;
+            case Hit.Replace: ToSpread(replacing:true); break;
+            case Hit.Remove:
+                Pictures.Remove(Pictures.State.Editing!.Value);
+                _world.Map.Preview.Walls(_world,Pictures.State);
+                Close();
+                break;
+            case Hit.Badge: Visit(_badge!.Value.Room); break;
             case Hit.Frame:
+                if (Pictures.State.Editing!=null) { Place(_view.Work(_slot)); break; }
                 Enlarge(_view.Work(_slot),PageView.CenterOf(_slot));
                 Changed?.Invoke();
                 break;

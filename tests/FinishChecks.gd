@@ -42,6 +42,11 @@ func exercise(previous: Dictionary) -> void:
     easel.PlacementRequested.connect(placement)
     if !previous.is_empty():
         check(route.Current==2 and !easel.Opened,"return to studio")
+        if folder.contains("house38-"):
+            check(world.get_node("Album/Placement").visible,"resume published work in house")
+            key(KEY_ESCAPE)
+            await frames(10)
+            check(!world.get_node("Album").Opened,"leave placement without confirmation")
         if !await enter(): return
         if folder.contains("leave38-"):
             check(easel.Actions>0 and canvas.InkAt(.43,.43)==6 and previous.Catalog.Originals.is_empty(),"kept draft")

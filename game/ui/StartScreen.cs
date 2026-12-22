@@ -98,6 +98,22 @@ public partial class StartScreen : CanvasLayer
             "Target/Activity", "Target/BallPlay", "Target/Touch", "Target/Travel" })
             world.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
         world.Map.Preview.Refresh(state);
+        world.Map.Preview.Walls(world,state.Pictures);
+        if (state.Pictures is { Bedroom:not null } or { Kitchen:not null } or { Studio:not null })
+        {
+            var cottage = world.GetNode<Node3D>("Meadow/House/Cottage");
+            // Keep the lower frames above the shrubs in this title-only diorama.
+            cottage.Scale = Vector3.One*.207f;
+            cottage.Position = Vector3.Right*.55f;
+            var meadowSet = world.GetNode<Node3D>("Meadow");
+            meadowSet.GetNode<Node3D>("Foliage/Shrubs/EastGate").Position += Vector3.Right*1.72f;
+            foreach (var name in new[] { "EastTuft8", "EastTuft9", "EastTuft10", "EastTuft14",
+                "EastTuft15", "EastTuft16", "Daisy" })
+                meadowSet.GetNode<Node3D>("Background/"+name).Position += Vector3.Right*2.35f;
+            cottage.GetNode<Node3D>("Front").Hide();
+            cottage.GetNode<Node3D>("Interior").Show();
+            world.Map.Preview.Kitchen(cottage);
+        }
         world.Light.Apply(state.ActiveSeconds, Pets.Rules.WorldMode.Start);
         if (world.Active is Meadow meadow) meadow.PrepareTitle();
         world.GetNode<CanvasLayer>("Loupe").Hide();

@@ -34,7 +34,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             AdvanceNight(world, seconds);
             return;
         }
-        var mode = world.Album.Opened ? WorldMode.Book :
+        var mode = world.Album.Pictures.State.Candidate != null ? WorldMode.Preview :
+            world.Album.Opened ? WorldMode.Book :
             world.Map.Opened ? WorldMode.Map : world.House.Opened ? WorldMode.Cutaway :
             world.PantryPanel.Visible ? WorldMode.Basket :
             world.Easel.Opened ? WorldMode.Easel :
@@ -106,7 +107,12 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     internal WorldSnapshot Publication(FinishChoice choice)
     {
         var result = _state.Catalog.Publish(_state.Draft!.Id, choice);
-        return _state with { Revision = _state.Revision + 1, Catalog = result.Catalog, Draft = null };
+        var published = _state with { Revision = _state.Revision + 1, Catalog = result.Catalog, Draft = null };
+        if (!result.Place) return published;
+        // Publication and the pending placement share one durable checkpoint.
+        var rooms = new RoomPictures(published.Pictures);
+        rooms.Begin(result.Original!.Value,true);
+        return published with { Album=new(true,true,result.Original), Pictures=rooms.State };
     }
 
     internal void Published(WorldSnapshot committed, FinishChoice choice)
@@ -115,6 +121,9 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         _state = committed;
         Draft = null;
         _current!.Easel.Published(result);
+        if (!result.Place) return;
+        _current.Album.Restore(committed.Album,committed.Pictures);
+        _current.Album.Resume();
     }
     internal bool CanCapture => _state.Revision < long.MaxValue - 1;
 
@@ -137,7 +146,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (world.Travel.InTransit || world.Travel.Moving || world.Active != world.Layout.Resolve(world.Travel.Current))
             return _state with
             {
-                Album = world.Album.State, Draft = link, ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
+                Pictures = world.Album.Pictures.State, Album = world.Album.State, Draft = link, ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
                 Bed = new(world.Bed.State.LampOn), Route = world.Travel.State,
                 Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
                 Basket = world.Stock.CaptureAtRest() with { Reserved = null }, Cup = cup,
@@ -155,6 +164,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             Prompts = world.Prompts.State,
             Route = world.Travel.State,
             Draft = link,
+            Pictures = world.Album.Pictures.State,
             Album = world.Album.State,
             Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen,
             Mode = mode,
@@ -215,11 +225,13 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         Connect(place);
         hand.Bind(world);
         world.Album.Store = Art;
+        world.Map.Preview.Art = Art;
+        world.Map.Preview.Walls(world,snapshot?.Pictures ?? default);
         if (snapshot != null)
         {
             // Completing an interrupted trip can publish immediately from Travel.Restore.
             if (snapshot.Draft is { } link) world.Easel.Restore(link,Draft);
-            world.Album.Restore(snapshot.Album);
+            world.Album.Restore(snapshot.Album,snapshot.Pictures);
             world.Travel.Restore(snapshot.Route, snapshot.Transfer);
             restoring = false;
             world.Bed.Restore(snapshot.Bed);

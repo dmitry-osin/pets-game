@@ -151,12 +151,17 @@ public partial class PointerRouter : Node
         _apple = 0;
     }
 
+    private PictureFrame? Frame => HouseEntry.IsRoom(_spring.World.Travel.Current)
+        ? _spring.World.Active.GetNodeOrNull<PictureFrame>("Frame") : null;
+
     private Target Pick(Vector2 point, out Vector3 ground)
     {
         var fruit = _camera.View.Close ? default : Basket?.Pick(point) ?? default;
         var hit = _picker.Pick(point, Selected, out ground, fruit);
         if (WideView && !Choosing && hit.Kind is not (TargetKind.Leaf or TargetKind.Object) &&
             Flies.Hit(point) is { } fly) return fly;
+        if (PageFree && hit.Kind is not (TargetKind.Leaf or TargetKind.Object) &&
+            Frame is { } frame && frame.Hit(_camera,point)) return frame.Target;
         if (PageFree && hit.Kind is not (TargetKind.Leaf or TargetKind.Object) && Easel.Hit(point))
             return Easel.Target;
         if (WideView && hit.Kind is not (TargetKind.Object or TargetKind.Leaf) &&
@@ -471,6 +476,12 @@ public partial class PointerRouter : Node
 
         if (CurrentIntent == Intent.Click && _apple == 0 && !_holdingCup)
         {
+            if (Frame is { } frame && owner == frame.Target)
+            {
+                EndCapture();
+                if (frame.Hit(_camera,point)) Album.OpenFrame(_spring.World.Travel.Current);
+                return;
+            }
             if (owner == Easel.Target)
             {
                 EndCapture();

@@ -190,7 +190,7 @@ public partial class FinishDrawing : Control
         }
     }
 
-    private static void Star(Control c,Vector2 p,float r)
+    internal static void Star(Control c,Vector2 p,float r)
     {
         // Subpixel stars degenerate when the first or last animation sample rounds to zero.
         if (r < .75f) return;

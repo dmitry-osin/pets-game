@@ -134,17 +134,24 @@ public static class WorldCodec
                         return new(ReadStatus.Invalid);
                     upgraded["Album"] = blank;
                 }
-                if (upgraded["Catalog"] is not JsonObject works || upgraded["Album"] is not JsonObject book)
-                    return new(ReadStatus.Invalid);
-                if (!works.ContainsKey("Favorites")) works["Favorites"] = new JsonArray();
-                else if (works["Favorites"] is not JsonArray { Count: 0 }) return new(ReadStatus.Invalid);
-                if (book["OtherAnchor"] != null) return new(ReadStatus.Invalid);
-                book["OtherAnchor"] = null;
-                foreach (string flag in new[] { "FavoritesOnly", "Enlarged" })
+                if (version < 19)
                 {
-                    if (book.ContainsKey(flag) && !JsonNode.DeepEquals(book[flag],false)) return new(ReadStatus.Invalid);
-                    book[flag] = false;
+                    if (upgraded["Catalog"] is not JsonObject works || upgraded["Album"] is not JsonObject book)
+                        return new(ReadStatus.Invalid);
+                    if (!works.ContainsKey("Favorites")) works["Favorites"] = new JsonArray();
+                    else if (works["Favorites"] is not JsonArray { Count: 0 }) return new(ReadStatus.Invalid);
+                    if (book["OtherAnchor"] != null) return new(ReadStatus.Invalid);
+                    book["OtherAnchor"] = null;
+                    foreach (string flag in new[] { "FavoritesOnly", "Enlarged" })
+                    {
+                        if (book.ContainsKey(flag) && !JsonNode.DeepEquals(book[flag],false)) return new(ReadStatus.Invalid);
+                        book[flag] = false;
+                    }
                 }
+                var emptyFrames = JsonSerializer.SerializeToNode(default(PictureState),Options);
+                if (upgraded.ContainsKey("Pictures") && !JsonNode.DeepEquals(upgraded["Pictures"],emptyFrames))
+                    return new(ReadStatus.Invalid);
+                upgraded["Pictures"] = emptyFrames;
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
                 // v13/14 let a child select an item while tucked in. Keep it at its saved place.
                 if (version < 15 && state is { Bed.Covered: true, Choice: not MeadowChoice.None })

@@ -61,7 +61,7 @@ func exercise(previous: Dictionary) -> void:
         click(chest.PacketPoint(1))
         click(soil(3))
         var upgraded := await until_saved("Fourth",1,4)
-        check(!upgraded.is_empty() and upgraded.Version==19 and upgraded.has("Album") and upgraded.has("Catalog") and upgraded.has("Draft") and upgraded.Bed.has("Stage") and upgraded.has("Fatigue") and upgraded.has("Prompts") and upgraded.has("Bed") and upgraded.Bed.has("Tray"), "save migrated game")
+        check(!upgraded.is_empty() and upgraded.Version==20 and upgraded.has("Pictures") and upgraded.has("Album") and upgraded.has("Catalog") and upgraded.has("Draft") and upgraded.Bed.has("Stage") and upgraded.has("Fatigue") and upgraded.has("Prompts") and upgraded.has("Bed") and upgraded.Bed.has("Tray"), "save migrated game")
         return
     if folder.contains("edge24-"):
         await map_to(3)

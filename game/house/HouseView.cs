@@ -184,6 +184,21 @@ public partial class HouseView : CanvasLayer
         base.Show();
     }
 
+    // Placement borrows the cutaway without marking a visit or starting a journey.
+    internal SubViewport PreparePlacement()
+    {
+        Resize();
+        _lens.Position = _wide;
+        _lens.Size = _restSize;
+        _facade.Hide();
+        foreach (var room in _rooms) room.Scale = Vector3.One;
+        _world.Map.Preview.Refresh(_world.Snapshot());
+        _world.Map.Preview.Kitchen(_stage.GetNode<Node3D>("House"));
+        _world.Light.Project(_stage,cutaway:true);
+        _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
+        return _stage;
+    }
+
     private void Resize()
     {
         _size = GetViewport().GetVisibleRect().Size;

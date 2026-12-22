@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://house/PictureFrame.tscn" id="picture"]
+
 [ext_resource type="Script" uid="uid://caro061phm0wf" path="res://world/LocationView.cs" id="place"]
 [ext_resource type="PackedScene" path="res://world/Surface.tscn" id="surface"]
 [ext_resource type="PackedScene" path="res://care/Basket.tscn" id="8_basket"]
@@ -57,3 +59,7 @@ position = Vector3(-2.12, 0, -3.21)
 
 [node name="MeadowDoor" type="Marker3D" parent="Scenery"]
 position = Vector3(0, 0, -4.4)
+
+[node name="Frame" parent="." instance=ExtResource("picture")]
+position = Vector3(-2.89, 3.98, -4.01)
+scale = Vector3(0.8, 0.8, 0.8)

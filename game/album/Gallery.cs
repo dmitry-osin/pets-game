@@ -11,6 +11,13 @@ public partial class Gallery : Control
     internal static readonly Rect2 Paper = new(188,94,1224,680);
     internal static readonly Vector2 Heart = new(800,907), Previous = new(68,434), Next = new(1532,434);
     private static readonly Color Cream = new("fff6d8");
+    private readonly Texture2D _house = GD.Load<Texture2D>("res://ui/home.svg");
+    internal static readonly Vector2 House = new(992,907), Replace = new(608,907), Remove = new(416,907);
+    internal bool OnWall { get; set; }
+    internal Texture2D Pet => _corner.GetTexture();
+    public Vector2 HousePoint() => _view.Screen(House);
+    public Vector2 ReplacePoint() => _view.Screen(Replace);
+    public Vector2 RemovePoint() => _view.Screen(Remove);
     private readonly Texture2D _heart = GD.Load<Texture2D>("res://album/heart.svg");
     private readonly Texture2D _leaf = GD.Load<Texture2D>("res://ui/page-leaf.svg");
     private readonly StyleBoxFlat _wood = new();
@@ -177,6 +184,18 @@ public partial class Gallery : Control
         {
             DrawTextureRect(_leaf,new(7,373,-122,122),false);
             DrawTextureRect(_leaf,new(1471,373,122,122),false);
+        }
+        FinishDrawing.Badge(this,House,68,FinishIcon.House);
+        DrawTextureRect(_house,new(House-Vector2.One*54,Vector2.One*108),false);
+        if (OnWall)
+        {
+            FinishDrawing.Badge(this,Replace,68,FinishIcon.Book);
+            FinishDrawing.Badge(this,Remove,68,FinishIcon.House);
+            DrawRect(new(Remove-new Vector2(41,32),new(82,58)),new("99542a"));
+            DrawRect(new(Remove-new Vector2(34,25),new(68,44)),Cream);
+            var mark = Remove+new Vector2(33,21);
+            DrawCircle(mark,27,new("e55343"),true,-1,true);
+            DrawLine(mark-Vector2.Right*16,mark+Vector2.Right*16,Cream,8,true);
         }
         DrawCircle(Heart+Vector2.Down*6,71,new("773d25"),true,-1,true);
         DrawCircle(Heart,70,new("f8af47"),true,-1,true);

@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://house/PictureFrame.cs" id="frame"]
+[ext_resource type="PackedScene" path="res://house/frame.glb" id="model"]
+
+[sub_resource type="QuadMesh" id="paper"]
+size = Vector2(1.8, 1)
+
+[node name="Frame" type="Node3D"]
+script = ExtResource("frame")
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Paper" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.275)
+cast_shadow = 0
+mesh = SubResource("paper")

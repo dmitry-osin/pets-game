@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://house/PictureFrame.tscn" id="picture"]
+
 [ext_resource type="Script" uid="uid://caro061phm0wf" path="res://world/LocationView.cs" id="place"]
 [ext_resource type="PackedScene" path="res://world/Surface.tscn" id="surface"]
 
@@ -17,3 +19,7 @@ position = Vector3(-1.02, 0, -3.14)
 
 [node name="Paints" type="Marker3D" parent="Scenery"]
 position = Vector3(2.51, 0, -4.06)
+
+[node name="Frame" parent="." instance=ExtResource("picture")]
+position = Vector3(2.89, 3.98, -4.01)
+scale = Vector3(0.8, 0.8, 0.8)

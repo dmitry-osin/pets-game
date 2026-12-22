@@ -1,4 +1,6 @@
 using Godot;
+using System;
+using System.Collections.Generic;
 using Pets.Rules;
 
 namespace Pets;
@@ -15,6 +17,51 @@ internal sealed class WorldPreview
     internal GardenState Garden { get; private set; }
     internal CanPlacement Can { get; private set; }
     internal CupSnapshot Cup { get; private set; }
+
+    private readonly Dictionary<Guid,Texture2D?> _pictures = [];
+    private readonly Transform3D[] _walls = new Transform3D[3];
+    private PictureState _confirmed;
+    internal Storage.ArtStore? Art { get; set; }
+
+    internal Texture2D? Drawing(Guid? id)
+    {
+        if (id == null) return null;
+        if (_pictures.TryGetValue(id.Value,out var cached)) return cached;
+        var pixels = Art?.Read(id.Value).Preview;
+        var image = pixels == null ? null : PageView.Picture(pixels,5);
+        if (_confirmed.Count(id.Value)>0) _pictures[id.Value] = image;
+        return image;
+    }
+
+    // Only the three confirmed references are shared with scenery and the title.
+    internal void Walls(WorldStage world, PictureState state)
+    {
+        _confirmed = new(state.Bedroom,state.Kitchen,state.Studio);
+        foreach (var id in new List<Guid>(_pictures.Keys))
+            if (_confirmed.Count(id)==0) _pictures.Remove(id);
+        for (int i=0; i<3; i++)
+        {
+            var frame = world.Layout.Resolve((Location)i).GetNode<PictureFrame>("Frame");
+            _walls[i] = frame.Transform;
+            var id = state.In((Location)i);
+            frame.Display(id,Drawing(id));
+        }
+    }
+
+    internal PictureFrame Wall(Node3D cottage, Location room)
+    {
+        var set = cottage.GetNode<Node3D>($"Interior/{room}Set");
+        var frame = set.GetNodeOrNull<PictureFrame>("Frame");
+        if (frame == null)
+        {
+            frame = GD.Load<PackedScene>("res://house/PictureFrame.tscn").Instantiate<PictureFrame>();
+            set.AddChild(frame);
+            frame.Transform = _walls[(int)room];
+        }
+        var id = _confirmed.In(room);
+        frame.Display(id,Drawing(id));
+        return frame;
+    }
 
     internal void Refresh(WorldSnapshot state)
     {
@@ -58,6 +105,7 @@ internal sealed class WorldPreview
 
     internal void Kitchen(Node3D cottage)
     {
+        for (int i=0; i<3; i++) Wall(cottage,(Location)i);
         var room = cottage.GetNode<Node3D>("Interior/KitchenSet");
         var set = room.GetNodeOrNull<Node3D>("Furniture");
         if (set == null)
