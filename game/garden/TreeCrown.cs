@@ -13,6 +13,7 @@ internal sealed class TreeCrown
     private readonly MeshInstance3D _ring;
     private readonly MeshInstance3D[] _effects;
     private float _pour;
+    internal BranchMotion Motion { get; }
     internal Vector3 Base => _root.GlobalPosition;
 
     internal TreeCrown(Node3D root, TreeKind tree)
@@ -24,6 +25,7 @@ internal sealed class TreeCrown
         model.GetNode<Node3D>("Bud").Hide();
         _slots = new TreeCrop[tree==TreeKind.Apple ? 8 : 6];
         for (int i=0;i<_slots.Length;i++) _slots[i] = new(root,model,tree,i);
+        Motion = new(root,_slots);
         _effects = new MeshInstance3D[_slots.Length*3];
         _ring = SpringView.Ring(root,.85f,"c0ff64");
         _ring.Position = Vector3.Up*.085f;
@@ -32,6 +34,17 @@ internal sealed class TreeCrown
     internal void Render(ImmutableArray<double> times)
     {
         for (int i=0;i<_slots.Length;i++) _slots[i].Show(times[i]);
+    }
+
+    internal float Size(int slot) => _slots[slot].Size;
+    internal Vector3 Center(int slot) => _slots[slot].Center;
+
+    internal int RipeSlots(System.Span<int> slots)
+    {
+        int n = 0;
+        for (int i=0;i<_slots.Length;i++)
+            if (_slots[i].Ripe) slots[n++] = i;
+        return n;
     }
 
     internal void Pick(int slot) => _slots[slot].Pick(Orchard.Duration(_tree));
@@ -45,6 +58,7 @@ internal sealed class TreeCrown
 
     internal void Advance(Orchard orchard, double seconds, bool selected)
     {
+        Motion.Advance((float)seconds);
         if (_ring.Visible != selected) _ring.Visible = selected;
         float progress = 1;
         if (_pour>0)

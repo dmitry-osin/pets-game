@@ -161,6 +161,7 @@ public partial class WorldStage : Node3D
         _play.Unbind();
         Active.Ball?.Settle();
         Active.Food?.Cup.ReleaseGrip();
+        Active.Food?.Basket.SettleFlights();
         _activity.Unbind();
         _hints.Unbind();
         Camera.ResetView();

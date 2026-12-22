@@ -71,7 +71,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             {
                 ActiveSeconds = _clock.ActiveSeconds, Route = world.Travel.State,
                 Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
-                Basket = world.Stock.Capture() with { Reserved = null }, Cup = cup,
+                Basket = world.Stock.CaptureAtRest() with { Reserved = null }, Cup = cup,
                 Choice = MeadowChoice.None, Transfer = world.Transfer.Pending
             };
         var position = world.GetNode<LeafCarry>("Target/Carry").RestPosition;
@@ -86,7 +86,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             Position = new(position.X, position.Z),
             Trail = world.GetNode<LeafTravel>("Target/Travel").Capture(),
             Ball = world.Active.Ball?.Capture() ?? _state.Ball,
-            Basket = world.Active.Food?.Basket.Capture() ?? world.Stock.Capture(),
+            Basket = world.Active.Food?.Basket.Capture() ?? world.Stock.CaptureAtRest(),
             Cup = world.Active.Food?.Cup is { Visible: true } view ? view.Capture() : cup,
             Choice = world.Pointer.Choice, Transfer = MeadowChoice.None
         };

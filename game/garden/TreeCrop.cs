@@ -10,12 +10,15 @@ internal sealed class TreeCrop
     private static readonly Color Golden = new("ffc238");
     private readonly TreeKind _tree;
     private readonly Node3D _bud, _flower;
+    private readonly Node3D _branch;
+    private readonly Vector3 _offset;
     private readonly FruitView _fruit;
     private readonly StandardMaterial3D _skin;
     private readonly Color _ripe;
     private readonly float _size;
     private double _display = -1;
     private double _from;
+    internal float Size => _size;
     internal Vector3 Seat => _fruit.Position;
     internal Vector3 Center => _fruit.GlobalPosition;
     internal bool Ripe => _display == 0;
@@ -24,6 +27,8 @@ internal sealed class TreeCrop
     {
         _tree = tree;
         var seat = model.GetNode<Node3D>("Seat"+index).Position;
+        _branch = model.GetNode<Node3D>("Branch"+index);
+        _offset = seat-_branch.Position;
         _bud = Copy("Bud");
         _flower = Copy("Blossom");
         Node3D Copy(string name)
@@ -44,6 +49,12 @@ internal sealed class TreeCrop
         _skin = (StandardMaterial3D)body.GetActiveMaterial(0).Duplicate();
         _ripe = _skin.AlbedoColor;
         body.SetSurfaceOverrideMaterial(0,_skin);
+    }
+
+    internal void Bend(float angle)
+    {
+        _branch.Rotation = new(angle*.45f,0,angle);
+        _bud.Position = _flower.Position = _fruit.Position = _branch.Transform * _offset;
     }
 
     internal void StartPour() => _from = _display;

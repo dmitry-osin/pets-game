@@ -18,6 +18,7 @@ public partial class LeafActivity : Node
     private LeafMotion _motion = null!;
     private CupView? _cup;
     private BasketView? _basket;
+    private FruitView? _harvest;
     private Activity _current, _last;
     private float _age, _duration, _delay;
     private int _step;
@@ -79,6 +80,7 @@ public partial class LeafActivity : Node
             _touch.EndOffer();
         _gaze.Curiosity = Vector2.Zero;
         _face.Repose = 0;
+        _harvest = null;
         _inExchange = _animating = false;
         _current = _last = Activity.Idle;
         _step = 0;
@@ -93,6 +95,50 @@ public partial class LeafActivity : Node
         Selected: _pointer.Selected.Kind != TargetKind.None,
         BallFree: _travel.BallSettled,
         Last: _last);
+
+    internal void ObserveFruit(FruitView fruit)
+    {
+        if (_basket==null || !_travel.Resting || _touch.Roll>0 || _basket.Choosing) return;
+        _harvest = fruit;
+        Start(Activity.Observe);
+    }
+
+    private void PlayWithFruit(FruitView fruit, float dt)
+    {
+        if (!IsInstanceValid(fruit) || !fruit.IsInsideTree())
+        {
+            Interrupt(0);
+            return;
+        }
+        var point = fruit.GlobalPosition;
+        _gaze.Curiosity = _gaze.Track(point);
+        if (fruit.Flight!=null) return;
+        var direction = ((point-_travel.Front) with { Y=0 }).Normalized();
+        if (_current==Activity.Observe)
+        {
+            _current = Activity.Explore;
+            var target = (point with { Y=0 })-direction*.55f;
+            _travel.GoTo(target,LeafTravel.RouteKind.Wander);
+            return;
+        }
+        if (_travel.Wandering) return;
+        if (((point-_gaze.Nose) with { Y=0 }).Length()>.82f)
+        {
+            Interrupt(0);
+            return;
+        }
+        if (_current==Activity.Explore)
+        {
+            _current = Activity.Sniff;
+            _face.React("Sniff");
+            _face.Voice.PlayCue("snuffle");
+        }
+        _age += dt;
+        if (_age<.57f) return;
+        _basket!.Nudge(fruit,direction);
+        _harvest = null;
+        Start(Activity.Survey);
+    }
 
     internal void ObserveVisitor()
     {
@@ -140,7 +186,8 @@ public partial class LeafActivity : Node
         float dt = (float)delta;
         if (_animating)
         {
-            Animate(dt);
+            if (_harvest is { } fruit) PlayWithFruit(fruit,dt);
+            else Animate(dt);
             return;
         }
 

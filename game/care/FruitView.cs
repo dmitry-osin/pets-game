@@ -9,6 +9,7 @@ public partial class FruitView : Node3D
     public int Remaining { get; private set; }
     public bool Peeled { get; private set; }
     internal float RestHeight { get; private set; }
+    internal FallingFruit? Flight { get; set; }
     private Node3D[] _rind = [];
 
     public void Show(FruitKind kind, int left, bool peeled)

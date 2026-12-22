@@ -124,7 +124,7 @@ public sealed class Pantry
             throw new ArgumentOutOfRangeException(nameof(position));
     }
 
-    private static int Limit(Location place) => place switch
+    public static int Limit(Location place) => place switch
     {
         Location.Bedroom or Location.Studio => 3,
         Location.Kitchen or Location.Meadow => 6,
@@ -183,6 +183,20 @@ public sealed class Pantry
         int i = Index(id);
         if (i < 0) throw new InvalidOperationException("Fruit must be outside the basket.");
         return i;
+    }
+
+    // A snapshot resumes airborne fruit on the ground, without replaying the harvest.
+    public PantrySnapshot CaptureAtRest()
+    {
+        var state = Capture();
+        ImmutableArray<LooseFruit>.Builder? fruit = null;
+        for (int i=0;i<state.Outside.Length;i++)
+        {
+            if (state.Outside[i].Use!=FruitUse.InAction) continue;
+            fruit ??= state.Outside.ToBuilder();
+            fruit[i] = fruit[i] with { Use=FruitUse.Free };
+        }
+        return fruit==null ? state : state with { Outside=fruit.MoveToImmutable() };
     }
 
     public PantrySnapshot Capture() => new(

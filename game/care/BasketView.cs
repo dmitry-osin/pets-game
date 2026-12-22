@@ -1,6 +1,7 @@
 using Godot;
 using Pets.Rules;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Pets;
 
@@ -93,6 +94,7 @@ public partial class BasketView : Node3D
 
     public override void _Ready()
     {
+        SetPhysicsProcess(false);
         var meadow = GetParent<LocationView>();
         _camera = meadow.Stage.Camera;
         _cup = meadow.GetNode<CupView>("Cup");
@@ -147,6 +149,14 @@ public partial class BasketView : Node3D
             !(world.Travel.State.Target.Spring && world.Travel.Target == _place);
         _willow.Visible = show;
         var seats = show ? FruitLibrary.Seats(Stock) : new FruitKind?[3];
+        // An expanded-pile selection can occupy a seat outside the normal top three.
+        int held = Choosing ? System.Array.IndexOf(_seats,_chosen) : -1;
+        if (show && held>=0 && seats[held]!=Chosen.Kind)
+        {
+            int match = System.Array.IndexOf(seats,(FruitKind?)Chosen.Kind);
+            if (match>=0) seats[match] = seats[held];
+            seats[held] = Chosen.Kind;
+        }
         for (int i = 0; i < 3; i++)
         {
             if (_seats[i] != 0 && _fruit[_seats[i]].Kind != seats[i]) ClearSeat(i);
@@ -181,6 +191,82 @@ public partial class BasketView : Node3D
                 if (fruit.Id == guid && fruit.Place == _place) { local = true; break; }
             if (!local) RemoveFruit(id);
         }
+    }
+
+    internal FruitView Drop(System.Guid guid, Vector3 start, float size, int index)
+    {
+        var item = Stock.Outside.First(f=>f.Id==guid);
+        _nextId = System.Math.Max(_nextId,3);
+        int id = Create(item.Kind,item.Remaining,item.Peeled,ToLocal(start));
+        _loose.Add(id,guid);
+        _fruit[id].Scale = Vector3.One*size;
+        bool pear = item.Kind==FruitKind.Pear;
+        // Let pears roll to either side of the picnic basket. Apples fan out
+        // farther down the grass, leaving space around the watering can.
+        var aim = pear
+            ? new Vector3(start.X<3.4f ? 1.24f+.33f*(index%2) : 3.94f,0,-.22f+.46f*(index%3))
+            : new Vector3(start.X*.74f+.54f,0,1.8f+.17f*(index%3));
+        Launch(id,aim,false);
+        return _fruit[id];
+    }
+
+    internal void HoldFlight(int id, bool held)
+    {
+        if (_fruit.TryGetValue(id,out var fruit) && fruit.Flight is { } flight) flight.Held = held;
+    }
+
+    internal void Nudge(FruitView fruit, Vector3 direction)
+    {
+        foreach (var (id,guid) in _loose)
+        {
+            if (_fruit[id]!=fruit || id==_chosen || fruit.Flight!=null) continue;
+            if (!Stock.Outside.Any(f=>f.Id==guid && f.Use==FruitUse.Free)) return;
+            var aim = fruit.GlobalPosition + direction*(fruit.Kind==FruitKind.Pear ? .55f : .94f);
+            Launch(id,aim,true);
+            StockChanged?.Invoke();
+            return;
+        }
+    }
+
+    private void Launch(int id, Vector3 aim, bool nudge)
+    {
+        var fruit = _fruit[id];
+        var end = Landing(aim,exclude:id)+Vector3.Up*fruit.RestHeight;
+        Stock.Settle(_loose[id],_place,new(end.X,end.Z));
+        Stock.Protect(_loose[id],FruitUse.InAction);
+        fruit.Flight = new(fruit.GlobalPosition,end,nudge,fruit.Scale.X);
+        SetPhysicsProcess(true);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        var stage = GetParent<LocationView>().Stage;
+        if (stage.Map.Opened || stage.House.Opened || stage.PantryPanel.Visible) return;
+        bool moving = false;
+        foreach (var id in _loose.Keys)
+        {
+            var fruit = _fruit[id];
+            if (fruit.Flight is not { } flight) continue;
+            if (flight.Step(fruit,(float)delta,stage.Audio)) SettleFlight(id);
+            else moving = true;
+        }
+        if (!moving) SetPhysicsProcess(false);
+    }
+
+    internal void SettleFlights()
+    {
+        foreach (int id in _loose.Keys) SettleFlight(id);
+        SetPhysicsProcess(false);
+    }
+
+    private void SettleFlight(int id)
+    {
+        var fruit = _fruit[id];
+        if (fruit.Flight is not { } flight) return;
+        fruit.Flight = null;
+        fruit.GlobalBasis = Basis.Identity;
+        fruit.GlobalPosition = flight.End;
+        Stock.Settle(_loose[id],_place);
     }
 
     internal void Receive(LooseFruit fruit, Vector3 beside)
@@ -364,6 +450,7 @@ public partial class BasketView : Node3D
             _settling.Kill();
         }
         Cancel();
+        SettleFlight(id);
         _chosen = id;
         int slot = System.Array.IndexOf(_seats, id);
         if (slot >= 0) _roll[slot]?.Kill();
@@ -377,6 +464,13 @@ public partial class BasketView : Node3D
     {
         int slot = System.Array.IndexOf(_seats, _chosen);
         if (slot < 0) return false;
+        // With every slot in flight there is no free overflow candidate. Complete
+        // the oldest landing before extracting a protected fruit from a seat.
+        if (_loose.Count==Pantry.Limit(_place) && _loose.Keys.All(key=>_fruit[key].Flight!=null))
+        {
+            var oldest = Stock.Outside.First(f=>f.Place==_place);
+            SettleFlight(_loose.First(entry=>entry.Value==oldest.Id).Key);
+        }
         var id = Stock.Take(Chosen.Kind, _place);
         _loose.Add(_chosen, id);
         _seats[slot] = 0;
@@ -440,7 +534,7 @@ public partial class BasketView : Node3D
             _drop = Landing(floor.Value);
     }
 
-    internal Vector3 Landing(Vector3 point, bool cup = false)
+    internal Vector3 Landing(Vector3 point, bool cup = false, int exclude = 0)
     {
         int n = 0;
         void Exclude(Vector3 world, float radius)
@@ -449,12 +543,14 @@ public partial class BasketView : Node3D
             _avoid[n++] = new(new(p.X, p.Z), radius);
         }
         if (_ball != null) Exclude(_ball.GlobalPosition, 0.43f);
+        if (exclude!=0 && GetParent<LocationView>().Stage.Spring.Can is { Visible:true } can)
+            Exclude(can.GlobalPosition,.84f);
         for (int i = 0; i < _body.Length; i++)
             Exclude(_body[i].GlobalPosition, i == 0 ? 0.53f : 0.36f);
         foreach (int id in _loose.Keys)
         {
-            if (cup || id != _chosen)
-                Exclude(_fruit[id].GlobalPosition, 0.25f);
+            if (id != exclude && (cup || exclude!=0 || id != _chosen))
+                Exclude(_fruit[id].Flight?.End ?? _fruit[id].GlobalPosition, 0.25f);
         }
         if (cup)
             Exclude(_body[1].GlobalPosition, 0.70f);
@@ -504,7 +600,7 @@ public partial class BasketView : Node3D
 
     internal PantrySnapshot Capture()
     {
-        var state = Stock.Capture() with { Reserved = null };
+        var state = Stock.CaptureAtRest() with { Reserved = null };
         if (!_loose.TryGetValue(_chosen, out var selected)) return state;
         var point = Serving ? Landing(Chosen.GlobalPosition + Vector3.Back * 0.67f) : Dragging ? _drop : _home;
         for (int i = 0; i < state.Outside.Length; i++)

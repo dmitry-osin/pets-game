@@ -234,6 +234,7 @@ public partial class PointerRouter : Node
         _press = _lastPoint = mouse.Position;
         _speed.Reset(now);
         _apple = Basket?.Identify(target) ?? 0;
+        if (_apple!=0) Basket!.HoldFlight(_apple,true);
         _holdingCup = target == Cup?.Target;
         if (target == Orchard.Target) Orchard.Begin(_press);
         else if (target == Garden.Target)
@@ -250,7 +251,7 @@ public partial class PointerRouter : Node
             if (!grabbedItem)
                 CancelChoice(target.Kind is TargetKind.Ground or TargetKind.Decoration);
         }
-        if (target == Garden.Target && !Garden.HoldingPot || target == Orchard.Target && !Can.Selected)
+        if (target == Garden.Target && !Garden.HoldingPot || target == Orchard.Target && !Can.Selected && !Orchard.Shaking)
             CancelChoice();
         if (!PageOwner) Pressed?.Invoke(target.Id);
         _gesture.Begin(target, now, _camera.View);
@@ -628,6 +629,7 @@ public partial class PointerRouter : Node
 
     private void EndCapture()
     {
+        if (_apple!=0) Basket?.HoldFlight(_apple,false);
         _resumed = false;
         if (Pages?.HoldingInTransit == false) Pages.EndEdge();
         Pages?.CancelSwipe();

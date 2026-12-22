@@ -66,6 +66,31 @@ public sealed class Orchard
         return id;
     }
 
+    // Each id corresponds to one slot in order. An empty id means direct to basket.
+    public Guid[] Detach(TreeKind tree, ShakeResult result) =>
+        Detach(tree,result,Enumerable.Range(0,_left[(int)tree].Length).ToArray());
+
+    public Guid[] Detach(TreeKind tree, ShakeResult result, ReadOnlySpan<int> slots)
+    {
+        if (result.Count<=0) return [];
+        var ids = new Guid[Math.Min(4,result.Count)];
+        int n = 0;
+        foreach (int slot in slots)
+        {
+            if ((uint)slot >= _left[(int)tree].Length || Remaining(tree,slot)>0) continue;
+            var id = Pick(tree,slot);
+            if (id!=Guid.Empty)
+            {
+                // A safe rest position exists even before the view refines it against obstacles.
+                _stock.Settle(id,Location.Orchard,new((tree==TreeKind.Apple ? -1 : 1)*(1+slot*.38f),0));
+                _stock.Protect(id,FruitUse.InAction);
+            }
+            ids[n++] = id;
+            if (n==ids.Length) break;
+        }
+        return n==ids.Length ? ids : ids[..n];
+    }
+
     public WaterResult Water(TreeKind tree)
     {
         if (!Enum.IsDefined(tree) || _can.State.Site != GardenSite.Orchard || !_can.Spend())
