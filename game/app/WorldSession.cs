@@ -13,6 +13,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private WorldClock _clock = null!;
     internal CareDay Care { get; private set; } = null!;
     internal LaunchState Launch { get; } = new();
+    internal DraftSnapshot? Draft { get; set; }
     internal bool AudioPending { get; private set; }
     internal WorldSnapshot State => _state;
 
@@ -105,6 +106,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (!CanCapture) throw new InvalidOperationException("No valid revision remains.");
         var source = Launch.CanSave ? Sample() : Launch.Mode == EntryMode.Start && AudioPending
             ? _state : throw new InvalidOperationException("Presentation cannot publish a world.");
+        if (Launch.CanSave) Draft = _current!.Easel.CaptureDraft();
         AudioPending = false;
         return _state = source with { Revision = _state.Revision + 1 };
     }
@@ -113,11 +115,12 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     {
         var world = _current ?? throw new InvalidOperationException("No stage is attached.");
         // The travelling pose is relative to the moving camera, never a saved landing.
+        var link = world.Easel.Link;
         var cup = new CupSnapshot(world.Water.Remaining, null, world.KitchenFood.Cup.Sink!.Docked);
         if (world.Travel.InTransit || world.Travel.Moving || world.Active != world.Layout.Resolve(world.Travel.Current))
             return _state with
             {
-                ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
+                Draft = link, ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
                 Bed = new(world.Bed.State.LampOn), Route = world.Travel.State,
                 Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
                 Basket = world.Stock.CaptureAtRest() with { Reserved = null }, Cup = cup,
@@ -134,6 +137,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             Fatigue = world.Fatigue,
             Prompts = world.Prompts.State,
             Route = world.Travel.State,
+            Draft = link,
             Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen,
             Mode = mode,
             Position = new(position.X, position.Z),
@@ -194,6 +198,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         hand.Bind(world);
         if (snapshot != null)
         {
+            // Completing an interrupted trip can publish immediately from Travel.Restore.
+            if (snapshot.Draft is { } link) world.Easel.Restore(link,Draft);
             world.Travel.Restore(snapshot.Route, snapshot.Transfer);
             restoring = false;
             world.Bed.Restore(snapshot.Bed);
@@ -201,10 +207,17 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             if (snapshot.Cup.Portions == 0 && !snapshot.Bed.Covered)
                 world.GetNode<HintView>("Wish/View").InviteTap();
             if (snapshot.Mode == MeadowMode.Close) world.Camera.RestoreClose();
+            if (snapshot.Draft?.AtEasel == true) world.Easel.Open();
         }
+        world.Easel.Changed += RecordArt;
         world.Bed.Changed += RecordRoute;
         world.GetNode<WorldHud>("../WorldHud").Bind(world);
         return epoch;
+
+        void RecordArt(SaveReason reason)
+        {
+            if (_epochs.Accepts(epoch) && Launch.CanSave) SaveRequested?.Invoke(reason);
+        }
 
         void RecordRoute()
         {
@@ -258,6 +271,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Garden.Changed -= RecordRoute;
             world.Orchard.Changed -= RecordRoute;
             world.Spring.Changed -= RecordRoute;
+            world.Easel.Changed -= RecordArt;
             world.Bed.Changed -= RecordRoute;
             if (!_epochs.Detach(epoch)) return;
             hand.Unbind();

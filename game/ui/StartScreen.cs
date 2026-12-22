@@ -123,7 +123,7 @@ public partial class StartScreen : CanvasLayer
     internal void Approach(WorldStage world)
     {
         _camera = world.Camera;
-        if (_camera.View.Close)
+        if (_camera.View.Close || world.Easel.Opened)
         {
             SetProcess(false);
             return;

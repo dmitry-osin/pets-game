@@ -105,6 +105,7 @@ internal sealed class WorldHistory(string root)
 
     private void Prune(Guid profile)
     {
+        var expired = new HashSet<Guid>();
         var days = new HashSet<DateOnly>();
         var revisions = new HashSet<long>();
         foreach (var copy in Copies(profile).OrderByDescending(c => c.Revision))
@@ -115,9 +116,26 @@ internal sealed class WorldHistory(string root)
                 ? days.Count < 3 && days.Add(date)
                 : revisions.Count < 3 && revisions.Add(copy.Revision);
             if (keep) continue;
+            if (Directory.Exists(Path.Combine(root,"art")) &&
+                WorldStore.Read(copy.Path).State?.Draft is { } draft) expired.Add(draft.Id);
             File.Delete(copy.Path);
             RemoveEmptyFolder(copy.Path);
         }
+        if (expired.Count != 0) RetireDrafts(profile,expired);
+    }
+
+    private void RetireDrafts(Guid profile, HashSet<Guid> expired)
+    {
+        // Only versions known to belong to retired copies can be released. Never
+        // infer ownership from orphan files or prune through an unreadable index.
+        foreach (var path in Copies(profile).Select(c => c.Path).Prepend(_primary))
+        {
+            if (WorldStore.Read(path).State is not { } state || state.ProfileId != profile) return;
+            if (state.Draft != null) expired.Remove(state.Draft.Id);
+            if (expired.Count == 0) return;
+        }
+        var art = new ArtStore(root);
+        foreach (var id in expired) art.RetireDraft(id);
     }
 
     private static void RemoveEmptyFolder(string path)

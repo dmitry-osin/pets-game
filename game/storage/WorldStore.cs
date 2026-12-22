@@ -7,7 +7,7 @@ namespace Pets.Storage;
 internal enum WriteResult { Failed, Closed, Invalid, Conflict, Success }
 internal enum WriteStage { Created, Written, Flushed, BeforePublish }
 internal readonly record struct OpenResult(LoadStatus Status, WorldStore? Store = null, WorldSnapshot? State = null,
-    bool Recovered = false);
+    bool Recovered = false, DraftSnapshot? Draft = null, bool ArtUnavailable = false);
 
 internal sealed class WorldStore : IDisposable
 {
@@ -15,12 +15,14 @@ internal sealed class WorldStore : IDisposable
     private readonly object _gate = new();
     private readonly string _primary;
     private readonly WorldHistory _history;
+    internal ArtStore Art { get; }
     private WorldLease? _lease;
     private WorldSnapshot? _published;
 
     private WorldStore(string primary, WorldLease lease, WorldSnapshot? state, WorldHistory history)
     {
         _primary = primary;
+        Art = new ArtStore(Path.GetDirectoryName(primary)!);
         _history = history;
         _lease = lease;
         _published = state;
@@ -41,8 +43,10 @@ internal sealed class WorldStore : IDisposable
             if (result.Status is not (LoadStatus.Empty or LoadStatus.Success)) return result;
 
             var store = new WorldStore(primary, lease, result.State, history);
+            var link = result.State?.Draft;
+            var draft = link == null ? null : store.Art.ReadDraft(link.Id);
             lease = null; // Ownership passes to the store only on a successful open.
-            return result with { Store = store };
+            return result with { Store = store, Draft = draft, ArtUnavailable = link != null && draft == null };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -78,7 +82,11 @@ internal sealed class WorldStore : IDisposable
     internal WriteResult Commit(WorldSnapshot state, Action<WriteStage, string>? checkpoint)
         => Commit(state, DateOnly.FromDateTime(DateTime.Now), checkpoint);
 
-    internal WriteResult Commit(WorldSnapshot state, DateOnly localDate, Action<WriteStage, string>? checkpoint = null)
+    internal WriteResult CommitDraft(WorldSnapshot state, DraftSnapshot? draft, DateOnly? date = null) =>
+        Commit(state,date ?? DateOnly.FromDateTime(DateTime.Now),null,draft);
+
+    internal WriteResult Commit(WorldSnapshot state, DateOnly localDate, Action<WriteStage, string>? checkpoint = null,
+        DraftSnapshot? draft = null)
     {
         lock (_gate)
         {
@@ -90,6 +98,12 @@ internal sealed class WorldStore : IDisposable
 
             try
             {
+                if (state.Draft is { } link && _published?.Draft?.Id != link.Id)
+                {
+                    if (draft == null || draft.Id != link.Id) return WriteResult.Invalid;
+                    var result = Art.PutDraft(draft);
+                    if (result != WriteResult.Success) return result;
+                }
                 _history.Prepare(_published, state, localDate);
                 Publish(_primary, state, _published != null, checkpoint);
                 _published = state;

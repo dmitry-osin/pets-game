@@ -103,7 +103,7 @@ public static class WorldCodec
                         time.TryGetDouble(out double seconds) && WorldClock.PhaseAt(seconds) == DayPhase.Evening;
                     upgraded["Bed"] = JsonSerializer.SerializeToNode(new BedState(LampOn: lamp), Options);
                 }
-                else
+                else if (version < 15)
                 {
                     if (upgraded["Bed"] is not JsonObject bed || bed.ContainsKey("Stage") ||
                         bed["Covered"] is not JsonValue cover || !cover.TryGetValue<bool>(out bool covered))
@@ -115,9 +115,11 @@ public static class WorldCodec
                     }
                     bed["Stage"] = (int)(covered ? NightStage.Settling : NightStage.Awake);
                 }
+                if (upgraded["Draft"] != null) return new(ReadStatus.Invalid);
+                upgraded["Draft"] = null;
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
                 // v13/14 let a child select an item while tucked in. Keep it at its saved place.
-                if (state is { Bed.Covered: true, Choice: not MeadowChoice.None })
+                if (version < 15 && state is { Bed.Covered: true, Choice: not MeadowChoice.None })
                 {
                     if (state.Route is not { Valid: true } || !state.ValidFood()) return new(ReadStatus.Invalid);
                     state = state with { Choice = MeadowChoice.None };

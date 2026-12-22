@@ -6,6 +6,9 @@ namespace Pets;
 public partial class PaintPalette : Control
 {
     private TextureButton _back = null!;
+    private bool _canUndo, _canRedo;
+    private float _spark;
+    private Vector2 _where;
     private int _brush = 1;
     private Ink _paint = Ink.Red;
     internal PaintTool Tool { get; private set; } = new();
@@ -16,6 +19,7 @@ public partial class PaintPalette : Control
 
     public override void _Ready()
     {
+        SetProcess(false);
         _back = GetNode<TextureButton>("Back");
         Resized += Arrange;
         Arrange();
@@ -29,6 +33,8 @@ public partial class PaintPalette : Control
 
     public Vector2 ToolPoint(int index)
     {
+        if (index is 15 or 16)
+            return new(Size.X*.88f + (index == 15 ? -.56f : .56f)*Unit,Size.Y*.264f);
         float offset = index < 3 ? -.18f : index < 11 ? 0 : .18f;
         if (index == 14) offset = .94f;
         return new(Size.X * .5f + Unit * (index - 7.35f + offset), Size.Y * .912f);
@@ -36,12 +42,43 @@ public partial class PaintPalette : Control
 
     internal int Hit(Vector2 point)
     {
+        for (int i=15; i<=16; i++)
+            if (point.DistanceTo(ToolPoint(i)) < Unit*.55f) return i;
         for (int i = 0; i < 14; i++)
         {
             var d = (point - ToolPoint(i)).Abs();
             if (d.X <= Unit * .5f && d.Y <= Unit * .8f) return i;
         }
         return -1;
+    }
+
+    internal void Restore(DraftSnapshot draft)
+    {
+        _brush = draft.Brush.Size;
+        _paint = draft.Brush.Ink;
+        Tool = draft.Tool;
+        QueueRedraw();
+    }
+
+    internal void Arrows(bool undo, bool redo)
+    {
+        _canUndo = undo;
+        _canRedo = redo;
+        QueueRedraw();
+    }
+
+    internal void Spark(Vector2 where)
+    {
+        _where = where;
+        _spark = .44f;
+        SetProcess(true);
+    }
+
+    public override void _Process(double delta)
+    {
+        _spark = Mathf.Max(0,_spark-(float)delta);
+        if (_spark == 0) SetProcess(false);
+        QueueRedraw();
     }
 
     internal void Choose(int index)
@@ -55,6 +92,9 @@ public partial class PaintPalette : Control
     public override void _Draw()
     {
         float u = Unit;
+        Arrow(ToolPoint(15),1,_canUndo);
+        Arrow(ToolPoint(16),-1,_canRedo);
+        if (_spark > 0) Glitter();
         var a = ToolPoint(0);
         var b = ToolPoint(13);
         void Board(float y, float thickness, string color)
@@ -83,6 +123,37 @@ public partial class PaintPalette : Control
                 Brush(this, center + new Vector2(-.21f, selected ? .29f : .52f) * u, u, i, CanvasView.Colors[(int)_paint]);
             else
                 Sponge(this, center + Vector2.Up * (selected ? .14f * u : 0), u, i - 11);
+        }
+    }
+
+    private void Arrow(Vector2 center, float sign, bool enabled)
+    {
+        float u = Unit;
+        Color Tone(string hex) => new(new Color(hex), enabled ? 1f : .34f);
+        Vector2 At(float x,float y) => center + u * new Vector2(sign*x,y);
+        DrawCircle(At(0,.045f),u*.494f,Tone("67301d"),true,-1,true);
+        DrawCircle(center,u*.49f,Tone("ffdb82"),true,-1,true);
+        DrawCircle(center,u*.435f,Tone("c67430"),true,-1,true);
+        DrawCircle(At(0,-.045f),u*.39f,Tone("df9146"),true,-1,true);
+        var arrow = new Vector2[] { At(-.34f,-.09f),At(-.075f,-.332f),At(-.075f,-.18f),
+            At(.082f,-.18f),At(.21f,-.13f),At(.29f,-.03f),At(.306f,.12f),At(.253f,.265f),
+            At(.18f,.128f),At(.109f,.07f),At(.015f,.046f),At(-.075f,.046f),At(-.075f,.165f) };
+        DrawColoredPolygon(arrow,Tone("7e3a1c"));
+        for (int i=0; i<arrow.Length; i++) arrow[i] -= Vector2.Down*u*.043f;
+        DrawColoredPolygon(arrow,Tone("fffdd6"));
+    }
+
+    private void Glitter()
+    {
+        float t = 1-_spark/.44f;
+        for (int i=0; i<7; i++)
+        {
+            var point = _where + Vector2.FromAngle(i*Mathf.Tau/7)*Unit*(.13f+t*.54f);
+            var ray = Vector2.Up * Unit * .094f * Mathf.Sin(Mathf.Pi*t);
+            var color = new Color(new Color("ffbf24"), 1-t);
+            DrawLine(point-ray,point+ray,color,3,true);
+            ray = ray.Orthogonal()*.7f;
+            DrawLine(point-ray,point+ray,color,3,true);
         }
     }
 

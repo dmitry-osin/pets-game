@@ -19,6 +19,14 @@ project/assembly_name="Pets"
 
 [input]
 
+undo_stroke={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"ctrl_pressed":true,"keycode":90)]
+}
+redo_stroke={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"ctrl_pressed":true,"keycode":89)]
+}
 primary={
 "deadzone": 0.5,
 "events": [Object(InputEventMouseButton,"button_index":1)]

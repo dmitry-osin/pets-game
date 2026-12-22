@@ -25,6 +25,58 @@ public partial class Easel : Node3D
     public bool Drawing => _stroke != null;
     public bool Delighted => _joy > 0;
     public int Actions { get; private set; }
+    internal event System.Action<SaveReason>? Changed;
+    private System.Guid _unavailable;
+    internal DraftReference? Link
+    {
+        get
+        {
+            var id = _canvas.Version == System.Guid.Empty ? _unavailable : _canvas.Version;
+            return id == System.Guid.Empty ? null : new(id, Opened && !_leaving);
+        }
+    }
+
+    internal DraftSnapshot? CaptureDraft() =>
+        _canvas.Version == System.Guid.Empty ? null : _canvas.History.Capture();
+
+    internal void Restore(DraftReference link, DraftSnapshot? draft)
+    {
+        if (draft != null)
+        {
+            _canvas.Restore(draft);
+            Actions = draft.Cursor + (draft.Basis.Length == 0 ? 0 : 1);
+            _palette.Restore(draft);
+            UpdateArrows();
+        }
+        else _unavailable = link.Id;
+    }
+
+    private void UpdateArrows() => _palette.Arrows(_canvas.History.Cursor > 0, _canvas.History.CanRedo);
+
+    private void Navigate(bool redo)
+    {
+        if (Drawing || !(redo ? _canvas.History.Redo() : _canvas.History.Undo())) return;
+        Actions += redo ? 1 : -1;
+        _canvas.Refresh();
+        UpdateArrows();
+        var runs = _canvas.History.LastChange!.Runs;
+        var index = runs[runs.Length/2].Start;
+        var uv = new Vector2(index % CanvasView.Width, index / CanvasView.Width) /
+            new Vector2(CanvasView.Width,CanvasView.Height);
+        var rect = PaperRect();
+        _palette.Spark(rect.Position + rect.Size * uv);
+        Changed?.Invoke(SaveReason.Result);
+    }
+
+    internal void ClearConfirmed()
+    {
+        Finish();
+        _canvas.History.ClearConfirmed();
+        Actions = 0;
+        _canvas.Refresh();
+        UpdateArrows();
+        Changed?.Invoke(SaveReason.Result);
+    }
     internal PaintTool Tool => _palette.Tool;
     internal Vector3 Floor => _origin.Origin;
     internal TrailSnapshot? FloorPose => _pose;
@@ -73,6 +125,9 @@ public partial class Easel : Node3D
         _leaving = false;
         _gaze.ArtAim = new Vector2(-.65f, .22f);
         Opened = true;
+        if (_unavailable == System.Guid.Empty && _canvas.Version == System.Guid.Empty)
+            _canvas.History.Capture();
+        Changed?.Invoke(SaveReason.Burst);
         SetProcess(true);
     }
 
@@ -81,6 +136,7 @@ public partial class Easel : Node3D
         if (!Opened || _leaving) return;
         Finish();
         _leaving = true;
+        Changed?.Invoke(SaveReason.Burst);
         _tools.Hide();
         _lastMark = null;
         _gaze.ArtAim = null;
@@ -164,7 +220,13 @@ public partial class Easel : Node3D
             Finish();
             return true;
         }
-        if (!ReadyToPaint || input is not InputEventMouse mouse) return false;
+        if (!ReadyToPaint) return false;
+        if (input.IsActionPressed("undo_stroke") || input.IsActionPressed("redo_stroke"))
+        {
+            Navigate(input.IsActionPressed("redo_stroke"));
+            return true;
+        }
+        if (input is not InputEventMouse mouse) return false;
         var point = mouse.Position;
         var rect = PaperRect();
         var uv = (point - rect.Position) / rect.Size;
@@ -179,7 +241,13 @@ public partial class Easel : Node3D
             int index = _palette.Hit(point);
             if (index >= 0)
             {
-                _palette.Choose(index);
+                if (index >= 15) Navigate(index == 16);
+                else
+                {
+                    _palette.Choose(index);
+                    _canvas.History.Choose(Tool);
+                    Changed?.Invoke(SaveReason.Burst);
+                }
                 return true;
             }
             if (!rect.HasPoint(point)) return false;
@@ -206,6 +274,7 @@ public partial class Easel : Node3D
             _canvas.Mark(Tool, stroke[Mathf.Max(0, i - 1)], stroke[i]);
             _lastMark = CanvasView.UV(stroke[i]);
         }
+        if (stroke.Count != first) Changed?.Invoke(SaveReason.Burst);
     }
 
     private void Finish()
@@ -214,7 +283,10 @@ public partial class Easel : Node3D
         var result = _stroke.End();
         _stroke = null;
         if (result.Points.Length == 0) return;
+        _canvas.History.Push(result);
         Actions++;
+        UpdateArrows();
+        Changed?.Invoke(SaveReason.Burst);
         _joy = .7f;
         _face.React("Smile");
         if (_voiceDelay > 0) return;

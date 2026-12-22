@@ -19,7 +19,7 @@ public partial class SaveCoordinator : Node
     private double _sampleAt;
     private MenuAction _leaving;
     internal event System.Action? StartReady;
-    private bool _retrying;
+    private bool _retrying, _artReported;
     internal bool LoadFailed { get; private set; }
     internal bool Blocked => LoadFailed || _leaving != MenuAction.None || _notice?.Visible == true;
     private static double Now => Time.GetTicksMsec() / 1000.0;
@@ -46,10 +46,22 @@ public partial class SaveCoordinator : Node
         }
 
         _session = session;
-        _queue = new WriteQueue(_store.Commit);
+        _session.Draft = opened.Draft;
+        _queue = new WriteQueue((state,draft) => _store.CommitDraft(state,draft));
         _session.SaveRequested += Request;
-        _pause.GetNode<Label>("Panel/Settings/Recovered").Visible = opened.Recovered;
+        var notice = _pause.GetNode<Label>("Panel/Settings/Recovered");
+        notice.Visible = opened.Recovered;
+        if (opened.ArtUnavailable) ReportArt();
         SetProcess(true);
+    }
+
+    private void ReportArt()
+    {
+        _artReported = true;
+        var notice = _pause.GetNode<Label>("Panel/Settings/Recovered");
+        notice.Text = (notice.Visible ? "Мир восстановлен. " : "") +
+            "Взрослым. Не удалось открыть рисунок. Его файлы сохранены.";
+        notice.Visible = true;
     }
 
     private void StopSaving(LoadStatus status)
@@ -79,7 +91,8 @@ public partial class SaveCoordinator : Node
             StopSaving(LoadStatus.Invalid);
             return;
         }
-        _write = _queue!.Enqueue(_session.Capture());
+        var state = _session.Capture();
+        _write = _queue!.Enqueue(state, _session.Draft);
         _schedule.Submitted();
     }
 
@@ -122,6 +135,7 @@ public partial class SaveCoordinator : Node
 
     public override void _Process(double delta)
     {
+        if (!_artReported && _store?.Art.Unavailable == true) ReportArt();
         if (_write is { IsCompleted: true } completed)
         {
             _write = null;

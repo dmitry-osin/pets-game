@@ -78,7 +78,8 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
     SessionStart Pet, MeadowMode Mode, MeadowPoint Position, TrailSnapshot? Trail, MeadowPoint Ball,
     PantrySnapshot Basket, CupSnapshot Cup, MeadowChoice Choice, bool Ate, bool Drank)
 {
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
+    public DraftReference? Draft { get; init; }
     public BedState Bed { get; init; }
     public PromptState Prompts { get; init; }
     public double Fatigue { get; init; }
@@ -102,6 +103,8 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
     public bool IsValid() => Version == CurrentVersion && Revision is >= 0 and < long.MaxValue &&
         ProfileId != Guid.Empty && DaysLived >= 0 && Pet == SessionStart.New() &&
         double.IsFinite(ActiveSeconds) && ActiveSeconds >= 0 && Route is { Valid: true } &&
+        (Draft == null || Draft.Id != Guid.Empty && (!Draft.AtEasel ||
+            Mode == MeadowMode.Explore && !Route.InTransit && Route.Origin.Place == Location.Studio)) &&
         Fatigue is >= 0 and <= Energy.Limit &&
         Prompts.Valid(ActiveSeconds, Drank, Ate) && Bed.Valid(this) &&
         (Mode != MeadowMode.Greeting || !HouseSeen && Route == RouteSnapshot.Initial) &&
