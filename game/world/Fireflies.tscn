@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://cmbmjmt51pehk" path="res://world/Fireflies.cs" id="swarm"]
+[ext_resource type="PackedScene" uid="uid://nmwjeeoji50" path="res://garden/firefly.glb" id="beetle"]
+[ext_resource type="Script" uid="uid://ckaiqt15rhgp8" path="res://world/FireflyTrail.cs" id="trail"]
+
+[sub_resource type="Shader" id="light"]
+code = "shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+instance uniform float brightness = 1.0;
+void fragment() {
+    vec2 p = (UV - vec2(.5)) * 2.0;
+    float r = length(p);
+    float halo = pow(max(1.0-r, 0.0), 2.6);
+    float star = pow(max(0.,1.-min(abs(p.x),abs(p.y))*17.), 3.) * halo;
+    ALBEDO = vec3(1.,.61,.045) * halo + vec3(1.,.91,.54) * star;
+    ALPHA = brightness;
+}"
+
+[sub_resource type="ShaderMaterial" id="aura"]
+shader = SubResource("light")
+
+[sub_resource type="QuadMesh" id="halo"]
+material = SubResource("aura")
+size = Vector2(1.25, 1.25)
+
+[node name="Fireflies" type="Node3D"]
+visible = false
+script = ExtResource("swarm")
+
+[node name="Firefly0" parent="." instance=ExtResource("beetle")]
+
+[node name="Halo" type="MeshInstance3D" parent="Firefly0"]
+cast_shadow = 0
+mesh = SubResource("halo")
+
+[node name="Firefly1" parent="." instance=ExtResource("beetle")]
+
+[node name="Halo" type="MeshInstance3D" parent="Firefly1"]
+cast_shadow = 0
+mesh = SubResource("halo")
+
+[node name="Firefly2" parent="." instance=ExtResource("beetle")]
+
+[node name="Halo" type="MeshInstance3D" parent="Firefly2"]
+cast_shadow = 0
+mesh = SubResource("halo")
+
+[node name="Trail" type="Node2D" parent="."]
+script = ExtResource("trail")

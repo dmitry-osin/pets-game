@@ -52,7 +52,7 @@ public partial class Loupe : CanvasLayer
         bool close = _camera.View.Close;
         if (_camera.Stroking)
             _afterStroke = true;
-        if (_world.Bed.Busy || !_camera.Available || _world.Garden.Choosing || _world.Spring.Can.Selected ||
+        if (_world.Fireflies.Engaged || _world.Bed.Busy || !_camera.Available || _world.Garden.Choosing || _world.Spring.Can.Selected ||
             _basket?.Choosing == true || _feeding?.Busy == true)
             _rest = 0;
         else

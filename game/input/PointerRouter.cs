@@ -39,6 +39,8 @@ public partial class PointerRouter : Node
     private bool _holdingCup;
     private int _apple;
     private SpringView _spring = null!;
+    private Fireflies Flies => _spring.World.Fireflies;
+    internal bool WatchingFirefly => Flies.Watching;
     private BedView Bed => _spring.World.Bed;
     private OrchardView Orchard => _spring.World.Orchard;
     private PotGarden Garden => _spring.World.Garden;
@@ -150,6 +152,8 @@ public partial class PointerRouter : Node
     {
         var fruit = _camera.View.Close ? default : Basket?.Pick(point) ?? default;
         var hit = _picker.Pick(point, Selected, out ground, fruit);
+        if (WideView && !Choosing && hit.Kind is not (TargetKind.Leaf or TargetKind.Object) &&
+            Flies.Hit(point) is { } fly) return fly;
         if (WideView && hit.Kind is not (TargetKind.Object or TargetKind.Leaf) &&
             Orchard.Hit(point) && !Can.Hit(point)) return Orchard.Target;
         if (WideView && Garden.Hit(point) &&
@@ -202,7 +206,7 @@ public partial class PointerRouter : Node
 
     private Target VisibleTarget(Target hit)
     {
-        if (hit.Kind == TargetKind.Object && hit.Id != _ball?.GetInstanceId() && hit != Can.Target &&
+        if (hit.Kind == TargetKind.Object && !Flies.Owns(hit.Id) && hit.Id != _ball?.GetInstanceId() && hit != Can.Target &&
             hit != _feeding?.Cup.Target && hit != _feeding?.BedCup?.Target && Basket?.IsBowl(hit) != true && (Basket?.Identify(hit) ?? 0) == 0)
             return default;
         return hit;
@@ -241,7 +245,7 @@ public partial class PointerRouter : Node
         }
         Bed.StopApproach();
         if (Bed.State.Selected && target.Kind != TargetKind.Leaf && !Bed.Owns(target)) Bed.Cancel();
-        if (!Bed.Owns(target)) Pages?.BeginSwipe(target.Kind, mouse.Position, PageFree);
+        if (!Bed.Owns(target) && !Flies.Owns(target.Id)) Pages?.BeginSwipe(target.Kind, mouse.Position, PageFree);
         PageOwner = Pages?.Tracking == true;
 
         var size = GetViewport().GetVisibleRect().Size;
@@ -273,6 +277,7 @@ public partial class PointerRouter : Node
         if (target == Garden.Target && !Garden.HoldingPot || target == Orchard.Target && !Can.Selected && !Orchard.Shaking)
             CancelChoice();
         if (!PageOwner) Pressed?.Invoke(target.Id);
+        Flies.Press(target.Id, mouse.Position);
         _gesture.Begin(target, now, _camera.View);
         if (target.Id == _ball?.GetInstanceId())
         {
@@ -368,6 +373,12 @@ public partial class PointerRouter : Node
             sink.Splash();
         bool carrying = _gesture.Carrying;
         CurrentIntent = _gesture.Advance(now, _press.DistanceTo(point) * _scale, released);
+        if (Flies.Held)
+        {
+            Flies.Guide(point, _gesture.Moved, released);
+            if (released) EndCapture();
+            return;
+        }
         if (Pages?.Tracking == true)
         {
             int direction = Pages.Drag(point, released);
@@ -666,6 +677,7 @@ public partial class PointerRouter : Node
         if (!_gesture.Active)
             return;
 
+        if (Flies.Held) Flies.Release();
         Bed.Cancel();
         Garden.Cancel();
         Orchard.Cancel();

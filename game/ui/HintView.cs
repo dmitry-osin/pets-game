@@ -216,7 +216,7 @@ public partial class HintView : Control
 
     private bool Busy(WishKind? offer)
     {
-        if (_world.Bed.Busy || !_pointer.PageFree || _pointer.CapturedId != 0 || _food?.Busy == true || _ball?.IsHeld == true ||
+        if (_world.Fireflies.Engaged || _world.Bed.Busy || !_pointer.PageFree || _pointer.CapturedId != 0 || _food?.Busy == true || _ball?.IsHeld == true ||
             _world.Water.Returning || _cup?.Sink?.Running == true || _world.Spring.Running ||
             _world.Travel.InTransit || _world.Orchard.Shaking || _world.Spring.Life.Watching)
             return true;

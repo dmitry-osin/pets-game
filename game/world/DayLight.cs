@@ -15,6 +15,7 @@ public partial class DayLight : Node
     private Node3D _cottage = null!;
     private StandardMaterial3D _glass = null!, _sky = null!;
     private readonly OmniLight3D[] _lamps = new OmniLight3D[3];
+    private Fireflies _flies = null!;
     private DayPhase? _phase;
     private float _invitation;
     private Sky? _last;
@@ -38,6 +39,7 @@ public partial class DayLight : Node
     public override void _Ready()
     {
         var world = GetParent<WorldStage>();
+        _flies = world.Fireflies;
         var meadow = world.GetNode<Meadow>("Meadow");
         _sun = meadow.GetNode<DirectionalLight3D>("Sun");
         _bounce = meadow.GetNode<DirectionalLight3D>("Bounce");
@@ -75,6 +77,7 @@ public partial class DayLight : Node
     {
         if (mode == WorldMode.Replay) activeSeconds = 0;
         var phase = WorldClock.PhaseAt(activeSeconds);
+        _flies.SetEvening(phase == DayPhase.Evening && mode is not (WorldMode.Start or WorldMode.Replay));
         bool crossed = _phase.HasValue && _phase != phase && phase == DayPhase.Evening;
         if (_phase != phase)
         {

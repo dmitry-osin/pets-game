@@ -215,6 +215,7 @@ public partial class WorldMap : CanvasLayer
 
     private void Present()
     {
+        _world.Fireflies.Clear();
         _previous = _world.ProcessMode;
         ProcessMode = ProcessModeEnum.Pausable;
         _world.ProcessMode = ProcessModeEnum.Disabled;

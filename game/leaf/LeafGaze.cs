@@ -18,6 +18,8 @@ public partial class LeafGaze : Node
     internal void Splash() => _splashTime = .56f;
 
     internal Vector3 Nose => _nose.GlobalPosition;
+    internal Vector3? Firefly { get; set; }
+    internal int Perched { get; set; } = -1;
     internal Vector3? GardenTarget { get; set; }
     public bool WatchingGarden => GardenTarget.HasValue;
     internal Vector3? BallTarget { get; set; }
@@ -114,7 +116,7 @@ public partial class LeafGaze : Node
         float distance = offset?.Length() ?? float.PositiveInfinity;
         float interest = (1 - Mathf.SmoothStep(1.35f, 2.45f, distance))
             * (1 - Mathf.SmoothStep(1.2f, 2.8f, _still));
-        if (BasketAim.HasValue || FruitAim.HasValue || BallTarget.HasValue)
+        if (BasketAim.HasValue || FruitAim.HasValue || BallTarget.HasValue || Firefly.HasValue)
             interest = 1;
         else
             UpdateCues(distance, interest, dt);
@@ -143,7 +145,20 @@ public partial class LeafGaze : Node
             float side = GetViewport().GetCamera3D().GlobalBasis.X.Dot(_nose.GlobalBasis.X.Normalized());
             aim = new Vector2(PageLook * side, Mathf.Abs(PageLook) * 0.28f);
         }
+        if (Firefly is Vector3 bug)
+        {
+            aim = Perched switch
+            {
+                0 => new(0, -.35f),
+                1 => new(.5f, .95f),
+                2 => new(-.5f, .95f),
+                _ => Track(bug)
+            };
+        }
         float quick = 1 - Mathf.Exp(-15 * dt);
+        _face.Converge = Mathf.Lerp(_face.Converge, Perched == 0 ? .9f : 0, quick);
+        float wiggle = .18f * Mathf.Sin(22 * _still);
+        _pose.Wiggle = new(Perched == 1 ? wiggle : 0, Perched == 2 ? wiggle : 0);
         _eyeTarget = _eyeTarget.MoveToward(aim, 7 * dt);
         _face.Look = _face.Look.Lerp(_eyeTarget, quick);
         _face.Interest = Mathf.Lerp(_face.Interest, interest, quick);
@@ -152,7 +167,7 @@ public partial class LeafGaze : Node
         float twitch = Mathf.Sin(29 * _splashTime) * _splashTime;
         _pose.Alert = _face.Interest + 1.8f * twitch;
         float follow = 1 - Mathf.Exp(-5 * dt);
-        float lead = Mathf.SmoothStep(0.08f, 0.23f, _attending);
+        float lead = Firefly.HasValue ? 1 : Mathf.SmoothStep(0.08f, 0.23f, _attending);
         _pose.Aim = _pose.Aim.Lerp(aim * Mathf.Lerp(1, lead, interest), follow);
         _pose.Lift = Mathf.Lerp(_pose.Lift, interest * lead, follow);
         _pose.Sniff = _face.Sniff;
@@ -214,7 +229,7 @@ public partial class LeafGaze : Node
     // Applied after locomotion. Godot restores the base pose between evaluations.
     private partial class LookPose : SkeletonModifier3D
     {
-        public Vector2 Feelers;
+        public Vector2 Feelers, Wiggle;
         public float Alert;
         public Vector2 Aim;
         public float Lift;
@@ -241,8 +256,8 @@ public partial class LeafGaze : Node
             var tilt = new Vector3(-0.13f * DrinkLift - 0.15f * Aim.Y - 0.06f * Lift, 0.10f * Aim.X, 0.37f * Aim.X + Shake);
             Rotate(rig, _skull, tilt);
             var flick = new Vector3(0.2f * Alert - 0.12f * Feelers.Y, 0.3f * Feelers.X, 0);
-            Rotate(rig, _left, flick + Vector3.Up * (0.12f * Alert));
-            Rotate(rig, _right, flick - Vector3.Up * (0.12f * Alert));
+            Rotate(rig, _left, flick + Vector3.Back * Wiggle.X + Vector3.Up * (0.12f * Alert));
+            Rotate(rig, _right, flick + Vector3.Back * Wiggle.Y - Vector3.Up * (0.12f * Alert));
         }
 
         private static void Rotate(Skeleton3D rig, int bone, Vector3 angles) =>

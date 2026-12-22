@@ -26,6 +26,7 @@ public partial class WorldStage : Node3D
     internal LocationView Active { get; private set; } = null!;
     internal Node3D Pet { get; private set; } = null!;
     internal MeadowCamera Camera { get; private set; } = null!;
+    internal Fireflies Fireflies { get; private set; } = null!;
     internal PointerRouter Pointer { get; private set; } = null!;
     internal MeadowAudio Audio { get; private set; } = null!;
     internal TravelDirector Travel { get; private set; } = null!;
@@ -43,6 +44,7 @@ public partial class WorldStage : Node3D
         {
             if (Travel.Moving) return Occupation.Move;
             if (PantryPanel.Visible) return Occupation.Normal;
+            if (Fireflies.Watching) return Occupation.Watch;
             var current = _activity.CurrentOccupation;
             return Bed.State.InBed && current == Occupation.Normal ? Occupation.Rest : current;
         }
@@ -85,6 +87,7 @@ public partial class WorldStage : Node3D
         Transfer = new(this);
         Pet = GetNode<Node3D>("Target");
         Camera = GetNode<MeadowCamera>("Camera");
+        Fireflies = GetNode<Fireflies>("Fireflies");
         Pointer = GetNode<PointerRouter>("PointerRouter");
         Audio = GetNode<MeadowAudio>("MeadowAudio");
         Travel = GetNode<TravelDirector>("Travel");
@@ -179,6 +182,7 @@ public partial class WorldStage : Node3D
     private void ReleaseInteraction()
     {
         Pointer.Interrupt();
+        Fireflies.Clear();
         Bed.Leave();
         _play.Unbind();
         Active.Ball?.Settle();

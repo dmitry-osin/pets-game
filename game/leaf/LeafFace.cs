@@ -73,6 +73,7 @@ public partial class LeafFace : Node
     private float _restLids, _yawn;
     internal float Contentment, Laugh, Squint, Wrinkle;
     internal Vector2 TipLook;
+    internal float Converge;
     internal Vector2 Look { get; set; }
     internal float Interest { get; set; }
     internal float Sniff { get; private set; }
@@ -136,8 +137,8 @@ public partial class LeafFace : Node
         // offset must collapse with the height of the iris.
         var gaze = Look.Lerp(TipLook, Mathf.Abs(TipLook.Y)) * (1 - wrinkle);
         gaze.Y *= 1 - closed;
-        float left = gaze.X - wrinkle;
-        float right = gaze.X + wrinkle;
+        float left = Mathf.Lerp(gaze.X - wrinkle, -1, Converge);
+        float right = Mathf.Lerp(gaze.X + wrinkle, 1, Converge);
         _leftOut.Set(Mathf.Max(left, 0));
         _leftIn.Set(Mathf.Max(-left, 0));
         _rightIn.Set(Mathf.Max(right, 0));

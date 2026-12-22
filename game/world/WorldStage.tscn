@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://house/House.tscn" id="cutaway"]
 [ext_resource type="PackedScene" path="res://care/PantryPanel.tscn" id="pantry"]
 [ext_resource type="PackedScene" path="res://world/WorldLayout.tscn" id="layout"]
+[ext_resource type="PackedScene" path="res://world/Fireflies.tscn" id="flies"]
 [ext_resource type="PackedScene" path="res://world/DayLight.tscn" id="light"]
 [ext_resource type="PackedScene" path="res://meadow/Meadow.tscn" id="place"]
 [ext_resource type="PackedScene" path="res://meadow/Greeting.tscn" id="greeting"]
@@ -75,6 +76,8 @@ mesh = SubResource("ShadowPlane")
 [node name="Layout" parent="." instance=ExtResource("layout")]
 
 [node name="DayLight" parent="." instance=ExtResource("light")]
+
+[node name="Fireflies" parent="." instance=ExtResource("flies")]
 
 [node name="PointerRouter" type="Node" parent="."]
 script = ExtResource("4_input")

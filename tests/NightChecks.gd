@@ -48,6 +48,10 @@ func exercise(previous: Dictionary) -> void:
         await step(61)
         await frames(15)
         expect("Water")
+        if mode=="late34":
+            await map_to(5)
+            var flies := world.get_node("Fireflies")
+            check(!flies.visible and !flies.is_processing() and !flies.Held and flies.TrailCount==0,"no morning fireflies")
         return
     if stop>0:
         await until_time(stop)

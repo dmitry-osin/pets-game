@@ -153,6 +153,7 @@ public partial class HouseView : CanvasLayer
 
     internal void Show(EntryPath path)
     {
+        _world.Fireflies.Clear();
         _fromMap = false;
         _world.Map.Preview.Refresh(_world.Snapshot());
         _world.Map.Preview.Kitchen(_stage.GetNode<Node3D>("House"));
