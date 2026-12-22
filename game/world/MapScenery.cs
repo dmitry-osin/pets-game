@@ -28,6 +28,7 @@ internal sealed class MapScenery
         _waterfall.GetNode<Node3D>("RightPath").Hide();
         _foam = _waterfall.GetNode<Node3D>("Foam");
         _can = Model(_land, "garden/can", Vector3.Zero, 2.3f);
+        CanView.TintGauge(_can);
         var meadow = stage.GetNode<Node3D>("Meadow");
         var orchard = stage.GetNode<Node3D>("Orchard");
         var pots = stage.GetNode<Node3D>("Pots");
@@ -47,6 +48,8 @@ internal sealed class MapScenery
             props.Position = new(0,0.22f,4.35f);
             if (place == Location.Orchard)
             {
+                // Leave a gap between the pear crown and the cap of the house.
+                props.Position += Vector3.Left*1.52f;
                 // The island is domed. Lift the cloth clear of the grass and keep it inside the rim.
                 var blanket = (Node3D)props.GetNode("Bench").FindChild("Blanket",true,false);
                 blanket.Position += new Vector3(-.72f,.063f,0);
@@ -55,7 +58,7 @@ internal sealed class MapScenery
                 foreach (string name in new[] { "AppleTree", "PearTree" })
                 {
                     var tree = props.GetNode<Node3D>(name);
-                    tree.Position = tree.Position with { X = tree.Position.X * 0.81f };
+                    tree.Position = new(tree.Position.X*.81f,tree.Position.Y,tree.Position.Z-.96f);
                     _trees.Add(tree);
                 }
             }
@@ -65,7 +68,7 @@ internal sealed class MapScenery
         Prop(meadow, "fence", new(0,0.1f,-4.1f), 2.45f);
         Prop(meadow, "bush", new(4.5f,0,-3.3f), 2.45f);
         Prop(meadow, "mushroom", new(-4.4f,0,-3), 2.3f);
-        _ball = Model(meadow,"ball/red_ball",Vector3.Zero,4.3f);
+        _ball = Model(meadow,"ball/red_ball",Vector3.Zero,2.8f);
         _basket = Model(meadow,"care/basket",new(2.7f,0.23f,-1.2f),2.65f);
         _cup = Model(meadow,"care/cup",new(4.41f,0.88f,1.76f),2.85f);
     }
@@ -81,13 +84,14 @@ internal sealed class MapScenery
 
     internal void Refresh(WorldPreview preview)
     {
-        _ball.Position = new(-3.89f+preview.Ball.X*0.38f,2.01f,-0.65f+preview.Ball.Z*0.72f);
-        preview.Kitchen(_house);
+        _ball.Position = new(-2.65f+preview.Ball.X*.58f,1.52f,.58f+preview.Ball.Z*.88f);
+        preview.Furnish(_house);
         for (int i=0; i<4; i++) _pots[i].Render(preview.Garden.At(i));
         _orchard.Render(preview.Orchard);
         preview.FillBasket(_picnic);
         _basket.Visible = !preview.KitchenSeen;
         _cup.Visible = preview.CupAtHome && _basket.Visible && preview.Cup.Portions > 0;
+        if (_cup.Visible) preview.FillCup(_cup);
         if (_basket.Visible) preview.FillBasket(_basket);
         var can = preview.Can;
         _can.Visible = can.Site != GardenSite.Outside && !can.Selected;
@@ -103,7 +107,7 @@ internal sealed class MapScenery
             _can.GetNode<MeshInstance3D>($"Drop{i}").Transparency = i < can.Portions ? 0 : .82f;
             _can.GetNode<Node3D>($"Shine{i}").Visible = i < can.Portions;
         }
-        _can.GetNode<Node3D>("Water").Visible = can.Portions > 0;
+        CanView.SetLevel(_can.GetNode<Node3D>("Water"),can.Portions/(double)WaterFill.Capacity);
     }
 
     internal void Animate(float age)
@@ -133,12 +137,15 @@ internal sealed class MapScenery
         _toys.Orb(_land,"a5cb43",new(0,0.05f,-1),new(20,0.37f,14));
         Path(new(-16,-11),new(-11,-9),new(-8,3));
         Path(new(-16,10),new(-6,13),new(0,5.08f));
-        Path(new(16,6),new(9,11),new(0,5.08f));
+        Path(new(16,6),new(10,2.6f),new(3,3.6f));
         for (int i = -10; i <= 10; i++)
             Tree(i*5, -31+Mathf.Sin(i*2.2f)*3, 1.55f+Mathf.Cos(i)*0.43f);
         for (int side = -1; side <= 1; side+=2)
         for (int i = -4; i <= 5; i++)
-            Tree(side*(27+Mathf.Cos(i*2.8f)*2),i*6.4f,1.28f+0.36f*Mathf.Sin(i*3.5f));
+        {
+            float gap = side < 0 && i is -2 or -1 ? 5 : 0;
+            Tree(side*(27+gap+Mathf.Cos(i*2.8f)*2),i*6.4f,1.28f+0.36f*Mathf.Sin(i*3.5f));
+        }
         for (int i = -7; i <= 7; i++)
         {
             Prop(_land,"bush",new(i*4.4f,0,25.9f+Mathf.Cos(i)*2),3.7f+Mathf.Sin(i));

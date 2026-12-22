@@ -13,14 +13,19 @@ internal sealed class ToySets(Node3D interior)
     private readonly CylinderMesh _disc = new() { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 1, RadialSegments = 32 };
     private readonly Dictionary<string, StandardMaterial3D> _materials = [];
 
-    private MeshInstance3D Shape(Node3D root, Mesh mesh, string tint, Vector3 at, Vector3 size)
+    private StandardMaterial3D Tint(string tint)
     {
         if (!_materials.TryGetValue(tint, out var material))
         {
             material = new() { AlbedoColor = new Color(tint), Roughness = 0.8f };
             _materials.Add(tint, material);
         }
-        var shape = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = at, Scale = size };
+        return material;
+    }
+
+    private MeshInstance3D Shape(Node3D root, Mesh mesh, string tint, Vector3 at, Vector3 size)
+    {
+        var shape = new MeshInstance3D { Mesh = mesh, MaterialOverride = Tint(tint), Position = at, Scale = size };
         root.AddChild(shape);
         return shape;
     }
@@ -35,6 +40,32 @@ internal sealed class ToySets(Node3D interior)
         parent.AddChild(scene);
         scene.Position = at;
         scene.Scale = Vector3.One * scale;
+    }
+
+    private void Trim(Node3D root, Location place)
+    {
+        // A scalloped cloth border beyond the playable floor, in the rug's colours.
+        string colour = place switch
+        {
+            Location.Bedroom => "a9cc6a",
+            Location.Kitchen => "66c9bd",
+            _ => "f5b949"
+        };
+        Box(root,colour,new(0,.001f,5.16f),new(12.59f,.01f,2.7f));
+        Row(Milk,3.83f,.004f,1.25f,1.12f);
+        Row(colour,3.87f,.012f,1.21f,1.04f);
+        Row(Milk,3.55f,.02f,.095f,.095f);
+
+        void Row(string tint, float z, float y, float width, float depth)
+        {
+            var row = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh = _disc, InstanceCount = 13 };
+            var basis = Basis.Identity.Scaled(new(width,.008f,depth));
+            for (int i=0; i<row.InstanceCount; i++)
+                row.SetInstanceTransform(i,new(basis,new((i-6)*.94f,y,z)));
+            root.AddChild(new MultiMeshInstance3D { Multimesh = row, MaterialOverride = Tint(tint),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
     }
 
     public void Furnish(Location place, Node3D root)
@@ -52,6 +83,12 @@ internal sealed class ToySets(Node3D interior)
             {
                 Prop(root, "bush", new(i * 1.65f, 0, -5.3f), 1.25f);
                 Prop(root, "flower", new(i * 1.65f + 0.44f, 0, -2.76f), 0.9f);
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Prop(root, "bush", new(side*5.96f,-.31f,3.86f), 1.14f);
+                Prop(root, "flower", new(side*5.02f,0,3.55f), .89f);
+                Prop(root, "flower", new(side*4.68f,0,3.91f), .62f);
             }
             return;
         }
@@ -82,9 +119,12 @@ internal sealed class ToySets(Node3D interior)
             LightColor = new("ffe3ad"), LightEnergy = 0.72f, OmniRange = 7
         });
         // The front apron extends the dollhouse to the full play depth.
-        for (int i = 0; i < 5; i++)
-            Box(root, i%2 == 0 ? "f5bc7b" : "edac65", new(0,-0.16f,2.01f+i*0.82f), new(10.62f,0.31f,0.819f));
+        for (int i = 0; i < 6; i++)
+            Box(root, i%2 == 0 ? "f4b77a" : "efb271", new(0,-0.16f,2.01f+i*0.82f), new(12.6f,0.31f,0.819f));
+        Trim(root,place);
         float rise = place == Location.Bedroom ? 3.8f : 1.15f;
+        for (int side = -1; side <= 1; side += 2)
+            Prop(root, "tree", new(side*7,-rise,-9.6f), 1.18f);
         Disc(root, Milk, new(0,-rise/2 - 0.1f,0), new(9.4f,rise,9.4f));
         Disc(root, Wood, new(0,-0.28f,0), new(9.86f,0.23f,9.86f));
     }
@@ -188,7 +228,7 @@ internal sealed class ToySets(Node3D interior)
         {
             float spread = Mathf.Sin((i-3)*Mathf.Pi/18);
             float width = 0.38f + 1.03f * spread;
-            return down[i] + new Vector3(0,0.23f*t*t*spread - 0.028f, width*t);
+            return down[i] + new Vector3(0,0.23f*t*t*spread - 0.028f - .1f*(1-Mathf.SmoothStep(6,9,i)), width*t);
         }
         for (int i = 3; i < 21; i++)
         {

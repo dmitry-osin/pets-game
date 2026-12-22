@@ -67,7 +67,7 @@ public partial class Main : Node3D
     private void ShowTitle(WorldStage world)
     {
         _pause.SetPresentation(EntryMode.Start);
-        _start.Present(world, _session.State);
+        _start.Present(world, _session.State, _session.Draft);
     }
 
     private void Choose(bool replay)

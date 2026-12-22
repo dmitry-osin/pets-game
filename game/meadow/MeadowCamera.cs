@@ -167,6 +167,8 @@ public partial class MeadowCamera : Camera3D
             if (Mathf.Abs(_bank-goal)<.001f) _bank = goal;
             Basis = WideBasis;
         }
+        // Give the upper frames headroom without changing the lens or the easel view.
+        offset += new Vector3(0,.96f,-.48f) * _place.Stage.Layout.InteriorBlend;
         Position = Position.Lerp(_home + offset + _pathOffset + new Vector3(0,2.45f,-3.55f)*goal, weight);
     }
 

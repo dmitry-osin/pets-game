@@ -66,6 +66,7 @@ public partial class CanView : Node3D
         _spring = GetParent<SpringView>();
         Model = GetNode<Node3D>("Model");
         _water = Model.GetNode<Node3D>("Water");
+        TintGauge(Model);
         for (int i = 0; i < 4; i++)
         {
             _drops[i] = Model.GetNode<MeshInstance3D>($"Drop{i}");
@@ -81,6 +82,15 @@ public partial class CanView : Node3D
         }
     }
 
+    internal static void TintGauge(Node3D model)
+    {
+        // Treat the water gauge as a small icon even in the blue shadow of the spring.
+        var blue = new StandardMaterial3D { AlbedoColor = new("1068cb"),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        for (int i=0; i<4; i++)
+            model.GetNode<MeshInstance3D>($"Drop{i}").MaterialOverride = blue;
+    }
+
     public void Fill(int portions)
     {
         for (int i = 0; i < 4; i++)
@@ -91,11 +101,13 @@ public partial class CanView : Node3D
         ShowLevel((double)portions / WaterFill.Capacity);
     }
 
-    internal void ShowLevel(double level)
+    internal void ShowLevel(double level) => SetLevel(_water,level);
+
+    internal static void SetLevel(Node3D water, double level)
     {
-        _water.Visible = level > 0;
-        _water.Scale = Vector3.One * (.53f + .44f * (float)level);
-        _water.Position = Vector3.Up * (.653f + .037f * (float)level);
+        water.Visible = level > 0;
+        water.Scale = Vector3.One * (.53f + .44f * (float)level);
+        water.Position = Vector3.Up * (.653f + .037f * (float)level);
     }
 
     internal void Arrive(RoutePoint point)

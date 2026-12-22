@@ -7,7 +7,7 @@ public partial class NightLight : Node3D
     private readonly OmniLight3D _bulb = new()
     {
         Name = "Glow", LightColor = new("ffb24e"), Position = new(0, 1.94f, .52f),
-        OmniRange = 4.1f, ShadowEnabled = false, LightEnergy = 0
+        ShadowEnabled = false, LightEnergy = 0
     };
     private readonly Node3D _stars = new() { Name = "Stars", Visible = false };
     private StandardMaterial3D _spots = null!, _shine = null!;
@@ -26,6 +26,8 @@ public partial class NightLight : Node3D
             _spots.Emission = new("ffd568");
             mushroom.SetSurfaceOverrideMaterial(i, _spots);
         }
+        // Lights do not inherit their range from the scaled-down house.
+        _bulb.OmniRange = 4.1f * GlobalBasis.X.Length();
         AddChild(_bulb);
         AddChild(_stars);
         _shine = new()

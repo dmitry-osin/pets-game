@@ -47,7 +47,8 @@ internal sealed class TreeCrop
         _size = _fruit.Fit(tree == TreeKind.Apple ? .74f : .84f);
         var body = _fruit.GetNode<MeshInstance3D>("Whole");
         _skin = (StandardMaterial3D)body.GetActiveMaterial(0).Duplicate();
-        _ripe = _skin.AlbedoColor;
+        // Keep a ripe pear distinct from green leaves in the warm evening light.
+        _ripe = tree == TreeKind.Pear ? _skin.AlbedoColor.Lerp(Golden,.42f) : _skin.AlbedoColor;
         body.SetSurfaceOverrideMaterial(0,_skin);
     }
 

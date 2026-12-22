@@ -95,7 +95,7 @@ public partial class HouseView : CanvasLayer
             Place("tree", 27, -2, -15, 5);
             for (int i = 0; i < 6; i++)
             {
-                Place("bush", 12 + 3*i, -0.8f, -4, 3.8f);
+                Place("bush", 14.5f + 3*i, -0.8f, -5, 3.8f);
                 Place("flower", 11.7f + 2.4f*i, -0.46f, 4 + i%2, 2.6f);
             }
         }
@@ -156,7 +156,7 @@ public partial class HouseView : CanvasLayer
         _world.Fireflies.Clear();
         _fromMap = false;
         _world.Map.Preview.Refresh(_world.Snapshot());
-        _world.Map.Preview.Kitchen(_stage.GetNode<Node3D>("House"));
+        _world.Map.Preview.Furnish(_stage.GetNode<Node3D>("House"));
         _world.Light.Project(_stage, cutaway:true);
         _path = path;
         _duration = path.Short ? 0.47f : 1.28f;
@@ -193,7 +193,7 @@ public partial class HouseView : CanvasLayer
         _facade.Hide();
         foreach (var room in _rooms) room.Scale = Vector3.One;
         _world.Map.Preview.Refresh(_world.Snapshot());
-        _world.Map.Preview.Kitchen(_stage.GetNode<Node3D>("House"));
+        _world.Map.Preview.Furnish(_stage.GetNode<Node3D>("House"));
         _world.Light.Project(_stage,cutaway:true);
         _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
         return _stage;

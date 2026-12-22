@@ -91,16 +91,18 @@ public partial class StartScreen : CanvasLayer
         control.Position = center - size / 2;
     }
 
-    internal void Present(WorldStage world, Pets.Rules.WorldSnapshot state)
+    internal void Present(WorldStage world, Pets.Rules.WorldSnapshot state, Pets.Rules.DraftSnapshot? draft)
     {
         // A fresh diorama runs ambient animation only, never the saved activities.
         foreach (string path in new[] { "Camera", "PointerRouter", "Loupe", "Wish",
             "Target/Activity", "Target/BallPlay", "Target/Touch", "Target/Travel" })
             world.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
         world.Map.Preview.Refresh(state);
-        world.Map.Preview.Walls(world,state.Pictures);
-        if (state.Pictures is { Bedroom:not null } or { Kitchen:not null } or { Studio:not null })
+        world.Map.Preview.Walls(state.Pictures);
+        bool showRooms = state.Pictures is { Bedroom:not null } or { Kitchen:not null } or { Studio:not null };
+        if (showRooms)
         {
+            if (draft != null) world.Easel.GetNode<CanvasView>("Canvas").Restore(draft);
             var cottage = world.GetNode<Node3D>("Meadow/House/Cottage");
             // Keep the lower frames above the shrubs in this title-only diorama.
             cottage.Scale = Vector3.One*.207f;
@@ -112,7 +114,7 @@ public partial class StartScreen : CanvasLayer
                 meadowSet.GetNode<Node3D>("Background/"+name).Position += Vector3.Right*2.35f;
             cottage.GetNode<Node3D>("Front").Hide();
             cottage.GetNode<Node3D>("Interior").Show();
-            world.Map.Preview.Kitchen(cottage);
+            world.Map.Preview.Furnish(cottage);
         }
         world.Soundscape.TitlePhase = Pets.Rules.WorldClock.PhaseAt(state.ActiveSeconds);
         world.Light.Apply(state.ActiveSeconds, Pets.Rules.WorldMode.Start);
@@ -120,7 +122,8 @@ public partial class StartScreen : CanvasLayer
         world.GetNode<CanvasLayer>("Loupe").Hide();
         world.GetNode<CanvasLayer>("Wish").Hide();
         var pet = world.Pet;
-        pet.Position = new Vector3(-0.2f, 0, 2.0f);
+        // Keep the antennae clear of the kitchen picture and the studio canvas.
+        pet.Position = new Vector3(showRooms ? -1.42f : -.2f, 0, 2);
         pet.GetNode<LeafFace>("Face").React("Smile");
         _camera = world.Camera;
         _camera.FrameGreeting(TitleOffset, 0.24f, 1);

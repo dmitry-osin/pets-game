@@ -1,6 +1,7 @@
 # Run against Main at 60 fixed frames per second after build and import.
 extends SceneTree
 
+const MAIN := preload("res://app/Main.tscn")
 var failures := 0
 var pet: Node3D
 var cam: Camera3D
@@ -50,7 +51,7 @@ func fresh(start := Vector3.ZERO) -> void:
         await finish_sound()
         main.queue_free()
         await frames(2)
-    main = load("res://app/Main.tscn").instantiate()
+    main = MAIN.instantiate()
     main.get_node('World/Target').position = start
     root.add_child(main)
     visitors = main.get_node('World/Meadow/Visitors')
@@ -172,19 +173,31 @@ func priority() -> void:
     seed(1801)
     await fresh()
     var hints := main.get_node("World/Wish/View")
-    for i in 2000:
-        if pet.get_node("BallPlay").Activity == "Wait":
-            break
-        await process_frame
+    # The world now offers the ball after 50 seconds of quiet play.
+    main._process(51.0)
+    await frames(3)
     visitors.Replay("Bird")
     for i in 290:
         if hints.Stage == "Demo" and hints.WishName == "Invite":
             break
         await process_frame
-    check(hints.Stage == "Demo", "invitation visible")
+    check(hints.Stage == "Demo" and hints.WishName == "Invite", "invitation visible")
     greet(visitors.get_node("Bird"))
     await frames(3)
-    check(hints.Stage == "None" and activity.Current == "Invite", "dismiss demo but preserve invitation")
+    check(hints.Stage == "None" and hints.Prompt == "", "dismiss ball demo")
+
+    # The autonomous invitation has its own schedule, independent of the hint.
+    seed(1801)
+    await fresh()
+    for i in 2000:
+        if pet.get_node("BallPlay").Activity == "Wait":
+            break
+        await process_frame
+    check(activity.Current == "Invite", "autonomous invitation")
+    var bird_guest := await meet("Bird")
+    greet(bird_guest)
+    await frames(3)
+    check(activity.Current == "Invite", "preserve invitation")
     for i in 600:
         if pet.get_node("BallPlay").Activity == "Around":
             break

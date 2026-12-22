@@ -229,7 +229,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         hand.Bind(world);
         world.Album.Store = Art;
         world.Map.Preview.Art = Art;
-        world.Map.Preview.Walls(world,snapshot?.Pictures ?? default);
+        world.Map.Preview.Walls(snapshot?.Pictures ?? default);
         if (snapshot != null)
         {
             // Completing an interrupted trip can publish immediately from Travel.Restore.

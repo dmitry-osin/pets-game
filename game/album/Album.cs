@@ -127,7 +127,7 @@ public partial class Album : CanvasLayer
 
     internal void RecordPictures(bool walls=false)
     {
-        if (walls) _world.Map.Preview.Walls(_world,Pictures.State);
+        if (walls) _world.Map.Preview.Walls(Pictures.State);
         Changed?.Invoke();
     }
 
@@ -413,7 +413,7 @@ public partial class Album : CanvasLayer
             case Hit.Replace: ToSpread(replacing:true); break;
             case Hit.Remove:
                 Pictures.Remove(Pictures.State.Editing!.Value);
-                _world.Map.Preview.Walls(_world,Pictures.State);
+                _world.Map.Preview.Walls(Pictures.State);
                 Close();
                 break;
             case Hit.Badge: Visit(_badge!.Value.Room); break;

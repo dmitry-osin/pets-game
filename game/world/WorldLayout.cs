@@ -21,6 +21,7 @@ public partial class WorldLayout : Node3D
     private Node3D _spring = null!, _air = null!;
     private readonly List<(Node3D Node, float X, float Height)> _wings = [];
     internal Vector3 Origin { get; private set; }
+    internal float InteriorBlend { get; private set; }
 
     public LocationView Resolve(Location place) => _places[(int)place];
     internal static Location Place(int index) => (Location)Mathf.PosMod(index + 5, 6);
@@ -228,6 +229,9 @@ public partial class WorldLayout : Node3D
             _shifted = null;
         }
         Origin = new(x, Floor(x), 0);
+        // Keep the framing continuous through the ring seam and on reversed swipes.
+        float slot = Mathf.PosMod(x,Lap)/Pitch;
+        InteriorBlend = Mathf.SmoothStep(.25f,.9f,slot)*(1-Mathf.SmoothStep(3.1f,3.75f,slot));
         float Offset(float at) => Mathf.PosMod(at - x + Lap / 2, Lap) - Lap / 2;
         _shortcut.Visible = Direct;
         _shortcut.Position = -Origin;

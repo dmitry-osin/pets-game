@@ -29,7 +29,7 @@ public partial class WorldMap : CanvasLayer
     private long _trip;
     private RoutePoint _destination;
     private const float Duration = 1.48f;
-    internal WorldPreview Preview { get; } = new();
+    internal WorldPreview Preview { get; private set; } = null!;
     public bool Opened => _phase != Phase.Closed;
     public Location Here => Preview.Here.Place;
     public int Hovered { get; private set; } = -1;
@@ -37,6 +37,7 @@ public partial class WorldMap : CanvasLayer
     public override void _Ready()
     {
         _world = GetParent<WorldStage>();
+        Preview = new(_world);
         _stage = GetNode<SubViewport>("Diorama");
         _lens = _stage.GetNode<Camera3D>("Camera");
         _wide = _lens.Position;

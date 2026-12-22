@@ -13,13 +13,18 @@ func shot(label: String) -> void:
     root.get_texture().get_image().save_png(path.get_base_dir().get_base_dir().path_join(label+".png"))
 
 func first_visit() -> void:
+    # Wait for both publications even when the headless clock outruns disk I/O.
+    var intro := await saved_after(0)
+    if intro.is_empty(): return
     click(Vector2(400,340))
     await frames(120)
-    var initial := read_save()
+    var initial := await saved_after(intro.Revision)
+    if initial.is_empty(): return
     current_scene._process(606.0)
     await frames(15)
     space()
     var saved := await saved_after(initial.Revision)
+    if saved.is_empty(): return
     check(paused and saved.ActiveSeconds > 606, "evening saved")
     print("02-29/dusk saved ", saved.ActiveSeconds)
 

@@ -38,15 +38,11 @@ public partial class Visitors : Node3D
         _pearl = GetNode<Node3D>("../Foliage/Flowers/Pearl").Position + Vector3.Up * 0.48f;
         _perch = GetNode<Node3D>("../Scenery/WestGate").Transform * new Vector3(0.6f, 1.05f, 0);
         _random.Randomize();
-#if DEBUG
-        foreach (var arg in OS.GetCmdlineUserArgs())
-            if (arg.StartsWith("--visitor=")) Replay(arg[10..]);
-#endif
     }
 
 
 #if DEBUG
-    // Debug runs can repeat one species with -- --visitor=bee, ladybug or bird.
+    // Test fixture for repeatable encounters.
     private Guest? _repeat;
 
     public void Replay(string name)

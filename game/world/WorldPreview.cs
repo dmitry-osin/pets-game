@@ -6,8 +6,9 @@ using Pets.Rules;
 namespace Pets;
 
 // Read-only projection. Neither the title nor a miniature owns a second clock or route.
-internal sealed class WorldPreview
+internal sealed class WorldPreview(WorldStage stage)
 {
+    private bool _lampOn, _covered;
     internal RoutePoint Here { get; private set; }
     internal MeadowPoint Ball { get; private set; }
     internal bool KitchenSeen { get; private set; }
@@ -34,14 +35,14 @@ internal sealed class WorldPreview
     }
 
     // Only the three confirmed references are shared with scenery and the title.
-    internal void Walls(WorldStage world, PictureState state)
+    internal void Walls(PictureState state)
     {
         _confirmed = new(state.Bedroom,state.Kitchen,state.Studio);
         foreach (var id in new List<Guid>(_pictures.Keys))
             if (_confirmed.Count(id)==0) _pictures.Remove(id);
         for (int i=0; i<3; i++)
         {
-            var frame = world.Layout.Resolve((Location)i).GetNode<PictureFrame>("Frame");
+            var frame = stage.Layout.Resolve((Location)i).GetNode<PictureFrame>("Frame");
             _walls[i] = frame.Transform;
             var id = state.In((Location)i);
             frame.Display(id,Drawing(id));
@@ -66,6 +67,8 @@ internal sealed class WorldPreview
     internal void Refresh(WorldSnapshot state)
     {
         Here = state.Route.Origin;
+        _lampOn = state.Bed.LampOn;
+        _covered = state.Bed.Covered;
         Ball = state.Ball;
         KitchenSeen = state.Route.Visited(new(Location.Kitchen));
         Cup = state.Cup;
@@ -103,8 +106,57 @@ internal sealed class WorldPreview
         }
     }
 
-    internal void Kitchen(Node3D cottage)
+    private void Bedroom(Node3D room)
     {
+        var bed = room.GetNodeOrNull<Node3D>("LeafBed");
+        if (bed == null)
+        {
+            room.GetNode<Node3D>("Bed").Hide();
+            room.GetNode<Node3D>("Nightstand").Hide();
+            bed = MapScenery.Model(room,"house/bed",stage.Bed.Position,1);
+            bed.Name = "LeafBed";
+            var lamp = new NightLight { Name = "Lantern", Position = stage.Bed.GetNode<Node3D>("../Lantern").Position };
+            MapScenery.Model(lamp,"house/nightlight",Vector3.Zero,1).Name = "Model";
+            room.AddChild(lamp);
+        }
+        bed.GetNode<MeshInstance3D>("Quilt").SetBlendShapeValue(0,_covered ? 1 : 0);
+        room.GetNode<NightLight>("Lantern").Display(_lampOn,_covered,1);
+    }
+
+    private void Studio(Node3D room)
+    {
+        var canvas = stage.Easel.GetNode<CanvasView>("Canvas");
+        if (canvas.IsProcessing()) canvas.Preview();
+        if (room.HasNode("ArtStand")) return;
+        room.GetNode<Node3D>("Easel").Hide();
+        room.GetNode<Node3D>("Paints").Transform = stage.Easel.GetNode<Node3D>("../StudioSet/Paints").Transform;
+        var stand = MapScenery.Model(room,"studio/easel",stage.Easel.Position,1);
+        stand.Name = "ArtStand";
+        // Share the live paper, never the editable history or input handlers.
+        stand.AddChild(new MeshInstance3D
+        {
+            Name = "Paper", Mesh = canvas.Mesh, Transform = canvas.Transform,
+            MaterialOverride = canvas.MaterialOverride, CastShadow = canvas.CastShadow
+        });
+    }
+
+    internal void FillCup(Node3D mug)
+    {
+        var water = mug.GetNode<MeshInstance3D>("Water");
+        if (water.MaterialOverride is not ShaderMaterial surface)
+        {
+            surface = (ShaderMaterial)stage.KitchenFood.Cup.WaterMaterial.Duplicate();
+            water.MaterialOverride = surface;
+            surface.SetShaderParameter("slope",0f);
+        }
+        surface.SetShaderParameter("fill",Cup.Portions/(float)WaterFill.Capacity);
+        water.Visible = Cup.Portions > 0;
+    }
+
+    internal void Furnish(Node3D cottage)
+    {
+        Bedroom(cottage.GetNode<Node3D>("Interior/BedroomSet"));
+        Studio(cottage.GetNode<Node3D>("Interior/StudioSet"));
         for (int i=0; i<3; i++) Wall(cottage,(Location)i);
         var room = cottage.GetNode<Node3D>("Interior/KitchenSet");
         var set = room.GetNodeOrNull<Node3D>("Furniture");
@@ -124,7 +176,7 @@ internal sealed class WorldPreview
         var mug = set.GetNode<Node3D>("Mug");
         mug.Visible = CupAtHome && (KitchenSeen || Cup.Portions == 0);
         mug.GlobalPosition = set.GetNode<Node3D>(Cup.AtSink ? "Daisy/Dock" : "PantryTable/MugSeat").GlobalPosition;
-        mug.GetNode<Node3D>("Water").Visible = Cup.Portions != 0;
+        FillCup(mug);
     }
 
     internal static void Windows(Node3D cottage, float energy, bool inside = false)
