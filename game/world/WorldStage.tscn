@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://meadow/Meadow.tscn" id="place"]
 [ext_resource type="PackedScene" path="res://meadow/Greeting.tscn" id="greeting"]
 [ext_resource type="PackedScene" path="res://audio/MeadowAudio.tscn" id="sound"]
+[ext_resource type="PackedScene" path="res://audio/WorldAudio.tscn" id="ambience"]
 [ext_resource type="Script" uid="uid://cxihwgsvppu1p" path="res://meadow/MeadowCamera.cs" id="3_camera"]
 [ext_resource type="Script" uid="uid://bxi7remnibaec" path="res://input/PointerRouter.cs" id="4_input"]
 [ext_resource type="PackedScene" path="res://leaf/Leaf.tscn" id="5_leaf"]
@@ -53,6 +54,8 @@ script = ExtResource("stage")
 script = ExtResource("route")
 
 [node name="Greeting" parent="." instance=ExtResource("greeting")]
+
+[node name="WorldAudio" parent="." instance=ExtResource("ambience")]
 
 [node name="MeadowAudio" parent="." instance=ExtResource("sound")]
 

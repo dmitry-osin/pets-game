@@ -17,7 +17,8 @@ internal sealed class FallingFruit(Vector3 start, Vector3 end, bool nudge, float
         float height = Mathf.Max(0,start.Y-end.Y);
         float fall = nudge ? 0 : Mathf.Sqrt(2*height/10);
         float roll = nudge ? (pear ? .43f : .68f) : (pear ? .62f : 1.02f);
-        if (!nudge && _age<fall && _age+dt>=fall) audio.PlayAt("land",fruit.GlobalPosition,.48f);
+        if (!nudge && _age<fall && _age+dt>=fall) audio.PlayAt("orchard/fall",fruit.GlobalPosition);
+        if (_age<fall+.12f && _age+dt>=fall+.12f) audio.PlayAt("orchard/tumble",fruit.GlobalPosition);
         _age += dt;
         float after = _age-fall;
         if (after>=roll) return true;

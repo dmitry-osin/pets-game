@@ -230,7 +230,7 @@ public partial class SpringView : Node3D
         else if (id == _dock.GetInstanceId() && Can.Selected) Install();
         else if (id == _paths[0].GetInstanceId()) World.Travel.TakePath(Location.Pots);
         else if (id == _paths[1].GetInstanceId()) World.Travel.TakePath(Location.Orchard);
-        else World.Audio.PlayAt("dew", _pond.GlobalPosition);
+        else World.Audio.PlayAt("spring/splash", _pond.GlobalPosition);
     }
 
     public override void _Process(double delta)

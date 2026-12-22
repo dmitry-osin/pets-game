@@ -8,6 +8,8 @@ public partial class Voice : AudioStreamPlayer
     // One speaker. Reactions that lose their moment are never queued.
     private readonly Dictionary<string, Pool> _cues = new();
     private double _cooldown;
+    private int _bus;
+    internal bool Speaking => Playing && !AudioServer.IsBusMute(_bus);
 
     private sealed class Pool(AudioStream[] streams, int start)
     {
@@ -22,6 +24,9 @@ public partial class Voice : AudioStreamPlayer
 
     public override void _Ready()
     {
+        // The album can invite a reaction while movement in the world is suspended.
+        ProcessMode = ProcessModeEnum.Pausable;
+        _bus = AudioServer.GetBusIndex("Leaf");
         Add("hello", 2);
         Add("question", 2);
         Add("surprise", 2);
@@ -80,9 +85,6 @@ public partial class Voice : AudioStreamPlayer
     public override void _ExitTree()
     {
         _cooldown = 0;
-        if (!HasStreamPlayback()) return;
-
-        Stop();
-        AudioShutdown.WaitForMix();
+        AudioShutdown.Stop(this);
     }
 }

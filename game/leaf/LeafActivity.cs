@@ -303,6 +303,7 @@ public partial class LeafActivity : Node
         {
             case Activity.Invite:
                 _play.Invite();
+                _face.Voice.PlayCue("invite");
                 break;
             case Activity.Explore:
                 var start = _travel.Front;

@@ -4,6 +4,13 @@ namespace Pets;
 
 internal static class AudioShutdown
 {
+    internal static void Stop(AudioStreamPlayer player)
+    {
+        if (!player.HasStreamPlayback()) return;
+        player.Stop();
+        WaitForMix();
+    }
+
     internal static void WaitForMix()
     {
         // Stop schedules a fade on the audio thread, even for paused audio.

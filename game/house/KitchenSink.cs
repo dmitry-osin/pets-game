@@ -14,6 +14,7 @@ public partial class KitchenSink : Node3D
     private float _age, _highlight, _splash;
 
     public bool Docked => _tap.Docked;
+    internal Vector3 Spout => _spout.GlobalPosition;
     public bool Running => _tap.Running;
     internal double Level => _tap.Level;
     internal Vector3 Seat => ToLocal(_dock.GlobalPosition);
@@ -66,7 +67,7 @@ public partial class KitchenSink : Node3D
     {
         _tap.Dock(_world.Water.Remaining);
         if (restore) return;
-        _world.Audio.PlayAt("land", _dock.GlobalPosition);
+        _world.Audio.PlayAt("kitchen/cup", _dock.GlobalPosition);
         Highlight();
         Changed?.Invoke();
     }
@@ -99,7 +100,7 @@ public partial class KitchenSink : Node3D
         {
             _tap.Open();
             _highlight = 0;
-            if (Running) _world.Audio.PlayAt("fill", _spout.GlobalPosition);
+            if (Running) _world.Soundscape.Interface("ui/touch");
         }
     }
 

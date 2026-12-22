@@ -21,6 +21,7 @@ public partial class MeadowAudio : Node
     private BallBody? _ball;
     private Node3D? _bee;
     private bool _outdoors;
+    private WorldAudio _landscape = null!;
     private Source _roll = null!, _buzz = null!;
     private static readonly string[] Beds = ["wind", "leaves", "insects"];
     private double _time, _songAt = 3.8;
@@ -37,6 +38,7 @@ public partial class MeadowAudio : Node
 
     internal void Bind(LocationView place)
     {
+        _landscape = place.Stage.Soundscape;
         _ball = place.Ball;
         _bee = place.Guests?.GetNode<Node3D>("Bee");
         _outdoors = place is Meadow;
@@ -122,7 +124,9 @@ public partial class MeadowAudio : Node
 
     private void Bed(string cue, Vector3 point)
     {
-        var player = Add(cue, "Ambience", 0).Player;
+        var source = Add(cue, "Ambience", 0);
+        source.Gain = 0;
+        var player = source.Player;
         player.GlobalPosition = GetParent<Node3D>().ToGlobal(point);
         player.VolumeLinear = 0;
     }
@@ -131,8 +135,13 @@ public partial class MeadowAudio : Node
 
     internal void PlayAt(string cue, Vector3 point, float strength)
     {
-        if (GetTree().Paused || !_sources.TryGetValue(cue, out var source) ||
-            source.Gap == 0 || _time < source.Next)
+        if (GetTree().Paused) return;
+        if (!_sources.TryGetValue(cue, out var source))
+        {
+            _landscape.PlayAt(cue,point);
+            return;
+        }
+        if (source.Gap == 0 || _time < source.Next)
             return;
 
         source.Next = _time + source.Gap;
@@ -152,18 +161,30 @@ public partial class MeadowAudio : Node
         if (paused) return;
 
         _time += delta;
-        if (_bee != null) Follow(_buzz, _bee, _bee.Visible ? 1 : 0, 1, dt);
+        if (_bee != null) Follow(_buzz, _bee, _bee.Visible && _landscape.Live ? _landscape.Outdoors : 0, 1, dt);
         if (_ball != null) FollowBall(_ball, dt);
-        if (!_outdoors || _time < _songAt) return;
-        _songAt = _time + _random.RandfRange(6.7f, 12.5f);
+        if (!_outdoors) return;
+        float gain = _landscape.Outdoors;
+        Blend("wind", gain*.76f, dt);
+        Blend("leaves", gain*_landscape.Leaves, dt);
+        Blend("insects", gain*_landscape.Insects, dt);
+        if (_time < _songAt || _landscape.Birds==0 || gain<.14f) return;
+        _songAt = _time + _random.RandfRange(6.7f, 12.5f)/Mathf.Max(.42f,_landscape.Birds);
         float side = _random.Randf() < .5f ? -1 : 1;
-        PlayAt("song", new(side * 5, 3, -3));
+        PlayAt("song", new(side * 5, 3, -3),gain*_landscape.Birds);
+    }
+
+    private void Blend(string cue, float target, float dt)
+    {
+        var source = _sources[cue];
+        source.Gain = Mathf.MoveToward(source.Gain, target, dt*2);
+        source.Player.VolumeLinear = source.Gain*_fade;
     }
 
     private void FollowBall(BallBody ball, float dt)
     {
         float speed = ball.Velocity.Length();
-        bool rolling = !ball.IsHeld && ball.Velocity.Y == 0 &&
+        bool rolling = _landscape.Live && !ball.IsHeld && ball.Velocity.Y == 0 &&
             ball.GlobalPosition.Y <= ball.Radius + .04f;
         float amount = rolling ? Mathf.Clamp(speed / 3, 0, 1) : 0;
         Follow(_roll, ball, amount, .72f + .46f * amount, dt);

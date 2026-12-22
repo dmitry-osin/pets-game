@@ -63,6 +63,8 @@ public partial class PotGarden : Node
             if (left<=0 && !_views[i].Animating) continue;
             double remaining = System.Math.Max(0,left-seconds);
             _views[i].Animate(remaining,seconds);
+            if (Here && left>0 && remaining<=0 && _garden[i].State.Slots.Contains(GrowthStage.Flower))
+                _world.Audio.PlayAt("pots/bloom",_views[i].GlobalPosition);
             if (i != _watched) continue;
             if (!Here || remaining<=0)
             {
@@ -209,7 +211,7 @@ public partial class PotGarden : Node
         }
         Render(i);
         _views[i].Sow();
-        _world.Audio.PlayAt("spark",_views[i].GlobalPosition);
+        _world.Audio.PlayAt("pots/grow",_views[i].GlobalPosition);
         Changed?.Invoke();
     }
 
@@ -218,7 +220,7 @@ public partial class PotGarden : Node
         var id = _garden[i].Pick(slot);
         Render(i,pickedSlot:slot);
         bool picked = _world.ReceiveHarvest(id,_views[i].GlobalPosition);
-        _world.Audio.PlayAt("land",_views[i].GlobalPosition);
+        _world.Audio.PlayAt("pots/leaf",_views[i].GlobalPosition);
         Changed?.Invoke();
         return picked;
     }
@@ -241,7 +243,8 @@ public partial class PotGarden : Node
         StopWatching();
         _watched = i;
         Can.Pour(_views[i].GlobalPosition+Vector3.Up*1.52f);
-        _world.Audio.PlayAt("slosh",_views[i].GlobalPosition);
+        _world.Audio.PlayAt("pots/soil",_views[i].GlobalPosition);
+        if (result==WaterResult.Growth) _world.Audio.PlayAt("pots/grow",_views[i].GlobalPosition);
         Changed?.Invoke();
     }
 }

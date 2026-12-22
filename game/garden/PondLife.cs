@@ -157,7 +157,7 @@ public partial class PondLife : Node3D
             _actor = _fly;
             _approach = _fly.Position;
             _visit = 0;
-            World.Audio.PlayAt("wings",_fly.GlobalPosition);
+            World.Audio.PlayAt("spring/dart",_fly.GlobalPosition);
         }
         else if (bubble>=0)
         {
@@ -188,7 +188,7 @@ public partial class PondLife : Node3D
         if (_actor!=_fly)
         {
             if (Inside(point)) _water.Splash(point);
-            World.Audio.PlayAt(bubble>=0 ? "dew" : "slosh",ToGlobal(point),.66f);
+            World.Audio.PlayAt(bubble>=0 ? "spring/bubble" : "spring/splash",ToGlobal(point));
         }
         _watch = fish>=0 ? 4.2f : _actor!=null ? 2.45f : 1.36f;
         _activity.ObservePond(this);
@@ -258,7 +258,7 @@ public partial class PondLife : Node3D
         if (_jump>=.82f && _jump-dt<.82f)
         {
             _water.Splash(_pad.Position);
-            World.Audio.PlayAt("land",_frog.GlobalPosition,.55f);
+            World.Audio.PlayAt("spring/frog",_frog.GlobalPosition);
         }
     }
 

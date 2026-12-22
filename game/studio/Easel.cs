@@ -120,6 +120,7 @@ public partial class Easel : Node3D
     internal void Open()
     {
         if (Opened || !_world.Pointer.PageFree) return;
+        _world.Soundscape.Interface("studio/wood");
         _world.Pet.GetNode<TouchZones>("Touch").ReadyToWalk();
         _origin = _world.Pet.Transform;
         _pose = _travel.Capture();
@@ -287,6 +288,7 @@ public partial class Easel : Node3D
                 else
                 {
                     _palette.Choose(index);
+                    _world.Soundscape.Interface("studio/jar");
                     _canvas.History.Choose(Tool);
                     Changed?.Invoke(SaveReason.Burst);
                 }
@@ -316,7 +318,11 @@ public partial class Easel : Node3D
             _canvas.Mark(Tool, stroke[Mathf.Max(0, i - 1)], stroke[i]);
             _lastMark = CanvasView.UV(stroke[i]);
         }
-        if (stroke.Count != first) Changed?.Invoke(SaveReason.Burst);
+        if (stroke.Count != first)
+        {
+            _world.Soundscape.Interface(Tool.Ink==Ink.Sponge ? "studio/sponge" : "studio/brush");
+            Changed?.Invoke(SaveReason.Burst);
+        }
     }
 
     private void Finish()

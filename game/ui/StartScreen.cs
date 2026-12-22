@@ -114,6 +114,7 @@ public partial class StartScreen : CanvasLayer
             cottage.GetNode<Node3D>("Interior").Show();
             world.Map.Preview.Kitchen(cottage);
         }
+        world.Soundscape.TitlePhase = Pets.Rules.WorldClock.PhaseAt(state.ActiveSeconds);
         world.Light.Apply(state.ActiveSeconds, Pets.Rules.WorldMode.Start);
         if (world.Active is Meadow meadow) meadow.PrepareTitle();
         world.GetNode<CanvasLayer>("Loupe").Hide();

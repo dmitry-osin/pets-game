@@ -148,7 +148,7 @@ public partial class OrchardView : Node3D
         _trees[tree].Pick(_slot);
         var where = _trees[tree].Base;
         bool selected = _world.ReceiveHarvest(id,where);
-        _world.Audio.PlayAt("land",where);
+        _world.Audio.PlayAt("pots/leaf",where);
         Changed?.Invoke();
         return selected;
     }
@@ -161,7 +161,7 @@ public partial class OrchardView : Node3D
         int ripe = tree.RipeSlots(slots);
         var result = gesture.Finish(kind,ripe,Can.Selected);
         tree.Motion.Release(result.Kind);
-        _world.Audio.PlayAt("rustle",tree.Base);
+        _world.Audio.PlayAt("orchard/branch",tree.Base);
         if (result.Count==0) return;
 
         var ids = _orchard.Detach(kind,result,slots[..ripe]);
@@ -211,7 +211,7 @@ public partial class OrchardView : Node3D
         var tree = _trees[index];
         tree.Water();
         Can.Pour(tree.Base+new Vector3(0,.61f,.48f));
-        _world.Audio.PlayAt("slosh",tree.Base);
+        _world.Audio.PlayAt("pots/soil",tree.Base);
         Changed?.Invoke();
     }
 }

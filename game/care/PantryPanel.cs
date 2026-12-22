@@ -71,6 +71,7 @@ public partial class PantryPanel : CanvasLayer
 
     internal void Open()
     {
+        _world.Soundscape.Interface("kitchen/basket");
         _fruit.Fill(_world.Stock);
         _berries.Fill(_world.Stock);
         GetNode<SubViewport>("Icons").RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
@@ -172,6 +173,7 @@ public partial class PantryPanel : CanvasLayer
     internal void Choose(FruitKind kind)
     {
         Close();
+        _world.Soundscape.Interface("kitchen/basket");
         _world.Active.Food!.Basket.SelectFromPile(kind);
     }
 }

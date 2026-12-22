@@ -154,7 +154,11 @@ public partial class BedView : Node3D
         }
         if (!released || moved || Pick(point) != owner) return;
         if (owner == Edge) _bed.Select();
-        else if (owner.Id == _lamp.GetInstanceId()) _bed.ToggleLight();
+        else if (owner.Id == _lamp.GetInstanceId())
+        {
+            _bed.ToggleLight();
+            _world.Soundscape.Interface("ui/touch");
+        }
         else
         {
             if (Occupied) return;
@@ -170,6 +174,7 @@ public partial class BedView : Node3D
     {
         _pull = 0;
         var result = _bed.Release(onPet, Care.Ate, Care.Drank);
+        if (result != BedResult.None) _world.Audio.PlayAt("bedroom/quilt",Nest);
         if (result == BedResult.NeedTable)
         {
             ShowTable();
@@ -251,6 +256,7 @@ public partial class BedView : Node3D
         _travel.Relax(1);
         _world.Pet.GlobalPosition = Nest;
         _bed.Enter();
+        _world.Audio.PlayAt("bedroom/bed",Nest);
         _face.React("Smile");
         Changed?.Invoke();
     }

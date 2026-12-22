@@ -34,12 +34,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             AdvanceNight(world, seconds);
             return;
         }
-        var mode = world.Album.Pictures.State.Candidate != null ? WorldMode.Preview :
-            world.Album.Opened ? WorldMode.Book :
-            world.Map.Opened ? WorldMode.Map : world.House.Opened ? WorldMode.Cutaway :
-            world.PantryPanel.Visible ? WorldMode.Basket :
-            world.Easel.Opened ? WorldMode.Easel :
-            world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
+        var mode = world.CurrentMode;
         double step = _clock.Advance(seconds, mode);
         if (step == 0) return;
         world.ActiveSeconds = _clock.ActiveSeconds;

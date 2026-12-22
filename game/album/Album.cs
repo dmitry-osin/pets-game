@@ -181,6 +181,7 @@ public partial class Album : CanvasLayer
 
     private void Display(int direction)
     {
+        if (direction!=0) _world.Soundscape.Interface("ui/page");
         _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         _elapsed = 0;
         _direction = direction;
@@ -223,6 +224,7 @@ public partial class Album : CanvasLayer
 
     private void ToggleHeart()
     {
+        _world.Soundscape.Interface("ui/twinkle");
         State = State.ToggleHeart(_view.Catalog,out var catalog);
         FavoritesChanged?.Invoke(catalog);
         _view.Catalog = catalog;
@@ -248,6 +250,7 @@ public partial class Album : CanvasLayer
             Guid id = State.Anchor!.Value;
             if (_catalog.Move(id,step,FavoritesOnly) is not Guid next || next == id) return;
             Pictures.Edit(null);
+            _world.Soundscape.Interface("ui/page");
             Enlarge(next,Gallery.Paper.GetCenter()+Vector2.Right*(step*145));
             Changed?.Invoke();
             return;
@@ -416,6 +419,8 @@ public partial class Album : CanvasLayer
             case Hit.Badge: Visit(_badge!.Value.Room); break;
             case Hit.Frame:
                 if (Pictures.State.Editing!=null) { Place(_view.Work(_slot)); break; }
+                _world.Soundscape.Interface("ui/twinkle");
+                _world.Pet.GetNode<Voice>("Voice").PlayCue("purr");
                 Enlarge(_view.Work(_slot),PageView.CenterOf(_slot));
                 Changed?.Invoke();
                 break;

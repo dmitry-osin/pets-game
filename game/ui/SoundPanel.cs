@@ -179,8 +179,7 @@ public partial class SoundPanel : Control
 
     public override void _ExitTree()
     {
-        if (!_preview.HasStreamPlayback()) return;
-        _preview.Stop();
-        AudioShutdown.WaitForMix();
+        VisibilityChanged -= PageChanged;
+        AudioShutdown.Stop(_preview);
     }
 }

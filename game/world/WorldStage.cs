@@ -29,6 +29,15 @@ public partial class WorldStage : Node3D
     internal Easel Easel { get; private set; } = null!;
     internal Fireflies Fireflies { get; private set; } = null!;
     internal PointerRouter Pointer { get; private set; } = null!;
+    internal WorldAudio Soundscape { get; private set; } = null!;
+    internal WorldMode CurrentMode => Bed.State.Covered ? WorldMode.Night :
+        Album.Pictures.State.Candidate != null ? WorldMode.Preview :
+        Album.Opened ? WorldMode.Book :
+        Map.Opened ? WorldMode.Map : House.Opened ? WorldMode.Cutaway :
+        PantryPanel.Visible ? WorldMode.Basket :
+        Easel.Opened ? WorldMode.Easel :
+        Camera.View.Close ? WorldMode.Close :
+        Travel.AtSpring ? WorldMode.Spring : WorldMode.Location;
     internal MeadowAudio Audio { get; private set; } = null!;
     internal TravelDirector Travel { get; private set; } = null!;
     private LeafTravel _travel = null!;
@@ -94,6 +103,7 @@ public partial class WorldStage : Node3D
         Camera = GetNode<MeadowCamera>("Camera");
         Fireflies = GetNode<Fireflies>("Fireflies");
         Pointer = GetNode<PointerRouter>("PointerRouter");
+        Soundscape = GetNode<WorldAudio>("WorldAudio");
         Audio = GetNode<MeadowAudio>("MeadowAudio");
         Travel = GetNode<TravelDirector>("Travel");
         Layout = GetNode<WorldLayout>("Layout");
