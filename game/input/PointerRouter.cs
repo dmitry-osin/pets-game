@@ -39,6 +39,7 @@ public partial class PointerRouter : Node
     private bool _holdingCup;
     private int _apple;
     private SpringView _spring = null!;
+    internal Easel Easel => _spring.World.Easel;
     private Fireflies Flies => _spring.World.Fireflies;
     internal bool WatchingFirefly => Flies.Watching;
     private BedView Bed => _spring.World.Bed;
@@ -76,7 +77,7 @@ public partial class PointerRouter : Node
         _camera.SetInteraction(true);
         SetProcess(true);
     }
-    internal bool WideView => !_panel.Visible && !_camera.View.Close && !_camera.Transitioning;
+    internal bool WideView => !Easel.Opened && !_panel.Visible && !_camera.View.Close && !_camera.Transitioning;
 
     internal void DragFromPanel(Vector2 point)
     {
@@ -154,6 +155,8 @@ public partial class PointerRouter : Node
         var hit = _picker.Pick(point, Selected, out ground, fruit);
         if (WideView && !Choosing && hit.Kind is not (TargetKind.Leaf or TargetKind.Object) &&
             Flies.Hit(point) is { } fly) return fly;
+        if (PageFree && hit.Kind is not (TargetKind.Leaf or TargetKind.Object) && Easel.Hit(point))
+            return Easel.Target;
         if (WideView && hit.Kind is not (TargetKind.Object or TargetKind.Leaf) &&
             Orchard.Hit(point) && !Can.Hit(point)) return Orchard.Target;
         if (WideView && Garden.Hit(point) &&
@@ -178,6 +181,8 @@ public partial class PointerRouter : Node
     // Re-evaluate idle hits as objects move. A captured gesture always keeps its owner.
     internal Target Preview(Vector2 point)
     {
+        if (Easel.Opened && !GetTree().Paused)
+            return new(TargetKind.Panel, Easel.GetInstanceId());
         if (_panel.Visible && !GetTree().Paused)
             return _panel.Hovering ? new(TargetKind.Object, _panel.GetInstanceId()) : default;
         if (_gesture.Active) return VisibleTarget(_gesture.Owner);
@@ -218,6 +223,7 @@ public partial class PointerRouter : Node
     // Only the first press waits for the UI to decline it.
     public override void _UnhandledInput(InputEvent input)
     {
+        if (Easel.Opened) return;
         if (input is InputEventMouseMotion motion && WideView && !_gesture.Active)
         {
             Garden.Hover(motion.Position);
@@ -295,6 +301,11 @@ public partial class PointerRouter : Node
     // A captured release must reach its owner before GUI hit testing.
     public override void _Input(InputEvent input)
     {
+        if (Easel.Opened)
+        {
+            if (Easel.Handle(input)) GetViewport().SetInputAsHandled();
+            return;
+        }
         if (!_gesture.Active)
         {
             if (Bed.State.Selected && (input.IsActionPressed("back") || input.IsActionPressed("cancel")))
@@ -458,6 +469,12 @@ public partial class PointerRouter : Node
 
         if (CurrentIntent == Intent.Click && _apple == 0 && !_holdingCup)
         {
+            if (owner == Easel.Target)
+            {
+                EndCapture();
+                if (Easel.Hit(point)) Easel.Open();
+                return;
+            }
             if (_spring.Owns(owner.Id))
             {
                 EndCapture();

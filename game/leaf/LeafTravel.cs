@@ -128,6 +128,16 @@ public partial class LeafTravel : Node
 
     internal void Relax(float weight) => _trail.Relax(weight);
 
+    internal void ReturnFromSeat(TrailSnapshot? pose)
+    {
+        // Nothing on this floor moved while the paper owned the pointer.
+        _trail.Relax(1);
+        _trail.Replant();
+        Restore(pose);
+        _gaze.Observe(null);
+        Land(false);
+    }
+
     internal void Land(bool lookAround)
     {
         _trail.Suspended = false;

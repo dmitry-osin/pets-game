@@ -3,6 +3,8 @@
 [ext_resource type="Script" uid="uid://caro061phm0wf" path="res://world/LocationView.cs" id="place"]
 [ext_resource type="PackedScene" path="res://world/Surface.tscn" id="surface"]
 
+[ext_resource type="PackedScene" path="res://studio/Easel.tscn" id="easel"]
+
 [node name="Studio" type="Node3D"]
 script = ExtResource("place")
 
@@ -10,11 +12,8 @@ script = ExtResource("place")
 
 [node name="Scenery" type="Node3D" parent="."]
 
-[node name="Easel" type="Marker3D" parent="Scenery"]
-position = Vector3(-2.04, 0, -3.27)
+[node name="Easel" parent="Scenery" instance=ExtResource("easel")]
+position = Vector3(-1.02, 0, -3.14)
 
 [node name="Paints" type="Marker3D" parent="Scenery"]
-position = Vector3(2.17, 0, -3.45)
-
-[node name="Stool" type="Marker3D" parent="Scenery"]
-position = Vector3(0.65, 0, -3.29)
+position = Vector3(2.51, 0, -4.06)

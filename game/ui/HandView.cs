@@ -18,10 +18,22 @@ public partial class HandView : CanvasLayer
     private bool _focused, _inside;
     private float _blend = 1, _beat;
 
-    public string Pose => _shape.ToString();
+    private readonly Control _tool = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    public string Pose => !_tool.Visible ? _shape.ToString() :
+        _router.Easel.Tool.Ink == Ink.Sponge ? "Sponge" : "Brush";
+
+    private void PaintCursor()
+    {
+        if (_router == null || !_router.IsInsideTree() || !_router.Easel.Opened) return;
+        var easel = _router.Easel;
+        PaintPalette.Cursor(_tool, _point, easel.Tool, easel.PaperRect().Size.X / CanvasView.Width,
+            GetViewport().GetVisibleRect().Size.Y * .075f);
+    }
 
     internal void Bind(WorldStage world)
     {
+        _tool.Hide();
+        _glove.Show();
         _router = world.Pointer;
         _camera = world.Camera;
         _head = (Node3D)world.Pet.GetNode("Model").FindChild("Head", true, false);
@@ -36,6 +48,8 @@ public partial class HandView : CanvasLayer
 
     internal void Unbind()
     {
+        _tool.Hide();
+        _glove.Show();
         _router = null!;
         _camera = null!;
         _head = null!;
@@ -43,6 +57,12 @@ public partial class HandView : CanvasLayer
 
     public override void _Ready()
     {
+        if (_tool.GetParent() == null)
+        {
+            AddChild(_tool);
+            _tool.Hide();
+            _tool.Draw += PaintCursor;
+        }
         _glove = GetNode<TextureRect>("Glove");
         _previous = GetNode<TextureRect>("Previous");
         for (int i = 0; i < _frames.Length; i++)
@@ -159,6 +179,15 @@ public partial class HandView : CanvasLayer
     public override void _Process(double delta)
     {
         if (!_inside || _router is null || !_router.IsInsideTree()) return;
+        bool painting = !GetTree().Paused && _router.Easel.CursorAt(_point);
+        _tool.Visible = painting;
+        _glove.Visible = !painting;
+        if (painting)
+        {
+            _previous.Hide();
+            _tool.QueueRedraw();
+            return;
+        }
         var intent = _router.CapturedId == 0 ? Intent.None : _router.CurrentIntent;
         var target = _router.CanProcess() || GetTree().Paused ? _router.Preview(_point) : default;
         if (!GetTree().Paused && _router.House.Choosing && _router.House.OverRoom(_point))

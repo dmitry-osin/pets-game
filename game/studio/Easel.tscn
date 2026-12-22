@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://dxamj3jr28rd6" path="res://studio/Easel.cs" id="easel"]
+[ext_resource type="Script" uid="uid://b5jqm5kk3jano" path="res://studio/CanvasView.cs" id="canvas"]
+[ext_resource type="Script" uid="uid://bgr8xot3ppdag" path="res://studio/PaintPalette.cs" id="palette"]
+[ext_resource type="PackedScene" uid="uid://did6e538xqjcs" path="res://studio/easel.glb" id="model"]
+[ext_resource type="Texture2D" path="res://ui/page-leaf.svg" id="return"]
+
+[sub_resource type="QuadMesh" id="sheet"]
+size = Vector2(3.6, 2)
+
+[node name="Easel" type="Node3D"]
+script = ExtResource("easel")
+
+[node name="Stand" parent="." instance=ExtResource("model")]
+
+[node name="Canvas" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.86, 0.231)
+cast_shadow = 0
+mesh = SubResource("sheet")
+script = ExtResource("canvas")
+
+[node name="Tools" type="CanvasLayer" parent="."]
+layer = 5
+visible = false
+
+[node name="Palette" type="Control" parent="Tools"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("palette")
+
+[node name="Back" type="TextureButton" parent="Tools/Palette"]
+focus_mode = 0
+texture_normal = ExtResource("return")
+flip_h = true
+ignore_texture_size = true
+stretch_mode = 0

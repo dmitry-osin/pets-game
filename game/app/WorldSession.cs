@@ -34,6 +34,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         }
         var mode = world.Map.Opened ? WorldMode.Map : world.House.Opened ? WorldMode.Cutaway :
             world.PantryPanel.Visible ? WorldMode.Basket :
+            world.Easel.Opened ? WorldMode.Easel :
             world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
         double step = _clock.Advance(seconds, mode);
         if (step == 0) return;
@@ -122,7 +123,9 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
                 Basket = world.Stock.CaptureAtRest() with { Reserved = null }, Cup = cup,
                 Choice = MeadowChoice.None, Transfer = world.Transfer.Pending
             };
-        var position = world.Bed.Occupied ? world.Bed.Foot : world.GetNode<LeafCarry>("Target/Carry").RestPosition;
+        // The studio seat is a presentation pose outside the walkable floor.
+        var position = world.Easel.Opened ? world.Easel.Floor :
+            world.Bed.Occupied ? world.Bed.Foot : world.GetNode<LeafCarry>("Target/Carry").RestPosition;
         var mode = world.GetNode<GreetingDirector>("Greeting").Visible ? MeadowMode.Greeting
             : world.Camera.View.Close ? MeadowMode.Close : MeadowMode.Explore;
         var snapshot = _state with
@@ -135,7 +138,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             Mode = mode,
             Position = new(position.X, position.Z),
             Bed = world.Bed.State,
-            Trail = world.Bed.Occupied ? null : world.GetNode<LeafTravel>("Target/Travel").Capture(),
+            Trail = world.Easel.Opened ? world.Easel.FloorPose :
+                world.Bed.Occupied ? null : world.GetNode<LeafTravel>("Target/Travel").Capture(),
             Ball = world.Active.Ball?.Capture() ?? _state.Ball,
             Basket = world.Active.Food?.Basket.Capture() ?? world.Stock.CaptureAtRest(),
             Cup = world.Active.Food?.Cup is { Visible: true } view ? view.Capture() : cup,

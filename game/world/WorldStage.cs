@@ -26,6 +26,7 @@ public partial class WorldStage : Node3D
     internal LocationView Active { get; private set; } = null!;
     internal Node3D Pet { get; private set; } = null!;
     internal MeadowCamera Camera { get; private set; } = null!;
+    internal Easel Easel { get; private set; } = null!;
     internal Fireflies Fireflies { get; private set; } = null!;
     internal PointerRouter Pointer { get; private set; } = null!;
     internal MeadowAudio Audio { get; private set; } = null!;
@@ -44,6 +45,7 @@ public partial class WorldStage : Node3D
         {
             if (Travel.Moving) return Occupation.Move;
             if (PantryPanel.Visible) return Occupation.Normal;
+            if (Easel.Opened) return Occupation.Draw;
             if (Fireflies.Watching) return Occupation.Watch;
             var current = _activity.CurrentOccupation;
             return Bed.State.InBed && current == Occupation.Normal ? Occupation.Rest : current;
@@ -92,6 +94,7 @@ public partial class WorldStage : Node3D
         Audio = GetNode<MeadowAudio>("MeadowAudio");
         Travel = GetNode<TravelDirector>("Travel");
         Layout = GetNode<WorldLayout>("Layout");
+        Easel = Layout.GetNode<Easel>("Studio/Scenery/Easel");
         Bed = Layout.GetNode<BedView>("Bedroom/Scenery/Bed");
         Orchard = Layout.GetNode<OrchardView>("Orchard/Scenery");
         Garden = Layout.GetNode<PotGarden>("Pots/Garden");
@@ -104,6 +107,7 @@ public partial class WorldStage : Node3D
 
     public override void _Ready()
     {
+        Easel.Bind(this);
         Bed.Bind(this);
         Garden.Bind(this);
         Orchard.Bind(this);

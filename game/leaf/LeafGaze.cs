@@ -18,6 +18,7 @@ public partial class LeafGaze : Node
     internal void Splash() => _splashTime = .56f;
 
     internal Vector3 Nose => _nose.GlobalPosition;
+    internal Vector2? ArtAim { get; set; }
     internal Vector3? Firefly { get; set; }
     internal int Perched { get; set; } = -1;
     internal Vector3? GardenTarget { get; set; }
@@ -116,7 +117,7 @@ public partial class LeafGaze : Node
         float distance = offset?.Length() ?? float.PositiveInfinity;
         float interest = (1 - Mathf.SmoothStep(1.35f, 2.45f, distance))
             * (1 - Mathf.SmoothStep(1.2f, 2.8f, _still));
-        if (BasketAim.HasValue || FruitAim.HasValue || BallTarget.HasValue || Firefly.HasValue)
+        if (BasketAim.HasValue || FruitAim.HasValue || BallTarget.HasValue || Firefly.HasValue || ArtAim.HasValue)
             interest = 1;
         else
             UpdateCues(distance, interest, dt);
@@ -155,6 +156,7 @@ public partial class LeafGaze : Node
                 _ => Track(bug)
             };
         }
+        if (ArtAim is Vector2 art) aim = art;
         float quick = 1 - Mathf.Exp(-15 * dt);
         _face.Converge = Mathf.Lerp(_face.Converge, Perched == 0 ? .9f : 0, quick);
         float wiggle = .18f * Mathf.Sin(22 * _still);
@@ -167,7 +169,7 @@ public partial class LeafGaze : Node
         float twitch = Mathf.Sin(29 * _splashTime) * _splashTime;
         _pose.Alert = _face.Interest + 1.8f * twitch;
         float follow = 1 - Mathf.Exp(-5 * dt);
-        float lead = Firefly.HasValue ? 1 : Mathf.SmoothStep(0.08f, 0.23f, _attending);
+        float lead = Firefly.HasValue || ArtAim.HasValue ? 1 : Mathf.SmoothStep(0.08f, 0.23f, _attending);
         _pose.Aim = _pose.Aim.Lerp(aim * Mathf.Lerp(1, lead, interest), follow);
         _pose.Lift = Mathf.Lerp(_pose.Lift, interest * lead, follow);
         _pose.Sniff = _face.Sniff;

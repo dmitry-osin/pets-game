@@ -58,6 +58,13 @@ internal sealed class ToySets(Node3D interior)
         // The same room meshes are used for the cutaway and the playable interior.
         var room = (Node3D)interior.GetNode<Node3D>(place + "Set").Duplicate();
         room.Position = Vector3.Zero;
+        if (place == Location.Studio)
+        {
+            room.GetNode<Node3D>("Easel").Hide();
+            var paints = room.GetNode<Node3D>("Paints");
+            paints.Position = root.GetNode<Node3D>("Paints").Position;
+            paints.Scale = Vector3.One * .68f;
+        }
         if (place == Location.Kitchen)
         {
             room.GetNode<Node3D>("Table").Hide();
