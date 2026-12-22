@@ -38,7 +38,11 @@ internal static class ArtStoreTests
             Check(art.Put(id,pixels)!=WriteResult.Success && art.Put(Guid.NewGuid(),pixels)==WriteResult.Success,
                 "no replacement after loss, other artwork writable");
             Check(art.Unavailable, "report missing original to an adult");
-            DraftCopies(root.FullName);
+            var orphaned = WorldStore.Open(root.FullName);
+            using (orphaned.Store)
+                Check(orphaned.Status == LoadStatus.Invalid && orphaned.Store == null,
+                    "artwork without a world cannot start a new profile");
+            DraftCopies(Directory.CreateDirectory(Path.Combine(root.FullName,"drafts")).FullName);
             EarlierWorld(Directory.CreateDirectory(Path.Combine(root.FullName,"earlier")).FullName);
         }
         finally { root.Delete(true); }
@@ -81,6 +85,7 @@ internal static class ArtStoreTests
     private static void DraftCopies(string root)
     {
         var opened = WorldStore.Open(root);
+        Check(opened.Status == LoadStatus.Empty && opened.Store != null, "fresh draft world");
         var world = WorldSnapshot.New(Guid.NewGuid());
         var draft = new DraftHistory();
         draft.Push(DraftHistoryTests.Dot(0));

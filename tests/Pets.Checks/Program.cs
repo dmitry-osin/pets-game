@@ -4,6 +4,12 @@ var checks = new (string Group, Action Run)[]
 {
     ("01", SessionStartTests.NewLeaf),
     ("02-41", RoomPictureTests.OneOriginalThreeFrames),
+    ("02-47", WorldRecoveryTests.RecoveryMatrix),
+    ("02-47", WorldRecoveryTests.FullHistory),
+    ("02-47", WorldRecoveryTests.FailedPublication),
+    ("02-47", WorldRecoveryTests.RefuseReplacement),
+    ("02-47", WorldRecoveryTests.MissingIndex),
+    ("02-47", WorldRecoveryTests.IndependentArtwork),
     ("02-46", VisitGenerationTests.LateArrival),
     ("02-46", VisitGenerationTests.LatestSpread),
     ("02-44", SoundContextTests.MuteSurvives),

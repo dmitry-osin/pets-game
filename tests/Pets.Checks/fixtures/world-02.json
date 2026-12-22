@@ -1,0 +1,181 @@
+{
+  "Version": 21,
+  "Revision": 71,
+  "ProfileId": "00000000-0047-4000-8000-000000000001",
+  "DaysLived": 4,
+  "Pet": {
+    "Day": 7,
+    "Stage": 3,
+    "Mood": 0
+  },
+  "Mode": 1,
+  "Position": {
+    "X": 0,
+    "Z": 1
+  },
+  "Trail": null,
+  "Ball": {
+    "X": 2.2,
+    "Z": 1.2
+  },
+  "Basket": {
+    "Counts": ["17", "17", "17", "17", "17", "17", "17", "17", "17", "17", "17", "17", "1234567890123456789", "17"],
+    "Outside": [
+      {
+        "Id": "00000000-0047-4000-8000-000000000005",
+        "Kind": 12,
+        "Place": 5,
+        "Use": 0,
+        "Remaining": 3,
+        "Peeled": false,
+        "Position": {
+          "X": 1,
+          "Z": 1
+        }
+      }
+    ],
+    "Reserved": null
+  },
+  "Cup": {
+    "Portions": 2,
+    "Position": null,
+    "AtSink": false
+  },
+  "Choice": 0,
+  "Ate": false,
+  "Drank": false,
+  "Invitations": {
+    "Last": 9,
+    "Previous": null,
+    "Refusals": 0,
+    "After": 104
+  },
+  "Pictures": {
+    "Bedroom": "00000000-0047-4000-8000-000000000002",
+    "Kitchen": "00000000-0047-4000-8000-000000000003",
+    "Studio": "00000000-0047-4000-8000-000000000002",
+    "Candidate": null,
+    "Room": null,
+    "FromStudio": false,
+    "Editing": null
+  },
+  "Album": {
+    "Open": false,
+    "Pages": true,
+    "Anchor": "00000000-0047-4000-8000-000000000003",
+    "FavoritesOnly": false,
+    "Enlarged": false,
+    "OtherAnchor": null
+  },
+  "Catalog": {
+    "Originals": [
+      "00000000-0047-4000-8000-000000000002",
+      "00000000-0047-4000-8000-000000000003"
+    ],
+    "Favorites": [
+      "00000000-0047-4000-8000-000000000002"
+    ]
+  },
+  "Draft": {
+    "Id": "00000000-0047-4000-8000-000000000004",
+    "AtEasel": false
+  },
+  "Bed": {
+    "LampOn": true,
+    "InBed": false,
+    "Selected": false,
+    "Covered": false,
+    "Tray": {
+      "Open": false,
+      "Water": 0,
+      "Apple": 0
+    },
+    "Stage": 0
+  },
+  "Prompts": {
+    "Thirst": 60,
+    "Hunger": 120,
+    "Water": {
+      "Count": 1,
+      "At": 745
+    },
+    "Food": {
+      "Count": 0,
+      "At": 0
+    },
+    "Sleep": {
+      "Count": 0,
+      "At": 0
+    },
+    "QuietUntil": 655,
+    "Showing": null,
+    "Until": 0,
+    "TapAt": 0
+  },
+  "Fatigue": 600,
+  "Orchard": {
+    "Apples": [42, 0, 0, 0, 0, 0, 0, 0],
+    "Pears": [0, 67, 0, 0, 0, 0]
+  },
+  "Garden": {
+    "First": {
+      "Kind": 0,
+      "Slots": [3, 3, 3]
+    },
+    "Second": {
+      "Kind": 7,
+      "Slots": [1, 1, 1]
+    },
+    "Third": {
+      "Kind": 1,
+      "Slots": [2, 2, 2, 2, 2]
+    },
+    "Fourth": {
+      "Kind": 10,
+      "Slots": [0]
+    }
+  },
+  "Can": {
+    "Site": 3,
+    "Portions": 2,
+    "Docked": false,
+    "Introduced": false,
+    "Invite": false,
+    "Position": null,
+    "Selected": false
+  },
+  "Transfer": 0,
+  "HouseSeen": true,
+  "Route": {
+    "Origin": {
+      "Place": 1,
+      "Spring": false
+    },
+    "Target": {
+      "Place": 1,
+      "Spring": false
+    },
+    "InTransit": false,
+    "Visits": 127,
+    "ReturnPath": []
+  },
+  "ActiveSeconds": 633,
+  "Audio": {
+    "Master": {
+      "Percent": 100,
+      "Muted": true
+    },
+    "Leaf": {
+      "Percent": 100,
+      "Muted": false
+    },
+    "Effects": {
+      "Percent": 70,
+      "Muted": false
+    },
+    "Ambience": {
+      "Percent": 40,
+      "Muted": false
+    }
+  }
+}

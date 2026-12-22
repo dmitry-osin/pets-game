@@ -178,7 +178,12 @@ internal sealed class WorldHistory(string root)
 
         if (profile == null)
         {
-            if (Directory.EnumerateDirectories(root, "pending-*").Any()) return new(LoadStatus.Invalid);
+            // A missing index must not turn a child's surviving work into a new profile.
+            if (Directory.EnumerateDirectories(root, "pending-*").Any() ||
+                Directory.EnumerateFiles(root, "damaged-*.json").Any() ||
+                Directory.EnumerateDirectories(root, "art").Any(folder =>
+                    Directory.EnumerateFileSystemEntries(folder).Any()))
+                return new(LoadStatus.Invalid);
             return primary;
         }
 

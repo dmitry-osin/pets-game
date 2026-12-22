@@ -233,11 +233,10 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.Map.Preview.Walls(snapshot?.Pictures ?? default);
         if (snapshot != null)
         {
-            // Completing an interrupted trip can publish immediately from Travel.Restore.
+            // Travel.Restore raises Changed synchronously, before the bed and choices are bound.
             if (snapshot.Draft is { } link) world.Easel.Restore(link,Draft);
             world.Album.Restore(snapshot.Album,snapshot.Pictures);
             world.Travel.Restore(snapshot.Route, snapshot.Transfer);
-            restoring = false;
             world.Bed.Restore(snapshot.Bed);
             world.Active.Food?.Basket.RestoreChoice(snapshot.Choice);
             if (snapshot.Cup.Portions == 0 && !snapshot.Bed.Covered)
@@ -245,6 +244,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             if (snapshot.Mode == MeadowMode.Close) world.Camera.RestoreClose();
             if (snapshot.Draft?.AtEasel == true) world.Easel.Open();
             world.Album.Resume();
+            restoring = false;
+            if (snapshot.Route.InTransit) RecordRoute();
         }
         world.Album.Changed += RecordRoute;
         world.Album.FavoritesChanged += RecordFavorites;
@@ -271,7 +272,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
 
         void RecordRoute()
         {
-            if (_epochs.Accepts(epoch) && Launch.Mode == EntryMode.Play)
+            if (!restoring && _epochs.Accepts(epoch) && Launch.Mode == EntryMode.Play)
                 SaveRequested?.Invoke(SaveReason.Result);
         }
 

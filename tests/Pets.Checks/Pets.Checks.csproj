@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="fixtures/world-02.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Pets.Rules/Pets.Rules.csproj" />
     <Compile Include="../../game/storage/*.cs" Link="Storage/%(Filename)%(Extension)" />
   </ItemGroup>

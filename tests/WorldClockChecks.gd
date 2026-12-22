@@ -42,9 +42,12 @@ func read_save() -> Dictionary:
     return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 func saved_after(revision: int) -> Dictionary:
+    var saves := current_scene.get_node("Saves")
     for i in 200:
-        var data := read_save()
-        if data.get("Revision", -1) > revision: return data
+        # A concurrent reader can block atomic replacement on Windows.
+        if !saves.Writing:
+            var data := read_save()
+            if data.get("Revision", -1) > revision: return data
         OS.delay_msec(8)
         await process_frame
     check(false, "timed out waiting for save")
