@@ -98,7 +98,7 @@ public partial class StartScreen : CanvasLayer
             "Target/Activity", "Target/BallPlay", "Target/Touch", "Target/Travel" })
             world.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
         world.Map.Preview.Refresh(state);
-        world.Map.Preview.LightWindows(world.GetNode<Node3D>("Meadow/House/Cottage"));
+        world.Light.Apply(state.ActiveSeconds, Pets.Rules.WorldMode.Start);
         if (world.Active is Meadow meadow) meadow.PrepareTitle();
         world.GetNode<CanvasLayer>("Loupe").Hide();
         world.GetNode<CanvasLayer>("Wish").Hide();

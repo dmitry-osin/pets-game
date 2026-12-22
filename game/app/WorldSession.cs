@@ -20,6 +20,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     {
         _state = Launch.Open(existing, settings);
         _clock = new(_state.ActiveSeconds);
+        if (Launch.Mode != EntryMode.Start) _current!.Light.Apply(_clock.ActiveSeconds, WorldMode.Intro);
     }
 
     // One step per running frame. Presentation and storage keep their own clocks.
@@ -31,6 +32,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Camera.View.Close ? WorldMode.Close : WorldMode.Location;
         double step = _clock.Advance(seconds, mode);
         if (step == 0) return;
+        world.Light.Apply(_clock.ActiveSeconds, mode);
         world.Orchard.Advance(step);
         if (world.Travel.Moving || world.Active.Food is not { } food) return;
 
@@ -129,6 +131,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.Orchard.Changed += RecordRoute;
         world.Spring.Changed += RecordRoute;
         display.Bind(world);
+        if (snapshot != null) world.Light.Apply(snapshot.ActiveSeconds, WorldMode.Location);
+        else if (Launch.Mode == EntryMode.Replay) world.Light.Apply(0, WorldMode.Replay);
         if (snapshot != null) Restore(snapshot);
         Connect(place);
         hand.Bind(world);

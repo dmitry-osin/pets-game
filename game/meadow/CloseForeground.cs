@@ -95,14 +95,19 @@ internal sealed class CloseForeground
     {
         foreach (MeshInstance3D part in group.FindChildren("*", "MeshInstance3D", true, false))
         {
+            // Folded petals can cross the edge of the close-up while it is open.
+            if (part.GetParent().IsInGroup("blossoms")) continue;
             var bounds = part.GlobalTransform * part.GetAabb();
             if (bounds.End.Y <= 0.2f)
                 continue;
 
             var offset = bounds.GetCenter() - _focus;
             float radius = Mathf.Max(bounds.Size.X, bounds.Size.Z) / 2;
-            if (offset.Dot(_toward) > 0.18f && Mathf.Abs(offset.Dot(_right)) < 1.28f + radius)
-                _blockers.Add(part);
+            bool rosette = part.IsInGroup("blossoms");
+            if (rosette) radius += .4f;
+            if (offset.Dot(_toward) <= .18f || Mathf.Abs(offset.Dot(_right)) >= 1.28f + radius) continue;
+            _blockers.Add(part);
+            if (rosette) Add(part);
         }
     }
 

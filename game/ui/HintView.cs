@@ -165,7 +165,7 @@ public partial class HintView : Control
         Inviting = false;
         _picture.Texture = _icon;
         _gaze.HomeGlance = Vector2.Zero;
-        WorldPreview.Windows(_world.GetNode<Node3D>("Meadow/House/Cottage"), 0);
+        _world.Light.Invite(0);
         Clear();
     }
 
@@ -198,7 +198,7 @@ public partial class HintView : Control
         float glance = 1 - Mathf.SmoothStep(1.05f,1.58f,_age%3.1f);
         _gaze.HomeGlance = new Vector2(direction.X*0.68f,0.54f)*glance;
         if (_canHint) _world.Spring.Trail(_head.GlobalPosition, _age);
-        if (!here && !_canHint) WorldPreview.Windows(cottage, 1.2f + 0.4f*Mathf.Sin(3*_age));
+        if (!here && !_canHint) _world.Light.Invite(1.2f + 0.4f*Mathf.Sin(3*_age));
         _side = Mathf.Clamp(Size.Y * 0.145f, 84, 236);
         PlaceCloud(_camera.UnprojectPosition(_head.GlobalPosition));
         return true;

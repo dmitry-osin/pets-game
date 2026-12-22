@@ -33,6 +33,7 @@ public partial class WorldStage : Node3D
     private LeafActivity _activity = null!;
     private HintView _hints = null!;
     internal WorldMap Map { get; private set; } = null!;
+    internal DayLight Light { get; private set; } = null!;
     internal Func<WorldSnapshot> Snapshot { get; set; } = null!;
     internal HouseView House { get; private set; } = null!;
     internal WorldLayout Layout { get; private set; } = null!;
@@ -76,6 +77,7 @@ public partial class WorldStage : Node3D
         Garden = Layout.GetNode<PotGarden>("Pots/Garden");
         Spring = Layout.GetNode<SpringView>("Spring");
         Map = GetNode<WorldMap>("WorldMap");
+        Light = GetNode<DayLight>("DayLight");
         House = GetNode<HouseView>("HouseView");
         PantryPanel = GetNode<PantryPanel>("PantryPanel");
     }

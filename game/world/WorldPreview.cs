@@ -7,7 +7,6 @@ namespace Pets;
 internal sealed class WorldPreview
 {
     internal RoutePoint Here { get; private set; }
-    internal DayPhase Phase { get; private set; }
     internal MeadowPoint Ball { get; private set; }
     internal bool KitchenSeen { get; private set; }
     internal bool CupAtHome { get; private set; }
@@ -20,7 +19,6 @@ internal sealed class WorldPreview
     internal void Refresh(WorldSnapshot state)
     {
         Here = state.Route.Origin;
-        Phase = WorldClock.PhaseAt(state.ActiveSeconds);
         Ball = state.Ball;
         KitchenSeen = state.Route.Visited(new(Location.Kitchen));
         Cup = state.Cup;
@@ -80,9 +78,6 @@ internal sealed class WorldPreview
         mug.GlobalPosition = set.GetNode<Node3D>(Cup.AtSink ? "Daisy/Dock" : "PantryTable/MugSeat").GlobalPosition;
         mug.GetNode<Node3D>("Water").Visible = Cup.Portions != 0;
     }
-
-    internal void LightWindows(Node3D cottage, bool inside = false) =>
-        Windows(cottage, Phase == DayPhase.Evening ? 1.65f : 0, inside);
 
     internal static void Windows(Node3D cottage, float energy, bool inside = false)
     {

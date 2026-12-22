@@ -15,14 +15,12 @@ internal sealed class MapScenery
     private readonly List<Node3D> _trees = [];
     private readonly Node3D _can, _waterfall, _foam;
     private readonly Node3D _ball, _basket, _cup, _picnic = null!;
-    private readonly DirectionalLight3D _sun;
     private readonly Node3D _house;
 
     internal MapScenery(SubViewport stage)
     {
         _house = stage.GetNode<Node3D>("House");
         _land = stage.GetNode<Node3D>("Ground");
-        _sun = stage.GetNode<DirectionalLight3D>("Sun");
         _toys = new ToySets(_house.GetNode<Node3D>("Interior"));
         Garden();
         _waterfall = Model(_land,"garden/spring",new(1,.17f,16.3f),1.85f);
@@ -83,9 +81,6 @@ internal sealed class MapScenery
 
     internal void Refresh(WorldPreview preview)
     {
-        _sun.LightColor = preview.Phase == DayPhase.Evening ? new("ffa777") : new("fff1d2");
-        _sun.LightEnergy = preview.Phase switch { DayPhase.Morning => 0.83f, DayPhase.Day => 0.99f, _ => 0.55f };
-        preview.LightWindows(_house, inside:true);
         _ball.Position = new(-3.89f+preview.Ball.X*0.38f,2.01f,-0.65f+preview.Ball.Z*0.72f);
         preview.Kitchen(_house);
         for (int i=0; i<4; i++) _pots[i].Render(preview.Garden.At(i));

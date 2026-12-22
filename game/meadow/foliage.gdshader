@@ -5,6 +5,9 @@ render_mode diffuse_burley;
 uniform float seconds;
 uniform bool lawn;
 uniform bool canopy;
+uniform bool flower;
+uniform float fold;
+uniform float moisture = 1.0;
 instance uniform float shake;
 instance uniform float dew_loss;
 varying float dew;
@@ -16,6 +19,14 @@ void vertex() {
     float wind = sin(seconds * 1.43 + phase) + 0.35 * sin(seconds * 2.9 + phase);
     float height = max(0.0, VERTEX.y);
     dew = float(COLOR.b > COLOR.r + 0.09);
+    if (flower && (dew > 0.5 || (COLOR.r > 0.7 && COLOR.b > 0.4))) {
+        // Cup the outer petals toward the blossom's tilted face, keeping its centre fixed.
+        vec3 axis = normalize(vec3(0.0, 0.63, 0.78));
+        vec3 offset = VERTEX - vec3(0.0, 0.416, 0.008);
+        vec3 radial = offset - axis * dot(offset, axis);
+        float curl = fold * smoothstep(0.05, 0.24, length(radial));
+        VERTEX += curl * (axis * length(radial) * 0.76 - radial * 0.53);
+    }
     gleam = pow(max(0.0, cos(seconds * 2.8 + phase * 14.0)), 8.0);
 
     if (lawn) {
@@ -42,6 +53,9 @@ void vertex() {
 
 void fragment() {
     ALBEDO = lawn && dew < 0.5 ? mix(COLOR.rgb, vec3(0.32, 0.58, 0.065), 0.38) : COLOR.rgb;
-    ROUGHNESS = mix(0.87, 0.14, dew);
-    EMISSION = vec3(0.75, 0.97, 1.0) * dew * (0.32 + gleam * 1.45);
+    ROUGHNESS = mix(0.87, 0.14, dew * moisture);
+    EMISSION = vec3(0.75, 0.97, 1.0) * dew * moisture * (0.32 + gleam * 1.45);
+    if (dew > 0.5 && moisture < 1.0) {
+        ALBEDO = mix(flower ? vec3(0.95, 0.87, 0.65) : vec3(0.32, 0.58, 0.065), ALBEDO, moisture);
+    }
 }

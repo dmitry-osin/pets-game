@@ -107,9 +107,14 @@ public partial class WorldMap : CanvasLayer
 
     private void Prepare()
     {
-        _garden ??= new MapScenery(_stage);
+        if (_garden == null)
+        {
+            _garden = new MapScenery(_stage);
+            _world.Layout.Resolve(Location.Meadow).Plants!.ShareBlooms(_stage);
+        }
         Preview.Refresh(_world.Snapshot());
         _garden.Refresh(Preview);
+        _world.Light.Project(_stage, cutaway:false);
         Fit();
         _age = _elapsed = 0;
         Hovered = _pressed = -1;

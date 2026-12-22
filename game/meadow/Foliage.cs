@@ -12,6 +12,10 @@ public partial class Foliage : Node3D
     private static readonly StringName Seconds = "seconds", Shake = "shake", DewLoss = "dew_loss";
     private readonly List<Plant> _plants = [];
     private readonly List<ShaderMaterial> _materials = [];
+    private ShaderMaterial _flowers = null!;
+    private readonly List<(Node3D Petal, Transform3D Open, Vector3 Axis)> _petals = [];
+    private float _fold = -1;
+    private static readonly StringName Moisture = "moisture", Fold = "fold";
     private readonly List<Node3D> _feet = [];
     private GrassPatch _grass = null!;
     private BallBody _ball = null!;
@@ -102,10 +106,11 @@ public partial class Foliage : Node3D
         foreach (MeshInstance3D tree in meadow.GetNode("Scenery").FindChildren("MorningTree", "MeshInstance3D", true, false))
             tree.MaterialOverride = leaves;
 
-        var breeze = Material();
+        _flowers = Material("flower");
         foreach (Node3D flower in GetNode("Flowers").GetChildren())
-            Register(flower, flower.GetChild<MeshInstance3D>(0), true, breeze);
+            Register(flower, flower.GetChild<MeshInstance3D>(0), true, _flowers);
         RegisterBorder(meadow, "blossoms", true);
+        var breeze = Material();
         var bush = meadow.GetNode<Node3D>("PlayArea/Obstacles/Bush");
         var crown = bush.GetNode<MeshInstance3D>("Crown");
         crown.Mesh = ModelMesh(BushModel);
@@ -118,8 +123,13 @@ public partial class Foliage : Node3D
     private void RegisterBorder(Node meadow, StringName group, bool flower)
     {
         foreach (MeshInstance3D mesh in GetTree().GetNodesInGroup(group))
-            if (meadow.IsAncestorOf(mesh))
-                _plants.Add(new(mesh, mesh, flower));
+        {
+            if (!meadow.IsAncestorOf(mesh)) continue;
+            _plants.Add(new(mesh, mesh, flower));
+            if (!flower) continue;
+            foreach (Node3D petal in mesh.GetChildren())
+                _petals.Add((petal, petal.Transform, petal.Basis.X.Normalized()));
+        }
     }
 
 
@@ -129,6 +139,27 @@ public partial class Foliage : Node3D
         var plant = new Plant(root, mesh, flower);
         _plants.Add(plant);
         return plant;
+    }
+
+    internal void ShareBlooms(Node scenery)
+    {
+        foreach (MeshInstance3D bloom in scenery.FindChildren("MorningFlower", "MeshInstance3D", true, false))
+            bloom.MaterialOverride = _flowers;
+    }
+
+    internal void SetLight(float moisture, float fold)
+    {
+        foreach (var material in _materials) material.SetShaderParameter(Moisture, moisture);
+        if (_fold == fold) return;
+        _fold = fold;
+        _flowers.SetShaderParameter(Fold, fold);
+        // Rosette petals pivot at the pollen disc. Don't disturb the parent's contact motion.
+        foreach (var (petal, rest, axis) in _petals)
+        {
+            var hinge = new Basis(axis, fold);
+            var pivot = new Vector3(0, 0, rest.Origin.Z);
+            petal.Transform = new(hinge * rest.Basis, pivot + hinge * (rest.Origin - pivot));
+        }
     }
 
     internal void BeginGreeting() => _greeting = true;

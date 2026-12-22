@@ -25,6 +25,7 @@ public partial class Visitors : Node3D
 
     public string ActiveName => _phase == Phase.Waiting ? "" : _guest.ToString();
     public bool Responding => _phase == Phase.Responding;
+    internal float VisitInterval { get; set; } = 1;
 
     public override void _Ready()
     {
@@ -239,7 +240,7 @@ public partial class Visitors : Node3D
         Actor.Hide();
         _phase = Phase.Waiting;
         _next = (Guest)(((int)_guest + 1) % _guests.Length);
-        _wait = _random.RandfRange(13, 21);
+        _wait = _random.RandfRange(13, 21) * VisitInterval;
 #if DEBUG
         if (_repeat.HasValue)
         {

@@ -1,6 +1,7 @@
 shader_type spatial;
 
 uniform vec4 tint : source_color;
+uniform vec4 glow : source_color = vec4(0.0);
 uniform float edge : hint_range(-2.0, 21.0) = -2.0;
 varying vec2 wall;
 
@@ -16,5 +17,5 @@ void fragment() {
     float light = 1.0 - smoothstep(0.0, 0.72, distance_to_light);
     ALBEDO = tint.rgb;
     ROUGHNESS = 0.73;
-    EMISSION = vec3(1.0, 0.65, 0.13) * light * 2.3;
+    EMISSION = glow.rgb + vec3(1.0, 0.65, 0.13) * light * 2.3;
 }
