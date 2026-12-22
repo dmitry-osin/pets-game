@@ -90,7 +90,9 @@ func check_buttons(hud: Node, observer: Observer) -> bool:
     var panel := hud.get_node("Panel") as Control
     var resume := panel.get_node("Resume") as BaseButton
     var atlas := hud.get_node("../WorldHud/Map") as BaseButton
-    var outside := Vector2(atlas.get_global_rect().end.x + 42, 30)
+    var album := hud.get_node("../WorldHud/Album") as BaseButton
+    var outside := Vector2(album.get_global_rect().end.x + 42, 30)
+    check(!album.get_global_rect().has_point(outside), "background outside album button")
     check(!atlas.get_global_rect().has_point(outside), "background outside map button")
     click(outside)
     check(observer.mouse_events == 2, "meadow receives normal clicks")

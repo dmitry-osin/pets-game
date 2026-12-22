@@ -46,6 +46,7 @@ var checks = new (string Group, Action Run)[]
     ("02-31", NeedsTests.NeedTimers),
     ("02-31", NeedsTests.Rates),
     ("02-31", NeedsTests.Remind),
+    ("02-31", NeedsTests.DeferredCare),
     ("02-31", NeedsTests.Satisfied),
     ("02-31", NeedsTests.FoodPicture),
     ("02-31", NeedsTests.Resume),

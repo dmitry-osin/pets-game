@@ -94,7 +94,7 @@ func first_visit() -> void:
     await frames(37)
     check(view.get("Inviting")==true and view.get_node("Cloud").visible,"home invitation")
     if view.get("Inviting")!=true: return
-    var eye := current_scene.get_node("World/Target").find_child("AmberL",true,false) as MeshInstance3D
+    var eye := current_scene.get_node("World/Target").find_child("SoftFaceL",true,false) as MeshInstance3D
     var upward := eye.get_blend_shape_value(eye.find_blend_shape_by_name("LookUp"))
     check(upward>0.08, "invitation looks up "+str(upward))
     await shot("invitation")

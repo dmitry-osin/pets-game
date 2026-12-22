@@ -78,12 +78,12 @@ func run() -> void:
     check(player.has_animation("Carry"), "airborne animation")
     var start := cam.global_transform
     var pickup := screen("Head", 0.1)
-    var head_mesh := part("SoftFace") as MeshInstance3D
+    var head_mesh := part("SoftFaceR") as MeshInstance3D
     var original_shadow := head_mesh.cast_shadow
     await hold()
     check(pet.position.y > 1, "lift")
     check(head_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "one shadow during carry")
-    var foot := part("Foot03L")
+    var foot := part("Foot02L")
     var before := foot.global_position - pet.position
     await frames(8)
     check((foot.global_position - pet.position).distance_to(before) > 0.04, "moving feet")
@@ -118,7 +118,7 @@ func run() -> void:
     button(head, true)
     move(head + Vector2(28, 0))
     await frames(35)
-    check(weight("HappyMouth", "Smile") > 0.4 and pet.position.y == 0, "stroke after landing")
+    check(weight("SoftFaceR", "Smile") > 0.4 and pet.position.y == 0, "stroke after landing")
     button(head, false)
     await frames(45)
     await edge_and_cancel()
@@ -179,7 +179,7 @@ func look_away() -> void:
     check(direction < -0.2, "facing away before lateral move")
     move(cam.unproject_position(Vector3(3.9, 0, -1.6)))
     await frames(14)
-    var aim := weight("AmberL", "LookRight") - weight("AmberL", "LookLeft")
+    var aim := weight("SoftFaceL", "LookRight") - weight("SoftFaceL", "LookLeft")
     check(aim * direction > 0.02, "gaze follows carry in screen space")
     button(Vector2.ZERO, true, MOUSE_BUTTON_RIGHT)
     await frames(90)

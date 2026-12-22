@@ -134,25 +134,26 @@ func serve() -> void:
     button(grass, false)
     await frames(100)
     check(stage(1, 0) and fruit(1).global_position.y < 0.25, "withdraw before bite")
+    var nose_rest := part("ButtonNose").position.z
     offer(1)
     var opening := 0.0
     var sniff := 0.0
     for i in 100:
-        opening = maxf(opening, weight("HappyMouth", "Nibble"))
-        sniff = maxf(sniff, absf(part("ButtonNose").position.z - 0.472))
+        opening = maxf(opening, weight("SoftFaceR", "Nibble"))
+        sniff = maxf(sniff, absf(part("ButtonNose").position.z - nose_rest))
         if stage(1, 1): break
         await process_frame
     check(stage(1, 1) and opening > 0.72 and sniff > 0.006, "sniff, open and bite")
     check(fruit(1).global_position.distance_to(part("Mouth").global_position) < 0.26, "contact at mouth")
     await frames(12)
-    check(weight("SoftFace", "Puff") > 0.4 and weight("CheekL", "Puff") > 0.4, "round cheeks")
+    check(weight("SoftFaceR", "Puff") > 0.4 and weight("SoftFaceL", "Puff") > 0.4, "round cheeks")
     check(not pet.get_node("../Loupe/Button").visible, "no loupe")
     var hearts := pet.get_node("../Meadow/Feeding") as MeshInstance3D
     check(hearts.mesh.get_surface_count() > 0, "hearts")
     click(point(1))
     await frames(100)
     check(stage(1, 1) and fruit(1).global_position.y < 0.25, "stop by clicking apple")
-    check(weight("SoftFace","Puff") < 0.01, "finish without a new bite")
+    check(weight("SoftFaceR","Puff") < 0.01, "finish without a new bite")
 
 func exchange() -> void:
     for id in [2,3]:
@@ -172,8 +173,8 @@ func exchange() -> void:
     var smile := 0.0
     for i in 210:
         await process_frame
-        lick = maxf(lick, weight("LittleTongue","Lick"))
-        if lick > 0.5: smile = maxf(smile, weight("HappyMouth","Smile"))
+        lick = maxf(lick, weight("SoftFaceR","Lick"))
+        if lick > 0.5: smile = maxf(smile, weight("SoftFaceR","Smile"))
     check(not basket.has_node("Apple1") and lick > 0.7 and smile > 0.65, "eat remainder, lick, smile")
 
 func interrupted() -> void:
@@ -181,9 +182,9 @@ func interrupted() -> void:
     move(screen("Mouth"))
     await wait_bite(2, 1)
     key(KEY_SPACE)
-    var pose := weight("CheekR","Puff")
+    var pose := weight("SoftFaceR","Puff")
     await frames(150)
-    check(paused and weight("CheekR","Puff") == pose, "pause freezes chewing")
+    check(paused and weight("SoftFaceR","Puff") == pose, "pause freezes chewing")
     key(KEY_SPACE)
     button(screen("Head"), false)
     await frames(155)
@@ -195,7 +196,7 @@ func interrupted() -> void:
     button(screen("Head"), true)
     OS.delay_msec(535)
     await frames(18)
-    check(pet.position.y > 0.15 and stage(2,2) and weight("SoftFace","Puff") < 0.05, "lift after chewing")
+    check(pet.position.y > 0.15 and stage(2,2) and weight("SoftFaceR","Puff") < 0.05, "lift after chewing")
     button(screen("Head"), false)
     await frames(80)
 
@@ -222,13 +223,13 @@ func repeat_and_finish() -> void:
     check(router.CapturedId == 0, "safe release after eating")
     for i in 90:
         await process_frame
-        if weight("LittleTongue","Lick") > 0.7: break
-    check(weight("LittleTongue","Lick") > 0.7, "lick in progress")
+        if weight("SoftFaceR","Lick") > 0.7: break
+    check(weight("SoftFaceR","Lick") > 0.7, "lick in progress")
     offer(3)
     await frames(4)
     click(point(3))
     await frames(90)
-    check(weight("LittleTongue","Lick") < 0.01, "no stuck tongue after interrupted treat")
+    check(weight("SoftFaceR","Lick") < 0.01, "no stuck tongue after interrupted treat")
 
 func stop_on_grass() -> void:
     offer(3)
@@ -275,7 +276,7 @@ func nose_overlap() -> void:
     check(router.CapturedId == fruit(3).get_instance_id(), "fruit before nose")
     button(overlap, false)
     await frames(12)
-    check(weight("AmberL", "LookLeft") < 0.6, "no nose reaction")
+    check(weight("SoftFaceL", "LookLeft") < 0.6, "no nose reaction")
     await frames(105)
     check(stage(3,0) and fruit(3).global_position.y < 0.24, "no late contact")
 

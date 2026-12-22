@@ -95,7 +95,7 @@ func quiet() -> void:
     var initial := pet.position
     var rolled := false
     var returned := false
-    var foot := pet.find_child("Foot03L", true, false) as Node3D
+    var foot := pet.find_child("Foot02L", true, false) as Node3D
     # Food becomes due after two ordinary minutes, independently of the solo cycle.
     for i in 11500:
         await frames(1)
@@ -168,7 +168,7 @@ func drink() -> void:
     check(cup.Level==0.75 and play.Hits==0,"no unconfirmed second sip")
 
 func belly_serve() -> void:
-    var foot := pet.find_child("Foot03L", true, false) as Node3D
+    var foot := pet.find_child("Foot02L", true, false) as Node3D
     for i in 4200:
         if activity.Current == "Belly" and foot.global_position.y > 0.53:
             break

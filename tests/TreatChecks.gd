@@ -7,9 +7,12 @@ extends "PantryChecks.gd"
 const BITES := [3,1,2,2,1,2,3,3,3,4,5,4,4,4]
 const PEEL := [6,7,8,10,11]
 var room: Node
+var nose_rest: float
 
 func exercise(previous: Dictionary) -> void:
     suite = "02-22/Treat"
+    var nose := world.get_node("Target").find_child("ButtonNose",true,false) as Node3D
+    nose_rest = nose.position.z
     if DisplayServer.get_name() != "headless":
         root.mode = Window.MODE_WINDOWED
         root.size = Vector2i(1280,800)
@@ -167,15 +170,15 @@ func reaction(kind: int) -> void:
     var nose := world.get_node("Target").find_child("ButtonNose",true,false) as Node3D
     await frames(14)
     if BITES[kind] == 1:
-        if kind == 4: check(nose.position.z < .48, "currant while chewing")
+        if kind == 4: check(nose.position.z - nose_rest < .00815, "currant while chewing")
         await frames(57)
     if kind in [0,1,2,9,11]:
-        check(weight("AmberL","Blink") > .8, "sweet "+str(kind))
+        check(weight("SoftFaceL","Blink") > .8, "sweet "+str(kind))
     elif kind in [4,5,7,8]:
-        check(nose.position.z > .49, "sour "+str(kind))
+        check(nose.position.z - nose_rest > .01815, "sour "+str(kind))
     else:
         await frames(20)
-        check(weight("LittleTongue","Lick") > .8, "juicy "+str(kind))
+        check(weight("SoftFaceR","Lick") > .8, "juicy "+str(kind))
     if kind in [0,4,12]: await shot("taste"+str(kind))
 
 func repeat_lemon() -> void:
@@ -187,10 +190,10 @@ func repeat_lemon() -> void:
     await shot("peel")
     await frames(46)
     var nose := world.get_node("Target").find_child("ButtonNose",true,false) as Node3D
-    check(lemon.Remaining == 2 and nose.position.z > .49, "first sour bite")
+    check(lemon.Remaining == 2 and nose.position.z - nose_rest > .01815, "first sour bite")
     click(point(lemon))
     await frames(100)
     click(point(lemon))
     click(point(head))
     await frames(78)
-    check(lemon.Remaining == 1 and nose.position.z < .48, "no repeat sour taste")
+    check(lemon.Remaining == 1 and nose.position.z - nose_rest < .00815, "no repeat sour taste")

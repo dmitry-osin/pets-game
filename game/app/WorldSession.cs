@@ -8,7 +8,6 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
 {
     private readonly SessionEpoch _epochs = new();
     private WorldStage? _current;
-    private bool _replaced;
     private Action? _detach;
     private WorldSnapshot _state = null!;
     private WorldClock _clock = null!;
@@ -339,9 +338,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
 
     internal void Finish()
     {
-        if (!_replaced) return;
-        // After repeated scene swaps Godot 4.8 can unload its C# bindings while
-        // old resource wrappers are still pending. Drain them only at shutdown.
+        // Main itself can be replaced without a WorldStage swap. Drain pending
+        // wrappers before Godot 4.8 unloads C# bindings when Main exits.
         GC.Collect();
         GC.WaitForPendingFinalizers();
     }
@@ -397,7 +395,6 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         // RemoveChild emits TreeExiting synchronously, before the next binding.
         parent.RemoveChild(old);
         old.QueueFree();
-        _replaced = true;
         parent.AddChild(fresh);
         parent.MoveChild(fresh, index);
         Attach(fresh.Active);

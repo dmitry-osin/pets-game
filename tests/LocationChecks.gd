@@ -137,10 +137,14 @@ func exercise(main: Node, stage: Node) -> void:
     check(apple.get_node("Bite1").visible, "one bite on return")
     stage.Activate(room)
     var activity := pet.get_node("Activity")
+    var hints := stage.get_node("Wish/View")
     var visitors := meadow.get_node("Visitors/Bee") as Node3D
     var previous := visitors.position
     for i in 3000:
         await process_frame
+        if hints.Prompt in ["Water", "Food", "Tap"]:
+            check(false, "unavailable prompt " + hints.Prompt)
+            break
         if activity.Current in ["Invite", "Solo", "Observe", "Apple", "Water"]:
             check(false, "unavailable activity " + activity.Current)
             break
@@ -148,9 +152,13 @@ func exercise(main: Node, stage: Node) -> void:
     stage.Activate(meadow)
     await frames(4)
     check(apple.get_node("Bite1").visible, "meal stays interrupted")
+    for i in 300:
+        if hints.Prompt == "Water": break
+        await process_frame
+    check(hints.Prompt == "Water" and hints.get_node("Cloud").visible, "deferred water on return")
 
 func interrupt_actions(stage: Node, room: Node, meadow: Node, camera: Camera3D, pet: Node3D) -> void:
-    var iris := pet.find_child("AmberL", true, false) as MeshInstance3D
+    var iris := pet.find_child("SoftFaceL", true, false) as MeshInstance3D
     var nose := pet.find_child("Nose", true, false) as Node3D
     var apple := meadow.get_node("Basket/Apple1") as Node3D
     click(camera.unproject_position(apple.global_position))
@@ -189,8 +197,8 @@ func interrupt_actions(stage: Node, room: Node, meadow: Node, camera: Camera3D, 
     var previous := pet.position
     stage.Activate(room)
     check(previous.distance_to(pet.position) > 0.3, "pet relocated to smaller surface")
-    var foot := pet.find_child("Foot03L",true,false) as Node3D
-    var body := pet.find_child("Body03",true,false) as Node3D
+    var foot := pet.find_child("Foot02L",true,false) as Node3D
+    var body := pet.find_child("Body02",true,false) as Node3D
     for i in 3:
         await process_frame
         check(foot.global_position.distance_to(body.global_position) < 0.65, "no stretched step")

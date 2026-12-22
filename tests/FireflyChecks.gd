@@ -169,9 +169,9 @@ func land() -> void:
         move(Vector2(130,100))
         await shot(part)
         if part=="Nose":
-            for eye in ["AmberL","AmberR"]:
+            for eye in ["SoftFaceL","SoftFaceR"]:
                 var mesh := pet.find_child(eye,true,false) as MeshInstance3D
-                var shape := "LookLeft" if eye=="AmberL" else "LookRight"
+                var shape := "LookLeft" if eye=="SoftFaceL" else "LookRight"
                 check(mesh.get_blend_shape_value(mesh.find_blend_shape_by_name(shape))>.5,"converge "+eye)
         var p := point(target)
         button(p,true)

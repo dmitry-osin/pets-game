@@ -36,7 +36,7 @@ func run() -> void:
     cam = main.get_node("World/Camera")
     face = pet.get_node_or_null("Face")
     nose = pet.find_child("Nose", true, false)
-    iris = pet.find_child("AmberL", true, false)
+    iris = pet.find_child("SoftFaceL", true, false)
     var gaze := pet.get_node_or_null("Gaze")
     check(gaze != null and face != null, "gaze and expression controllers")
     check(iris.find_blend_shape_by_name("LookRight") >= 0, "directional eyes")
@@ -58,7 +58,7 @@ func exercise(router: Node, gaze: Node) -> void:
     var base := twin.find_child("Head", true, false) as Node3D
     var tip := pet.find_child("SproutL", true, false) as Node3D
     var resting := twin.find_child("SproutL", true, false) as Node3D
-    var mouth := pet.find_child("HappyMouth", true, false) as MeshInstance3D
+    var mouth := pet.find_child("SoftFaceR", true, false) as MeshInstance3D
     hover(Vector2(15, 15))
     await frames(12)
     check(head.global_transform.is_equal_approx(base.global_transform), "far pointer")
@@ -118,7 +118,7 @@ func check_exit(gaze: Node) -> void:
         max_step = maxf(max_step, last.distance_to(nose.global_position))
         last = nose.global_position
     check(max_step < 0.04, "no jumps across center")
-    var brow := pet.find_child("BrowL", true, false) as MeshInstance3D
+    var brow := pet.find_child("SoftFaceL", true, false) as MeshInstance3D
     check(weight(brow, "Lift") > 0.4, "tracking across face")
     gaze.notification(Node.NOTIFICATION_WM_MOUSE_EXIT)
     await frames(35)

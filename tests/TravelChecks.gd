@@ -81,7 +81,7 @@ func exercise() -> void:
         bodies.append(pet.find_child("Body0" + str(i), true, false))
     head = pet.find_child("Head", true, false)
     nose = pet.find_child("Nose", true, false)
-    iris = pet.find_child("AmberL", true, false)
+    iris = pet.find_child("SoftFaceL", true, false)
     last_yaw = neck_yaw()
     process_frame.connect(sample_render)
     for foot in pet.find_children("Foot*", "MeshInstance3D", true, false):

@@ -95,6 +95,24 @@ internal static class NeedsTests
             q.Next(9906, false) == null && q.Next(9936, false) == null, "No backlog");
     }
 
+    public static void DeferredCare()
+    {
+        var q = new PromptQueue(new(1), new());
+        Check(q.Next(0, false, Tap, canServe: false) == null, "No tap hint without a cup station");
+        q.Needs.Advance(Occupation.Normal, 120);
+        var due = q.State;
+        Check(q.Next(120, false, canServe: false) == null && q.State == due,
+            "Waiting for a care station must not spend reminders");
+        Check(q.Next(121, false) == Water, "Water first on return");
+        q.Record(new(1, 1, ServingKind.Sip), 122);
+        Check(q.Next(152, false, canServe: false) == null && q.Next(153, false) == Food,
+            "Food waits independently after drinking");
+
+        q = new(new(1), new(600));
+        q.Needs.Advance(Occupation.Normal, 120);
+        Check(q.Next(120, false, canServe: false) == Sleep, "Deferred meals do not hide sleep");
+    }
+
     public static void Satisfied()
     {
         var energy = new Energy(600);

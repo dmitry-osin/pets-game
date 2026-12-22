@@ -61,12 +61,12 @@ public sealed class PromptQueue(CareDay day, Energy energy, PromptState saved = 
         };
     }
 
-    public WishKind? Pending(double activeSeconds)
+    public WishKind? Pending(double activeSeconds, bool canServe = true)
     {
         double now = Math.BitIncrement(activeSeconds);
         if (now < _state.QuietUntil) return null;
-        if (Needs.Thirsty && now >= _state.Water.At) return WishKind.Water;
-        if (Needs.Hungry && now >= _state.Food.At) return WishKind.Food;
+        if (canServe && Needs.Thirsty && now >= _state.Water.At) return WishKind.Water;
+        if (canServe && Needs.Hungry && now >= _state.Food.At) return WishKind.Food;
         if (energy.Band == EnergyBand.Sleepy && now >= _state.Sleep.At) return WishKind.Sleep;
         return null;
     }
@@ -79,7 +79,7 @@ public sealed class PromptQueue(CareDay day, Energy energy, PromptState saved = 
     public bool CanSuggestTap(double activeSeconds) =>
         !Needs.Thirsty && Math.BitIncrement(activeSeconds) >= _state.TapAt;
 
-    public WishKind? Next(double activeSeconds, bool busy, WishKind? invitation = null)
+    public WishKind? Next(double activeSeconds, bool busy, WishKind? invitation = null, bool canServe = true)
     {
         double now = Math.BitIncrement(activeSeconds);
         bool sleepy = energy.Band == EnergyBand.Sleepy;
@@ -90,8 +90,8 @@ public sealed class PromptQueue(CareDay day, Energy energy, PromptState saved = 
             return Showing;
         }
         if (busy || now < _state.QuietUntil) return null;
-        if (invitation == WishKind.Tap && !CanSuggestTap(activeSeconds)) invitation = null;
-        var next = Pending(activeSeconds) ?? invitation;
+        if (invitation == WishKind.Tap && (!canServe || !CanSuggestTap(activeSeconds))) invitation = null;
+        var next = Pending(activeSeconds, canServe) ?? invitation;
         if (next != null) _state = _state with { Showing = next, Until = activeSeconds + 5, QuietUntil = 0 };
         return next;
     }

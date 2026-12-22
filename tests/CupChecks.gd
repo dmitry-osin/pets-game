@@ -148,7 +148,7 @@ func serve() -> void:
     check(cup.Level == 1 and model.global_position.distance_to(home) > 1, "early withdrawal")
     offer()
     await wait_level(0.75)
-    check(weight("HappyMouth","Sip") > 0.6, "sip shape")
+    check(weight("SoftFaceR","Sip") > 0.6, "sip shape")
     check(model.global_basis.y.z < -0.15, "tilt")
     check(not pet.get_node("../Loupe/Button").visible, "no loupe")
     var rim := model.get_node("RimContact") as Node3D
@@ -164,7 +164,7 @@ func serve() -> void:
     button(overlap,false)
     await frames(180)
     check(model.global_basis.is_equal_approx(Basis.IDENTITY) and cup.Level == 0.75, "upright, no extra sip")
-    check(part("PawL").global_position.y < 0.2 and weight("HappyMouth","Sip") == 0, "release")
+    check(part("PawL").global_position.y < 0.2 and weight("SoftFaceR","Sip") == 0, "release")
 
 func interruption() -> void:
     button(mug(),true)

@@ -57,7 +57,8 @@ internal partial class TouchPose : SkeletonModifier3D
             Twist(rig, i);
 
         head.Origin += right * (Nuzzle * Lean * 0.21f);
-        head.Origin += axis * (0.10f * Stretch + 0.31f * Roll);
+        // Lead the roll with the chin before the front paws swing past it.
+        head.Origin += axis * (0.10f * Stretch + 0.45f * Mathf.SmoothStep(0, 0.50f, Roll));
         head.Origin.Y += 0.055f * Stretch - 0.35f * Roll - 0.065f * Sneeze;
         float tilt = -0.72f * Roll * _direction + 0.18f * Tilt * Side + 0.09f * Stretch * Variation;
         tilt += Nuzzle * Variation * 0.14f;
@@ -87,17 +88,28 @@ internal partial class TouchPose : SkeletonModifier3D
         pose.Origin.Y += (1 + wave) * 0.032f * Stretch + 0.08f * Mathf.Sin(Roll * Mathf.Pi);
         rig.SetBoneGlobalPose(link.Body, pose);
         float kick = Phase * 2 - index * 0.94f + Variation;
-        Paw(rig, link.Left, center, pose.Origin, spin, axis, kick);
-        Paw(rig, link.Right, center, pose.Origin, spin, axis, kick + Mathf.Pi);
+        // Give the tucked paws room on a bend. The third segment has no feet.
+        var target = index == 1 ? pose.Origin - axis * (0.09f * Roll) : pose.Origin;
+        Paw(rig, link.Left, center, target, spin, axis, kick);
+        Paw(rig, link.Right, center, target, spin, axis, kick + Mathf.Pi);
     }
 
     private void Paw(Skeleton3D rig, int bone, Vector3 center, Vector3 target, Basis spin, Vector3 axis, float kick)
     {
         var pose = rig.GetBoneGlobalPose(bone);
-        var offset = spin * (pose.Origin - center);
+        var offset = pose.Origin - center;
+        float reach = 0.09f;
+        if (Roll > 0 && (bone == _links[0].Left || bone == _links[0].Right))
+        {
+            // Fold the front pair towards the chest in the segment's local frame.
+            float side = bone == _links[0].Left ? 1 : -1;
+            var tucked = axis.Cross(Vector3.Up) * (side * 0.21f) - Vector3.Up * 0.38f - axis * 0.02f;
+            offset = offset.Lerp(tucked, Mathf.SmoothStep(0, 0.62f, Roll));
+            reach = 0.036f;
+        }
         float drive = Roll * (0.38f + 0.62f * Giggle);
-        var pedal = 0.09f * axis * Mathf.Sin(kick) + 0.055f * Vector3.Up * Mathf.Cos(kick);
-        pose.Origin = target + offset + drive * pedal;
+        var pedal = reach * axis * Mathf.Sin(kick) + 0.055f * Vector3.Up * Mathf.Cos(kick);
+        pose.Origin = target + spin * offset + drive * pedal;
         pose.Origin.Y = Mathf.Max(pose.Origin.Y, rig.GetBoneGlobalRest(bone).Origin.Y);
         pose.Basis = spin * pose.Basis;
         rig.SetBoneGlobalPose(bone, pose);

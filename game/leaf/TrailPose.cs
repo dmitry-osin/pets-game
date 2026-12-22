@@ -7,6 +7,9 @@ namespace Pets;
 internal partial class TrailPose : SkeletonModifier3D
 {
     private static readonly Vector3 Forward = new Vector3(-0.875f, 0, 0.484f).Normalized();
+    // The short outer joints have less room for rotation than the middle pair.
+    private static readonly float[] BendWeights = [0, 0.18f, 0.5f, 0.85f, 1];
+    private const float MaxSpineTurn = 1.05f;
     // Mesh radii plus the longitudinal wave. The narrow gap between
     // the basket and shrub is 0.94 m across.
     private static readonly float[] SegmentRadii = [0.69f, 0.46f, 0.47f, 0.45f, 0.41f];
@@ -33,6 +36,7 @@ internal partial class TrailPose : SkeletonModifier3D
         public required Foot Right;
         public Vector3 Offset;
         public Vector3 Point;
+        public Vector3 Center => Rest + Offset;
         public float Yaw;
         public float Spacing;
     }
@@ -42,6 +46,7 @@ internal partial class TrailPose : SkeletonModifier3D
         public readonly int Bone = bone;
         public readonly Vector3 Rest = rest;
         public Vector3 Plant;
+        public bool PlantedLastFrame;
         public bool Grounded;
         public float Step;
     }
@@ -369,27 +374,69 @@ internal partial class TrailPose : SkeletonModifier3D
             return;
 
         var rig = GetSkeleton();
-        foreach (var link in _links)
+        // Steering can keep turning while a wall or the ball holds the tail.
+        // Distribute the bend along the actual spine, including after a stop.
+        // On a hairpin, reduce the longitudinal wave and compress the plush
+        // horizontally before the inside of a skin blend folds over itself.
+        float span = _links[0].Center.DistanceTo(_links[^1].Center);
+        float space = Mathf.SmoothStep(0.80f, 1.43f, span);
+        float width = Mathf.Lerp(0.68f, 1f, space);
+        var scale = new Vector3(width, 1, width);
+        float front = SpineYaw(0, 2);
+        float rear = SpineYaw(2, 4);
+        float turn = Mathf.Clamp(Mathf.AngleDifference(front, rear), -MaxSpineTurn, MaxSpineTurn);
+        float middle = Mathf.LerpAngle(front, rear, 0.5f);
+        float shoulder = middle - turn * 0.5f;
+        for (int i = 0; i < _links.Length; i++)
         {
-            var rotation = new Basis(Vector3.Up, link.Yaw);
+            var link = _links[i];
+            var rotation = new Basis(Vector3.Up, shoulder + turn * BendWeights[i]);
             var pose = rig.GetBoneGlobalPose(link.Bone);
-            pose.Origin = link.Rest + link.Offset + rotation * (pose.Origin - link.Rest);
-            pose.Basis = rotation * pose.Basis;
+            var point = SpinePoint(i);
+            var animated = (pose.Origin - link.Rest) * new Vector3(space, 1, space);
+            pose.Origin = point + rotation * animated;
+            pose.Basis = rotation * pose.Basis.Scaled(scale);
             rig.SetBoneGlobalPose(link.Bone, pose);
-            PlaceFoot(rig, link.Left, link, rotation, (float)delta);
-            PlaceFoot(rig, link.Right, link, rotation, (float)delta);
+            var frame = new Transform3D(rotation.Scaled(scale), GlobalPosition + point);
+            PlaceFoot(rig, link.Left, link, frame, rotation, (float)delta);
+            PlaceFoot(rig, link.Right, link, frame, rotation, (float)delta);
         }
-        AlignHead(rig, (float)delta);
+        if (_crossing == null && !Suspended)
+        {
+            // The new mesh has no feet on Body03.
+            SeparatePaws(rig, _links[0], _links[1]);
+            SeparatePaws(rig, _links[1], _links[3]);
+            SeparatePaws(rig, _links[3], _links[4]);
+        }
+        AlignHead(rig, shoulder, width, (float)delta);
     }
 
-    private void AlignHead(Skeleton3D rig, float dt)
+    private Vector3 SpinePoint(int i)
+    {
+        var point = _links[i].Center;
+        if (i == 0 || i == _links.Length - 1) return point;
+        var midpoint = (_links[i - 1].Center + _links[i + 1].Center) * 0.5f;
+        return point.Lerp(midpoint, 0.5f) with { Y = point.Y };
+    }
+
+    private float SpineYaw(int from, int to)
+    {
+        var axis = _links[from].Center - _links[to].Center;
+        return Forward.SignedAngleTo(axis with { Y = 0 }, Vector3.Up);
+    }
+
+    private void AlignHead(Skeleton3D rig, float shoulder, float width, float dt)
     {
         var front = rig.GetBoneGlobalPose(_links[0].Bone).Origin;
         var axis = front - rig.GetBoneGlobalPose(_links[1].Bone).Origin;
         axis.Y = 0;
         var skull = rig.GetBoneGlobalPose(_skull);
+        // Skull inherits Body01. Keep the face and the nose contact at full size.
+        var correctionScale = new Vector3(1 / width, 1, 1 / width);
+        skull.Basis = skull.Basis.Scaled(correctionScale);
+        skull.Origin = front + (skull.Origin - front) * correctionScale;
         var up = Vector3.Up;
-        var course = new Basis(up, _heading);
+        var course = new Basis(up, shoulder);
         float bodyYaw = Vector3.Back.SignedAngleTo(axis, up);
         if (!_hasHeading)
             _anchorYaw = bodyYaw;
@@ -461,10 +508,35 @@ internal partial class TrailPose : SkeletonModifier3D
         return point;
     }
 
-    private void PlaceFoot(Skeleton3D rig, Foot foot, Link link, Basis rotation, float dt)
+    private void SeparatePaws(Skeleton3D rig, Link front, Link rear)
     {
+        SeparatePaws(rig, front.Left, rear.Left);
+        SeparatePaws(rig, front.Right, rear.Right);
+    }
+
+    private void SeparatePaws(Skeleton3D rig, Foot front, Foot rear)
+    {
+        const float diameter = 0.245f;
+        var a = rig.GetBoneGlobalPose(front.Bone);
+        var b = rig.GetBoneGlobalPose(rear.Bone);
+        var gap = (b.Origin - a.Origin) with { Y = 0 };
+        if (gap.LengthSquared() >= diameter * diameter) return;
+
+        // Redirect the swinging paw. A foot that stayed planted must not slide.
+        bool moveFront = rear.Grounded && (rear.PlantedLastFrame || !front.Grounded);
+        var foot = moveFront ? front : rear;
+        var pose = moveFront ? a : b;
+        var shift = gap.Normalized() * diameter - gap;
+        pose.Origin += moveFront ? -shift : shift;
+        if (foot.Grounded) foot.Plant = GlobalPosition + pose.Origin;
+        rig.SetBoneGlobalPose(foot.Bone, pose);
+    }
+
+    private void PlaceFoot(Skeleton3D rig, Foot foot, Link link, Transform3D frame, Basis rotation, float dt)
+    {
+        foot.PlantedLastFrame = foot.Grounded;
         var pose = rig.GetBoneGlobalPose(foot.Bone);
-        var point = GlobalPosition + link.Rest + link.Offset + rotation * (pose.Origin - link.Rest);
+        var point = frame * (pose.Origin - link.Rest);
         if (_crossing is { } path)
         {
             pose.Origin = BridgeStep(path, foot, point, link, dt) - GlobalPosition;

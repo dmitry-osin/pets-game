@@ -74,7 +74,36 @@ var play: Node
 func center() -> Vector2:
     return cam.unproject_position(red.global_position)
 
+# At the midpoint of each smoothstep skin blend, the rear bone's weight
+# increases by 1.5 / blend width per metre. A reversed tangent folds the skin.
+const BACK := Vector3(0.81, 0, -0.58643)
+const SIDE := Vector3(0.58643, 0, 0.81)
+const CUTS := [-0.205, -0.038, 0.14, 0.322]
+const MODEL_SCALE := 2.34
+const WEIGHT_SLOPE := 1.5 / (0.158 * MODEL_SCALE)
+
+func inner_tangent(a: Transform3D, b: Transform3D, cut: float) -> float:
+    var joint := Vector3(0.093, 0.46, -0.138) + BACK * (cut * MODEL_SCALE)
+    var along := (a.basis * BACK + b.basis * BACK) * 0.5
+    var axis := along.normalized()
+    var compression := (b * joint - a * joint).dot(axis)
+    compression -= absf((b.basis * SIDE - a.basis * SIDE).dot(axis)) * 0.39
+    return along.length() + compression * WEIGHT_SLOPE
+
 func rally() -> void:
+    var rig := pet.find_child("Skeleton3D", true, false) as Skeleton3D
+    var bodies: Array[Node3D] = []
+    var bind: Array[Transform3D] = []
+    var paws: Array[Node3D] = []
+    for i in range(1, 6):
+        var id := "Body%02d" % i
+        bodies.append(pet.find_child(id, true, false))
+        bind.append(rig.get_bone_global_rest(rig.find_bone(id)).affine_inverse())
+        if i != 3:
+            for side in ["L", "R"]:
+                paws.append(pet.find_child("Foot%02d%s" % [i, side], true, false))
+    var tangent := 1.0
+    var spacing := 1.0
     click(center())
     var clips := []
     var nose := pet.find_child("Nose",true,false) as Node3D
@@ -83,6 +112,13 @@ func rally() -> void:
     var explored := false
     for i in 1550:
         await frames(1)
+        var front := bodies[0].global_transform * bind[0]
+        for j in CUTS.size():
+            var rear := bodies[j+1].global_transform * bind[j+1]
+            tangent = minf(tangent, inner_tangent(front, rear, CUTS[j]))
+            front = rear
+        for j in range(2, paws.size()):
+            spacing = minf(spacing, paws[j-2].global_position.distance_to(paws[j].global_position))
         if play.Clip != "" and not clips.has(play.Clip):
             clips.append(play.Clip)
         if play.Activity == "Celebrate":
@@ -93,6 +129,9 @@ func rally() -> void:
             best = minf(best, nose.global_position.distance_to(ball.position))
         if i == 159:
             check(play.Hits == 1,"one gentle return")
+    print("17/turn min tangent=", tangent, " paw spacing=", spacing)
+    check(tangent > 0, "inner skin stays ordered through the ball turn")
+    check(spacing >= 0.24, "neighbouring paws stay apart through the ball turn")
     check(explored, "moves away when invitation is ignored")
     print("17/solo ",clips," nose=",best)
     check(clips.has("BallNose") and best < 0.53,"click meets nose")
@@ -182,7 +221,7 @@ func pursuit() -> void:
     await frames(12)
     button(p,false)
     await frames(29)
-    var eye := pet.find_child("AmberL",true,false) as MeshInstance3D
+    var eye := pet.find_child("SoftFaceL",true,false) as MeshInstance3D
     check(eye.get_blend_shape_value(eye.find_blend_shape_by_name("LookUp")) > 0.12,"eyes follow a high ball")
     check(ball.position.y > 1.8 and play.Activity == "Rally","follow pop")
     await frames(185)

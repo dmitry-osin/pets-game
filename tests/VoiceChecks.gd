@@ -1,6 +1,8 @@
 # Run against Main at 60 fixed frames per second after build and import.
 extends SceneTree
 
+const FRAME_USEC := 16_667 # 60 Hz
+var next_frame_usec := 0
 var failures := 0
 var pet: Node3D
 var cam: Camera3D
@@ -18,8 +20,13 @@ func check(ok: bool, label: String) -> void:
 
 func frames(count: int) -> void:
     for i in count:
-        # The audio mixer runs on wall time even with fixed physics steps.
-        OS.delay_msec(17)
+        # The mixer uses wall time. Include engine work in each frame's budget.
+        var now := Time.get_ticks_usec()
+        if now > next_frame_usec + 3 * FRAME_USEC:
+            next_frame_usec = now
+        next_frame_usec += FRAME_USEC
+        if next_frame_usec > now:
+            OS.delay_usec(next_frame_usec - now)
         await process_frame
 
 func part(id: String) -> Node3D:
@@ -158,7 +165,7 @@ func tickle(cue: String, audible: bool) -> Array[float]:
     for i in 115:
         await frames(1)
         animation.append(motion.get("parameters/Tickle/blend_amount"))
-        if rolled == 0 and part("Foot03R").global_position.y > 0.57:
+        if rolled == 0 and part("Foot02R").global_position.y > 0.57:
             rolled = i + 7
     var level := peak()
     print("24/", cue, " peak=", level, " roll frame=", rolled)
@@ -171,15 +178,25 @@ func tickle(cue: String, audible: bool) -> Array[float]:
 
 func meal() -> void:
     var fruit := pet.get_node("../Meadow/Basket/Apple1") as Node3D
+    var chew := pet.get_node("../MeadowAudio/chew") as AudioStreamPlayer3D
     click(cam.unproject_position(fruit.global_position))
     click(screen("Head"))
-    await frames(28)
-    expect("sniff_1")
-    await frames(45)
-    expect("apple_1")
-    check(pet.get_node("../MeadowAudio/crunch").playing, "first bite crunch")
-    await frames(17)
-    check(pet.get_node("../MeadowAudio/chew").playing, "chewing after contact")
+    var bite_frame := 0
+    var chew_frame := 0
+    for frame in range(1, 91):
+        await frames(1)
+        if frame == 28:
+            expect("sniff_1")
+        if frame == 73:
+            expect("apple_1")
+            check(pet.get_node("../MeadowAudio/crunch").playing, "first bite crunch")
+        if bite_frame == 0 and fruit.get_node("Bite1").visible:
+            bite_frame = frame
+        if chew_frame == 0 and chew.playing:
+            chew_frame = frame
+    print("24/bite=", bite_frame, " chew=", chew_frame, " playing at 90=", chew.playing)
+    check(bite_frame > 0 and chew_frame > bite_frame, "chewing follows first bite")
+    check(chew.playing, "chewing after contact")
     check(fruit.get_node("Bite1").visible, "voice matches bite")
     await frames(253)
     expect("apple_2")

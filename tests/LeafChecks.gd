@@ -17,25 +17,44 @@ func read_colors(model: Node, original := false) -> Dictionary:
     for part in model.find_children("*", "MeshInstance3D", true, false):
         for slot in part.mesh.get_surface_count():
             var base: StandardMaterial3D = part.mesh.surface_get_material(slot)
-            var key := base.resource_name
-            var material: StandardMaterial3D = base if original else part.get_active_material(slot)
-            if colors.has(key):
-                check(colors[key] == material.albedo_color, "consistent " + key)
-            colors[key] = material.albedo_color
+            if original:
+                colors[base.resource_name] = base.albedo_color
+                continue
+            if base.resource_name == "Vanilla":
+                check(part.get_active_material(slot) == base, "nose material")
+                continue
+            var material := part.get_active_material(slot) as ShaderMaterial
+            if !material:
+                check(false, "palette binding " + str(part.name))
+                continue
+            for key in AREAS:
+                var color: Color = material.get_shader_parameter(key)
+                if colors.has(key):
+                    check(colors[key] == color, "consistent " + key)
+                colors[key] = color
     return colors
 
 func check_details(pet: Node3D) -> void:
-    var cheek := pet.find_child("CheekL", true, false) as MeshInstance3D
+    var cheek := pet.find_child("SoftFaceL", true, false) as MeshInstance3D
     var plush := pet.find_child("Plush01", true, false) as MeshInstance3D
-    var colors: PackedColorArray = cheek.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+    var face := cheek.get_active_material(0) as ShaderMaterial
+    var surface := plush.get_active_material(0) as ShaderMaterial
+    if !face or !surface:
+        check(false, "face and body shaders")
+        return
+    var mask: Image = face.get_shader_parameter("weights").get_image()
     var faint := false
+    var middle := false
     var bright := false
-    for color in colors:
-        faint = faint or color.a < 0.05
-        bright = bright or color.a > 0.65
-    check(faint and bright, "blush alpha gradient")
-    var surface := plush.get_active_material(0) as StandardMaterial3D
-    check(surface.normal_enabled and surface.normal_texture != null, "packed velour texture")
+    for y in range(0, mask.get_height(), 4):
+        for x in range(0, mask.get_width(), 4):
+            var a := mask.get_pixel(x, y).a
+            faint = faint or a < .05
+            middle = middle or (a > .25 and a < .6)
+            bright = bright or a > .65
+    check(faint and middle and bright, "blush alpha gradient")
+    check(surface.get_shader_parameter("normal_map") != null, "packed velour texture")
+    check(surface.get_shader_parameter("orm") != null, "metal and roughness texture")
 
 func check_placement(pet: Node3D, camera: Camera3D) -> void:
     # The target now marks the front pair of feet, not the static pose's bounding disc.
@@ -100,6 +119,7 @@ func run() -> void:
     for area in AREAS:
         check(spring.has(area), "material " + area)
         var original: Color = first.get(area)
+        check(spring.get(area) == Color(original, 0), "original texture " + area)
         first.set(area, test_color)
         first.Apply()
         var expected := spring.duplicate()

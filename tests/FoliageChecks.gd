@@ -174,7 +174,7 @@ func check_grass(plants: Node) -> void:
     var airborne := blades.get_instance_custom_data(index)
     await frames(6)
     check(ball.position.y > 0.6 and airborne == blades.get_instance_custom_data(index), "airborne ball leaves no trail")
-    var foot := pet.find_child("Foot03L", true, false) as Node3D
+    var foot := pet.find_child("Foot02L", true, false) as Node3D
     var step := blades.get_instance_custom_data(closest(blades, foot.global_position))
     check(step.b > 0.1 and step.a > at, "footprint")
     click(cam.unproject_position(near))

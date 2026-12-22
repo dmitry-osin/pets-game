@@ -36,7 +36,7 @@ func check_steering(pet: Node3D, tree: AnimationTree) -> void:
 
 func check_step(pet: Node3D, tree: AnimationTree, speed: float) -> void:
     var feet := pet.find_children("Foot*", "MeshInstance3D", true, false)
-    check(feet.size() == 10, "five pairs of feet")
+    check(feet.size() == 8, "four pairs of feet")
     var direction := Vector3(-0.875, 0, 0.484).normalized()
     var nose := pet.find_child("Nose", true, false) as Node3D
     var previous := nose.global_position

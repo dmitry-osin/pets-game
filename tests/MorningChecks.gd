@@ -52,11 +52,11 @@ func run() -> void:
     for part in meadow.get_node("Target").find_children("*", "MeshInstance3D", true, false):
         if not part.mesh: continue
         for slot in part.mesh.get_surface_count():
-            var tint := part.get_active_material(slot) as StandardMaterial3D
+            var tint := part.get_active_material(slot) as ShaderMaterial
             if not tint: continue
-            if tint.resource_name == "Glint" and tint.emission_enabled:
+            if part.name.begins_with("SoftFace") and tint.get_shader_parameter("eye_light") > 0:
                 glints += 1
-            if tint.resource_name == "Body" and tint.rim_enabled:
+            if part.name.begins_with("Plush") and tint.get_shader_parameter("rim_strength") > 0:
                 contour = true
     check(glints >= 2 and contour, "eye light and rim")
     var clouds := meadow.get_node("Meadow/Atmosphere/Clouds") as Node3D

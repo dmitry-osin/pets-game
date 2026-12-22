@@ -357,7 +357,9 @@ public partial class HintView : Control
         if (Assist()) return;
         var offer = Optional();
         var queue = _world.Prompts;
-        var current = queue.Next(_world.ActiveSeconds, Busy(offer), offer);
+        // A station can summon the shared cup even when it is in another room.
+        // Defer care before opening a reminder on a floor without a station.
+        var current = queue.Next(_world.ActiveSeconds, Busy(offer), offer, canServe: _food != null);
         if (_shown != current) EndDisplay();
         if (current is not { } kind) return;
         var wish = ActivityChoice.ForPrompt(kind,_ball!=null);
@@ -415,8 +417,14 @@ public partial class HintView : Control
         var rect = new Rect2(anchor.Clamp(margin, edge), size);
         if (Overlaps(rect))
         {
-            float x = _lens.Position.X < head.X ? head.X + _side * 0.36f : head.X - _side * 1.36f;
-            rect.Position = new Vector2(x, anchor.Y).Clamp(margin, edge);
+            // The lens can sit directly above the head during a roll.
+            var lens = _lens.GetGlobalRect();
+            float left = Mathf.Min(head.X - _side * 1.36f, lens.Position.X - _side - margin.X);
+            float right = Mathf.Max(head.X + _side * .36f, lens.End.X + margin.X);
+            bool preferLeft = lens.GetCenter().X >= head.X;
+            rect.Position = new Vector2(preferLeft ? left : right, anchor.Y).Clamp(margin, edge);
+            if (Overlaps(rect))
+                rect.Position = new Vector2(preferLeft ? right : left, anchor.Y).Clamp(margin, edge);
         }
         if (_cup?.Sink?.Covers(rect) == true)
         {

@@ -1,0 +1,159 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Comparison.cs" id="1_lab"]
+
+[sub_resource type="Environment" id="Studio"]
+background_mode = 1
+background_color = Color(0.94, 0.928, 0.87, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.975, 0.93, 1)
+ambient_light_energy = 0.46
+tonemap_mode = 2
+tonemap_exposure = 0.73
+
+[sub_resource type="StandardMaterial3D" id="Ground"]
+albedo_color = Color(0.77, 0.80, 0.76, 1)
+roughness = 1.0
+
+[sub_resource type="PlaneMesh" id="Plane"]
+material = SubResource("Ground")
+size = Vector2(100, 100)
+
+[sub_resource type="StyleBoxFlat" id="Panel"]
+bg_color = Color(0.103, 0.206, 0.189, 1)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+
+[node name="Comparison" type="Node3D"]
+script = ExtResource("1_lab")
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(0, 2.094, 10)
+rotation = Vector3(-0.12217, 0, 0)
+projection = 1
+size = 4.42
+current = true
+
+[node name="Studio" type="WorldEnvironment" parent="."]
+environment = SubResource("Studio")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-50, -32, 0)
+light_color = Color(1, 0.966, 0.912, 1)
+light_energy = 0.72
+shadow_enabled = true
+shadow_blur = 2.0
+light_angular_distance = 3.2
+directional_shadow_max_distance = 18.0
+
+[node name="Fill" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-18, 54, 0)
+light_energy = 0.19
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.003, 0)
+mesh = SubResource("Plane")
+
+[node name="Controls" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="Panel" parent="Controls"]
+offset_left = 50.0
+offset_top = 720.0
+offset_right = 1390.0
+offset_bottom = 872.0
+theme_override_styles/panel = SubResource("Panel")
+
+[node name="Original" type="Label" parent="Controls"]
+offset_left = 45.0
+offset_top = 60.0
+offset_right = 664.0
+offset_bottom = 112.0
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.09, 0.20, 0.16, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "Исходная   ·   10 лапок"
+
+[node name="Candidate" type="Label" parent="Controls"]
+offset_left = 775.0
+offset_top = 60.0
+offset_right = 1395.0
+offset_bottom = 112.0
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.09, 0.20, 0.16, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "В игре 50K   ·   8 лапок"
+
+[node name="ClipLabel" type="Label" parent="Controls"]
+offset_left = 85.0
+offset_top = 741.0
+offset_right = 194.0
+offset_bottom = 780.0
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.91, 0.95, 0.85, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "Движение"
+
+[node name="FaceLabel" type="Label" parent="Controls"]
+offset_left = 435.0
+offset_top = 741.0
+offset_right = 543.0
+offset_bottom = 780.0
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.91, 0.95, 0.85, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "Мимика"
+
+[node name="Clips" type="OptionButton" parent="Controls"]
+offset_left = 205.0
+offset_top = 738.0
+offset_right = 416.0
+offset_bottom = 787.0
+theme_override_font_sizes/font_size = 20
+
+
+[node name="Shapes" type="OptionButton" parent="Controls"]
+offset_left = 551.0
+offset_top = 738.0
+offset_right = 758.0
+offset_bottom = 787.0
+theme_override_font_sizes/font_size = 20
+
+
+[node name="Close" type="Button" parent="Controls"]
+offset_left = 816.0
+offset_top = 738.0
+offset_right = 1000.0
+offset_bottom = 787.0
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+text = "Крупный план"
+
+[node name="Repeat" type="Button" parent="Controls"]
+offset_left = 1016.0
+offset_top = 738.0
+offset_right = 1174.0
+offset_bottom = 787.0
+theme_override_font_sizes/font_size = 20
+text = "Сначала"
+
+[node name="Pause" type="Button" parent="Controls"]
+offset_left = 1190.0
+offset_top = 738.0
+offset_right = 1350.0
+offset_bottom = 787.0
+theme_override_font_sizes/font_size = 20
+text = "Пауза"
+
+[node name="Timeline" type="HSlider" parent="Controls"]
+offset_left = 90.0
+offset_top = 809.0
+offset_right = 1350.0
+offset_bottom = 845.0
+max_value = 1.0
+step = 0.0001

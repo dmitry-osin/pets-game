@@ -161,7 +161,7 @@ func residents() -> void:
         if name=="Frog":
             await frames(14)
             check(actor.position.y>1.0,"frog jumps")
-            var eye := pet.find_child("AmberL",true,false) as MeshInstance3D
+            var eye := pet.find_child("SoftFaceL",true,false) as MeshInstance3D
             check(eye.get_blend_shape_value(eye.find_blend_shape_by_name("LookUp"))>.12,"eyes follow frog above face on screen")
             await shot("jump")
         if name=="Dragonfly":
