@@ -35,6 +35,7 @@ public partial class FeedingView : MeshInstance3D
     private float _tilt;
     private float _exhale = 1;
     internal event System.Action<Serving, Intent>? PortionTaken;
+    internal System.Guid Interaction { get; private set; }
     internal BasketView Basket => _basket;
     internal bool Serving => _basket.Serving || _cup.Serving;
     internal bool Finishing => _meal.Chewing || _lickAge < 0.48f || _exhale < 1;
@@ -80,6 +81,7 @@ public partial class FeedingView : MeshInstance3D
             _cup.Serve();
         else
             _basket.Serve();
+        Interaction = _world.Pointer.Interaction;
         _meal.Offer(_cup.Choosing ? _cup.Target : _basket.Selected);
         _first = true;
         StopLicking();

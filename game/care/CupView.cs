@@ -218,7 +218,7 @@ public partial class CupView : Node3D
     internal void Place(Vector3 point)
     {
         Sink?.RemoveCup();
-        _rest = _basket.Landing(point, true) + Vector3.Up * Height;
+        _rest = _basket.ReachableDrop(_basket.Landing(point,true),Height,true) + Vector3.Up * Height;
         _area.DroppedCup = _rest;
         Cancel();
     }
@@ -228,6 +228,12 @@ public partial class CupView : Node3D
         _start = Model.GlobalPosition;
         _from = Model.GlobalBasis;
         _fall = 0;
+        Cancel();
+    }
+
+    internal void Release()
+    {
+        if (Dragging && !Bedside) _drop = _basket.ReachableDrop(_drop,Height,true);
         Cancel();
     }
 

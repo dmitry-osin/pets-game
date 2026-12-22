@@ -148,7 +148,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         if (world.Travel.InTransit || world.Travel.Moving || world.Active != world.Layout.Resolve(world.Travel.Current))
             return _state with
             {
-                Invitations = world.Invitations, Pictures = world.Album.Pictures.State, Album = world.Album.State, Draft = link, ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
+                Skills = world.Skills.State, Invitations = world.Invitations, Pictures = world.Album.Pictures.State, Album = world.Album.State, Draft = link, ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
                 Bed = new(world.Bed.State.LampOn), Route = world.Travel.State,
                 Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
                 Basket = world.Stock.CaptureAtRest() with { Reserved = null }, Cup = cup,
@@ -164,6 +164,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             ActiveSeconds = _clock.ActiveSeconds,
             Fatigue = world.Fatigue,
             Invitations = world.Invitations,
+            Skills = world.Skills.State,
             Prompts = world.Prompts.State,
             Route = world.Travel.State,
             Draft = link,
@@ -210,6 +211,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.Snapshot = Sample;
         bool restoring = snapshot != null;
         Action? disconnect = null;
+        var hints = world.GetNode<HintView>("Wish/View");
         world.TreeExiting += Detach;
         world.Leaving += Leave;
         world.Entered += Connect;
@@ -226,7 +228,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.ActiveSeconds = snapshot?.ActiveSeconds ?? 0;
         world.Prompts = new(Care, world.Energy, snapshot?.Prompts ?? default);
         world.Invitations = snapshot?.Invitations ?? default;
-        world.GetNode<HintView>("Wish/View").ResetInterest();
+        if (snapshot != null) world.Skills.Restore(snapshot.Skills);
+        hints.ResetInterest();
         Connect(place);
         hand.Bind(world);
         world.Album.Store = Art;
@@ -289,6 +292,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             void RecordPortion(Serving portion, Intent gesture)
             {
                 if (!Active() || !world.Prompts.Record(portion, world.ActiveSeconds)) return;
+                // The spring shares its location. Signal order changes when the input layer rebinds.
+                hints.CompletePortion(portion,gesture);
                 _state = _state with { Ate = Care.Ate, Drank = Care.Drank };
                 SaveRequested?.Invoke(SaveReason.Result);
             }

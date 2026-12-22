@@ -52,6 +52,7 @@ public partial class WorldStage : Node3D
             return Bed.State.InBed && current == Occupation.Normal ? Occupation.Rest : current;
         }
     }
+    internal SkillMemory Skills => _hints.Memory;
     private HintView _hints = null!;
     internal Album Album { get; private set; } = null!;
     internal WorldMap Map { get; private set; } = null!;

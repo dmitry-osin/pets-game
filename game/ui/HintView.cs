@@ -30,6 +30,8 @@ public partial class HintView : Control
 
     internal void Morning()
     {
+        CancelAttempts();
+        _example = null;
         _quietAfter = 0;
         _world.Invitations = default;
         ResetInterest();
@@ -53,7 +55,8 @@ public partial class HintView : Control
     private float _previewSize;
     private float _age, _pulse, _side;
 
-    public string Stage => _state.Stage.ToString();
+    public string Stage => (_assistance==HintStage.None ? _state.Stage : _assistance).ToString();
+    internal SkillMemory Memory => _state.Memory;
     public string WishName => _state.Wish.ToString();
     public int LearnedCount => _state.LearnedCount;
 
@@ -80,10 +83,11 @@ public partial class HintView : Control
         _picture = _cloud.GetNode<TextureRect>("Icon");
         _icon = (AtlasTexture)_picture.Texture;
         _cloud.Pressed += Highlight;
-        if (_food != null) _food.PortionTaken += CompletePortion;
         _touch.Stroked += Stroke;
         if (_ball != null) _ball.RolledToLeaf += Roll;
         _pointer.Pressed += Interrupt;
+        _pointer.Missed += Attempt;
+        _pointer.Cancelled += CancelAttempts;
         world.Travel.Departing += Depart;
         ResetInterest();
     }
@@ -95,10 +99,13 @@ public partial class HintView : Control
         if (_pointer == null) return;
         EndInvitation();
         _cloud.Pressed -= Highlight;
-        if (_food != null) _food.PortionTaken -= CompletePortion;
         _touch.Stroked -= Stroke;
         if (_ball != null) _ball.RolledToLeaf -= Roll;
         _pointer.Pressed -= Interrupt;
+        _pointer.Missed -= Attempt;
+        _pointer.Cancelled -= CancelAttempts;
+        CancelAttempts();
+        _example = null;
         _world.Travel.Departing -= Depart;
         _pointer = null!;
         _state.Advance(Activity.Idle, 0);
@@ -164,7 +171,7 @@ public partial class HintView : Control
         QueueRedraw();
     }
 
-    private void CompletePortion(Serving portion, Intent gesture) =>
+    internal void CompletePortion(Serving portion, Intent gesture) =>
         Complete(portion.Kind == ServingKind.Sip ? Activity.Water : Activity.Apple, gesture);
 
     private void Roll() => Complete(Activity.Invite, Intent.Click);
@@ -173,10 +180,21 @@ public partial class HintView : Control
         if (_pointer.WideView)
             Complete(Activity.Belly, Intent.Drag);
     }
-    private void Complete(Activity wish, Intent gesture) => _state.Acknowledge(gesture, true, wish);
+    private void Complete(Activity wish, Intent gesture)
+    {
+        bool serving = wish is Activity.Apple or Activity.Water;
+        var id = serving ? _food!.Interaction : _pointer.Interaction;
+        var method = gesture==Intent.Drag ? InputMethod.Drag : InputMethod.Click;
+        bool shown = _example==(wish,method) && _world.ActiveSeconds<=_exampleUntil;
+        _state.Acknowledge(gesture,true,wish,id,shown);
+        if (serving) _completed = id;
+        _example = null;
+        CancelAttempts();
+    }
 
     private void Interrupt(ulong id)
     {
+        HideAssistance();
         if (Guiding && !Related(id)) StopGuide();
         else if (Guiding) _guideUntil = _world.ActiveSeconds+15;
         Played(id);
@@ -187,7 +205,7 @@ public partial class HintView : Control
 
     private void Clear()
     {
-        if (!_cloud.Visible) return;
+        if (!_cloud.Visible && !_hand.Visible) return;
         _cloud.Hide();
         _hand.Hide();
         QueueRedraw();
@@ -336,6 +354,7 @@ public partial class HintView : Control
         }
         if (_bedside != null) EndInvitation();
         GuideFrame();
+        if (Assist()) return;
         var offer = Optional();
         var queue = _world.Prompts;
         var current = queue.Next(_world.ActiveSeconds, Busy(offer), offer);
@@ -363,7 +382,7 @@ public partial class HintView : Control
         _target = TargetPoint(head);
         PlaceCloud(head);
         _hand.Visible = _cloud.Visible && LocalTarget && _state.Stage == HintStage.Demo;
-        if (_hand.Visible) Demonstrate(head);
+        if (_hand.Visible) ShowExample(wish,_state.Method,_state.Progress,head);
         QueueRedraw();
     }
 
@@ -420,29 +439,36 @@ public partial class HintView : Control
         (_clock != null && _clock.GetGlobalRect().Intersects(rect));
 
     // The glove and the small preview are canvas graphics. They never own a gesture.
-    private void Demonstrate(Vector2 head)
+    private void ShowExample(Activity wish, InputMethod method, float t, Vector2 head)
     {
-        float t = _state.Progress;
-        bool serving = _state.Wish is Activity.Apple or Activity.Water;
+        _example = (wish,method);
+        _exampleUntil = _world.ActiveSeconds+12;
+        bool serving = wish is Activity.Apple or Activity.Water;
+        if (serving && method==InputMethod.Click)
+        {
+            HandView.ShowClicks(_hand,_target,head,_side,t);
+            return;
+        }
         float reach = Mathf.SmoothStep(0, serving ? 0.11f : 0.18f, t);
         // Leave time for the first bite (1.06 s) or sip before fading the preview.
         float slide = serving ? Mathf.SmoothStep(0.14f, 0.43f, t) : Mathf.SmoothStep(0.23f, 0.83f, t);
         var approach = new Vector2(0.16f, 0.31f) * (1 - reach);
         var point = _target;
         float scale = 1;
-        if (_state.Wish == Activity.Belly)
+        if (wish == Activity.Belly)
             point.X += _side * 0.21f * Mathf.Sin(slide * Mathf.Tau);
-        else if (_state.Wish == Activity.Invite)
+        else if (wish == Activity.Invite)
             scale -= 0.23f * Mathf.Pow(Mathf.Sin(Mathf.Pi * slide), 4);
         else
         {
             var goal = _camera.UnprojectPosition(_mouth.GlobalPosition) + Vector2.Down * (_side * 0.045f);
             point = point.Lerp(goal, slide);
             _previewSize = _side * Mathf.Lerp(0.36f, 0.26f, slide);
-            point.Y -= Mathf.Sin(slide * Mathf.Pi) * _side * 0.46f;
+            float lift = Mathf.Min(_side*.46f,_target.DistanceTo(goal)*.19f);
+            point.Y -= Mathf.Sin(slide * Mathf.Pi) * lift;
         }
         _tip = point + approach * _side;
-        var pose = _state.Wish switch
+        var pose = wish switch
         {
             Activity.Belly => HandView.Shape.Stroke,
             Activity.Invite => HandView.Shape.Reach,
@@ -450,7 +476,7 @@ public partial class HintView : Control
         };
         ((AtlasTexture)_hand.Texture).Region = HandView.Tile(pose);
         HandView.Place(_hand, _tip, _side * 0.68f * scale, serving && _target.X < head.X,
-            _state.Wish == Activity.Belly);
+            wish == Activity.Belly);
         float fade = Mathf.SmoothStep(0, 0.13f, t) * (1 - Mathf.SmoothStep(0.86f, 1, t));
         _hand.Modulate = new Color(1, 1, 1, 0.78f * fade);
     }
@@ -458,6 +484,7 @@ public partial class HintView : Control
     public override void _Draw()
     {
         DrawGuide();
+        if (_assistance!=HintStage.None) { DrawAssistance(); return; }
         if (!_cloud.Visible || !LocalTarget || _state.Stage is HintStage.None or HintStage.Invitation) return;
         float radius = _side * (_state.Wish switch
         {
@@ -475,7 +502,7 @@ public partial class HintView : Control
             DrawCircle(center, width * 0.62f, new Color(1, 0.71f, 0.14f, 0.22f));
             DrawTextureRectRegion(_icon.Atlas, Square(center, width), Tile(7));
         }
-        if (_hand.Visible && _state.Wish is Activity.Apple or Activity.Water)
+        if (_hand.Visible && _state.Method==InputMethod.Drag && _state.Wish is Activity.Apple or Activity.Water)
             DrawTextureRect(_picture.Texture, Square(_tip, _previewSize), false, _hand.Modulate);
     }
 

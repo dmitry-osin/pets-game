@@ -588,13 +588,32 @@ public partial class BasketView : Node3D
     {
         if (Magic) { Cancel(); return; }
         bool extracted = Extract();
-        _home = Landing(point) + Vector3.Up * Chosen.RestHeight;
+        _home = ReachableDrop(Landing(point),Chosen.RestHeight,false) + Vector3.Up * Chosen.RestHeight;
         Cancel();
         if (extracted) StockChanged?.Invoke();
     }
 
+    // A projected landing behind the face is unreachable because the pet wins hit testing.
+    internal Vector3 ReachableDrop(Vector3 floor,float height,bool cup)
+    {
+        var pointer = GetParent<LocationView>().Stage.Pointer;
+        bool Covered(Vector3 spot) => pointer.LeafCovers(spot + Vector3.Up*height);
+        if (!Covered(floor)) return floor;
+        for (int ring=1;ring<=4;ring++)
+        {
+            for (int i=0;i<8;i++)
+            {
+                var offset = Vector3.Back.Rotated(Vector3.Up,i*Mathf.Tau/8);
+                var candidate = Landing(floor+offset*(ring*.5f),cup);
+                if (!Covered(candidate)) return candidate;
+            }
+        }
+        return floor;
+    }
+
     internal void Release(bool gently = false)
     {
+        if (!gently && Dragging && !Magic) _drop = ReachableDrop(_drop,Chosen.RestHeight,false);
         if (!gently) { Cancel(); return; }
         var model = Chosen;
         var start = model.Position;

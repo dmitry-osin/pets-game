@@ -155,10 +155,17 @@ public static class WorldCodec
                         return new(ReadStatus.Invalid);
                     upgraded["Pictures"] = emptyFrames;
                 }
-                var blankHistory = JsonSerializer.SerializeToNode(default(InvitationHistory),Options);
-                if (upgraded.ContainsKey("Invitations") && !JsonNode.DeepEquals(upgraded["Invitations"],blankHistory))
+                if (version < 21)
+                {
+                    var blankHistory = JsonSerializer.SerializeToNode(default(InvitationHistory),Options);
+                    if (upgraded.ContainsKey("Invitations") && !JsonNode.DeepEquals(upgraded["Invitations"],blankHistory))
+                        return new(ReadStatus.Invalid);
+                    upgraded["Invitations"] = blankHistory;
+                }
+                var blankSkills = JsonSerializer.SerializeToNode(default(SkillProgress),Options);
+                if (upgraded.ContainsKey("Skills") && !JsonNode.DeepEquals(upgraded["Skills"],blankSkills))
                     return new(ReadStatus.Invalid);
-                upgraded["Invitations"] = blankHistory;
+                upgraded["Skills"] = blankSkills;
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
                 // v13/14 let a child select an item while tucked in. Keep it at its saved place.
                 if (version < 15 && state is { Bed.Covered: true, Choice: not MeadowChoice.None })

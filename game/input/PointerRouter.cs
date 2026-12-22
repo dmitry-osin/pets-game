@@ -17,6 +17,9 @@ public partial class PointerRouter : Node
     private MeadowCamera _camera = null!;
     private PlayArea _area = null!;
     internal event System.Action<ulong>? Pressed;
+    internal event System.Action<InputMethod, Vector2, Node3D>? Missed;
+    internal event System.Action? Cancelled;
+    internal System.Guid Interaction { get; private set; }
     public event System.Action<Vector3>? GroundClicked;
     private Visitors? _visitors;
     internal bool CapturingVisitor { get; private set; }
@@ -72,6 +75,7 @@ public partial class PointerRouter : Node
         _press = _lastPoint = point;
         long now = (long)Time.GetTicksMsec();
         _speed.Reset(now);
+        Interaction = System.Guid.NewGuid();
         _gesture.ResumeDrag(owner, now);
         _resumed = !fromPanel;
         CurrentIntent = Intent.Drag;
@@ -192,6 +196,8 @@ public partial class PointerRouter : Node
             return new(TargetKind.Panel, Easel.GetInstanceId());
         if (_panel.Visible && !GetTree().Paused)
             return _panel.Hovering ? new(TargetKind.Object, _panel.GetInstanceId()) : default;
+        // The basket opens with a click. Its fixed body cannot follow the hand.
+        if (_gesture.Active && _gesture.Moved && Basket?.IsBowl(_gesture.Owner)==true) return default;
         if (_gesture.Active) return VisibleTarget(_gesture.Owner);
         var hit = Hover(point, out var floor);
         if (!Can.Selected && Choosing && _feeding is { Serving: false })
@@ -289,6 +295,7 @@ public partial class PointerRouter : Node
         if (Bed.Owns(target) || _holdingCup && Cup != _pressedCup) CancelChoice();
         if (target == Garden.Target && !Garden.HoldingPot || target == Orchard.Target && !Can.Selected && !Orchard.Shaking)
             CancelChoice();
+        Interaction = System.Guid.NewGuid();
         if (!PageOwner) Pressed?.Invoke(target.Id);
         Flies.Press(target.Id, mouse.Position);
         _gesture.Begin(target, now, _camera.View);
@@ -329,6 +336,7 @@ public partial class PointerRouter : Node
             }
             if (Choosing && (input.IsActionPressed("back") || input.IsActionPressed("cancel")))
             {
+                Cancelled?.Invoke();
                 _feeding?.Withdraw();
                 CancelChoice();
                 GetViewport().SetInputAsHandled();
@@ -594,6 +602,8 @@ public partial class PointerRouter : Node
                 return;
             }
             if (near || dock) Pages?.EndEdge();
+            if (released && !edge && !dock && !_resumed && !LocalOnly)
+                CheckAttempt(InputMethod.Drag,point);
             if (dock && released)
             {
                 _feeding.Cup.Dock();
@@ -606,6 +616,14 @@ public partial class PointerRouter : Node
             ReleaseTreat();
     }
 
+    private void CheckAttempt(InputMethod method, Vector2 point)
+    {
+        if (Cup is { Choosing: true, Available: true, Bedside: false } cup)
+            Missed?.Invoke(method,point,cup.Model);
+        else if (Basket is { Choosing: true, Magic: false } basket)
+            Missed?.Invoke(method,point,basket.Chosen);
+    }
+
     private void ReleaseTreat()
     {
         if (_feeding == null) return;
@@ -616,15 +634,21 @@ public partial class PointerRouter : Node
             if (cup.Dragging && gentle && !cup.Bedside)
                 cup.LowerAtEdge();
             else if (cup.Dragging)
-                cup.Cancel();
+                cup.Release();
             else
+            {
+                if (cup.Choosing) Cancelled?.Invoke();
                 cup.Click();
+            }
             return;
         }
         if (_feeding.Basket.Dragging)
             _feeding.Basket.Release(gentle);
         else
+        {
+            if (_feeding.Basket.Choosing && _feeding.Basket.Identify(Selected)==_apple) Cancelled?.Invoke();
             _feeding.Basket.Click(_apple);
+        }
     }
 
     private void ClickScene(Target owner)
@@ -662,9 +686,15 @@ public partial class PointerRouter : Node
         else if (Can.Selected)
             Can.Place(_ground);
         else if (Cup is { Choosing: true, Bedside: false } cup)
+        {
+            CheckAttempt(InputMethod.Click,_press);
             cup.Place(_ground);
+        }
         else if (Basket is { Choosing: true } basket)
+        {
+            CheckAttempt(InputMethod.Click,_press);
             basket.Place(_ground);
+        }
         else
         {
             _foliage?.Touch(_ground, 0.38f);
@@ -707,6 +737,7 @@ public partial class PointerRouter : Node
         if (!_gesture.Active)
             return;
 
+        Cancelled?.Invoke();
         if (Flies.Held) Flies.Release();
         Bed.Cancel();
         Garden.Cancel();

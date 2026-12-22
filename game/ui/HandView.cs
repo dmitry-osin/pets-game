@@ -11,6 +11,8 @@ public partial class HandView : CanvasLayer
     private PointerRouter _router = null!;
     private Camera3D _camera = null!;
     private Node3D _head = null!;
+    private TextureRect? _example;
+    private float _still;
     private TextureRect _glove = null!, _previous = null!;
     private readonly AtlasTexture[] _frames = new AtlasTexture[7];
     private Vector2 _point;
@@ -35,6 +37,7 @@ public partial class HandView : CanvasLayer
         _tool.Hide();
         _glove.Show();
         _router = world.Pointer;
+        _example = world.GetNode<TextureRect>("Wish/View/Hand");
         _camera = world.Camera;
         _head = (Node3D)world.Pet.GetNode("Model").FindChild("Head", true, false);
         _shape = Shape.Relax;
@@ -50,6 +53,7 @@ public partial class HandView : CanvasLayer
     {
         _tool.Hide();
         _glove.Show();
+        _example = null;
         _router = null!;
         _camera = null!;
         _head = null!;
@@ -125,7 +129,9 @@ public partial class HandView : CanvasLayer
 
     public override void _Input(InputEvent input)
     {
-        if (input is InputEventMouse mouse) Locate(mouse.Position);
+        if (input is not InputEventMouse mouse) return;
+        if (mouse.Position!=_point || input is InputEventMouseButton) _still = 0;
+        Locate(mouse.Position);
     }
 
     // Only the router knows which object owns a press, even over a button.
@@ -156,6 +162,16 @@ public partial class HandView : CanvasLayer
     };
 
     internal static Rect2 Tile(Shape shape) => new(256 * (int)shape, 0, 256, 256);
+
+    internal static void ShowClicks(TextureRect glove, Vector2 from, Vector2 to, float side, float t)
+    {
+        var point = from.Lerp(to,Mathf.SmoothStep(.31f,.65f,t));
+        float press = Mathf.Max(0,1-Mathf.Min(Mathf.Abs(t-.19f),Mathf.Abs(t-.78f))/.1f);
+        ((AtlasTexture)glove.Texture).Region = Tile(Shape.Point);
+        Place(glove,point,side*(.68f-.1f*press),to.X>from.X,false);
+        float fade = Mathf.SmoothStep(0,.1f,t)*(1-Mathf.SmoothStep(.88f,1,t));
+        glove.Modulate = new Color(1,1,1,.78f*fade);
+    }
 
     internal static void Place(TextureRect glove, Vector2 point, float side, bool left, bool up)
     {
@@ -214,6 +230,12 @@ public partial class HandView : CanvasLayer
         _glove.Rotation = stroke ? 0.105f * Mathf.Sin(_beat * (_shape == Shape.Tickle ? 23 : 10)) : 0;
         _blend = Mathf.Min(1, _blend + (float)delta * 12);
         float opacity = near ? FaceOpacity(face, side) : 1;
+        _still += (float)delta;
+        if (_still>.5f && _example is { Visible:true } && _example.IsVisibleInTree())
+        {
+            float separation = _point.DistanceTo(_example.Position+_example.PivotOffset)/side;
+            opacity *= Mathf.Lerp(.15f,1,Mathf.SmoothStep(1.7f,2.4f,separation));
+        }
         _glove.Modulate = new Color(1, 1, 1, _blend * opacity);
         _previous.Visible = _blend < 1;
         if (_previous.Visible)
