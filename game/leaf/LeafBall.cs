@@ -160,7 +160,7 @@ public partial class LeafBall : Node
         _contact.Contact(true, false);
         _pose.Release();
         _gaze.BallTarget = null;
-        _travel.WatchBall(null);
+        _travel.WatchPoint(null);
         _motion.EndPlay();
         Enter(Phase.Idle);
     }
@@ -187,7 +187,7 @@ public partial class LeafBall : Node
         if (_phase != Phase.Explore)
         {
             _gaze.BallTarget = _ball.GlobalPosition;
-            _travel.WatchBall(_ball.GlobalPosition);
+            _travel.WatchPoint(_ball.GlobalPosition);
         }
         if (_ball.IsHeld) return;
 
@@ -372,7 +372,7 @@ public partial class LeafBall : Node
     private void Explore()
     {
         _gaze.BallTarget = null;
-        _travel.WatchBall(null);
+        _travel.WatchPoint(null);
         var side = _travel.Front.X > 0 ? Vector3.Left : Vector3.Right;
         _travel.GoTo(_travel.Front + side * 1.3f + Vector3.Forward * 0.45f, LeafTravel.RouteKind.Ball);
         Enter(Phase.Explore);

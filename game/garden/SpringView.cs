@@ -22,7 +22,9 @@ public partial class SpringView : Node3D
     private bool _diverted;
     public bool Running => _diverted || _fill.Flowing;
     internal Vector3 Dock => _dock.GlobalPosition;
-    private bool Open => World.Travel.AtSpring && !World.Travel.InTransit;
+    internal PondLife Life { get; private set; } = null!;
+    internal Vector3 StreamEnd { get; private set; }
+    internal bool Open => World.Travel.AtSpring && !World.Travel.InTransit;
     private Location Side => World.Travel.Current;
 
     public override void _Ready()
@@ -38,6 +40,8 @@ public partial class SpringView : Node3D
         _paths[0] = bank.GetNode<Node3D>("LeftPath");
         _paths[1] = bank.GetNode<Node3D>("RightPath");
         for (int i = 0; i < 3; i++) _lilies[i] = bank.GetNode<Node3D>($"Lily{i}");
+        Life = GetNode<PondLife>("Life");
+        Life.Bind(this,_lilies);
         _ring = Ring(this, .52f, "afff68");
         _ring.Position = _dock.Position + Vector3.Up*.06f;
         var star = new SphereMesh { Radius = .055f, Height = .14f, RadialSegments = 8, Rings = 4,
@@ -104,6 +108,7 @@ public partial class SpringView : Node3D
 
     internal void Leave()
     {
+        Life.Leave();
         _diverted = false;
         _fill.Stop(StopKind.Leave);
         _ring.Hide();
@@ -161,6 +166,7 @@ public partial class SpringView : Node3D
 
     internal void Advance(double seconds)
     {
+        if (Visible) Life.Advance((float)seconds);
         if (!Open || !_fill.Flowing) return;
         _fill.Advance(seconds);
         Apply();
@@ -184,20 +190,30 @@ public partial class SpringView : Node3D
 
     internal bool AtDock(Vector2 at) => Open && Near(at, Dock + Vector3.Up*.18f,.102f,.078f);
 
+    internal Vector3? StreamAt(Vector2 at)
+    {
+        if (Near(at,ToGlobal(new(-.64f,1.48f,0)),.047f,.084f)) return _foam.Position;
+        foreach (var jet in _jets)
+            if (Near(at,jet.GlobalPosition,.023f,.023f)) return StreamEnd;
+        return null;
+    }
+
+    internal bool PondGesture(ulong id) => Open && id==_pond.GetInstanceId();
+
     internal Target? Pick(Vector2 at)
     {
         if (Side is not (Location.Pots or Location.Orchard)) return null;
         if (Can.Hit(at)) return Can.Target;
         if (Open)
         {
-            if (Near(at, _leaf.GlobalPosition,.11f,.083f)) return new(TargetKind.Decoration, _leaf.GetInstanceId());
+            if (Near(at, _leaf.GlobalPosition,.081f,.056f)) return new(TargetKind.Decoration, _leaf.GetInstanceId());
+            if (!Can.Selected && Life.Hit(at)) return new(TargetKind.Decoration,_pond.GetInstanceId());
             if (AtDock(at)) return new(TargetKind.Decoration, _dock.GetInstanceId());
             for (int i = 0; i < 2; i++)
                 if (Near(at, ToGlobal(new(i==0 ? -3.82f : 3.82f,0,3.8f)),.155f,.068f))
                     return new(TargetKind.Decoration, _paths[i].GetInstanceId());
         }
-        float width = Open ? .355f : .226f;
-        if (Near(at, ToGlobal(new(0,1.15f,0)),width,Open ? .218f : .156f))
+        if (!Open && Near(at, ToGlobal(new(0,1.15f,0)),.226f,.156f))
             return new(TargetKind.Decoration, _pond.GetInstanceId());
         return null;
     }
@@ -221,13 +237,13 @@ public partial class SpringView : Node3D
         _paths[0].Visible = _paths[1].Visible = Open;
         _age += (float)delta;
         _foam.Scale = Vector3.One*(1 + .045f*Mathf.Sin(7*_age));
-        for (int i = 0; i < 3; i++) _lilies[i].Position = _lilies[i].Position with { Y = .31f + .022f*Mathf.Sin(_age*2+i) };
         _ring.Visible = Open && !Can.Docked;
         _ring.Scale = Vector3.One*(1 + .052f*Mathf.Sin(_age*4));
         _ring.Transparency = Can.Selected ? 0 : .54f;
         _bend = Mathf.MoveToward(_bend, Running ? 1 : 0,(float)delta*6);
         _leaf.Rotation = new(.035f*Mathf.Sin(_age*2) + _bend*.14f,0,.03f*Mathf.Cos(_age*3));
         var end = new Vector3(.94f,.33f,.92f).Lerp(_dock.Position+Vector3.Up*(Can.Docked ? .68f : .03f),_bend);
+        StreamEnd = end;
         var a = _flow;
         for (int i = 0; i < _jets.Length; i++)
         {

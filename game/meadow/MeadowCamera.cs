@@ -29,6 +29,8 @@ public partial class MeadowCamera : Camera3D
     internal void PanPage(float amount) => _pageOffset = amount;
     private TouchZones _touch = null!;
     private Basis _homeBasis;
+    private float _bank;
+    private Basis WideBasis => _homeBasis.Rotated(Vector3.Right,Mathf.DegToRad(-17.5f)*_bank);
     private Vector3 _wide, _focus, _correction;
     private float _yaw, _zoom, _roll, _nuzzle;
     private float _aspectScale = 1;
@@ -61,7 +63,7 @@ public partial class MeadowCamera : Camera3D
         if (View.Close) SetClose(false);
         _foreground.Clear();
         _interacting = false;
-        if (_zoom > 0) Transform = new(_homeBasis, _home);
+        if (_zoom > 0) Transform = new(WideBasis, _wide);
         _zoom = _roll = _nuzzle = 0;
         _correction = Vector3.Zero;
         UpdateLens(0);
@@ -156,7 +158,16 @@ public partial class MeadowCamera : Camera3D
         var point = _target.Position;
         var offset = new Vector3(Edge(point.X / _halfSize.X) * 0.22f, 0,
             Edge(point.Z / _halfSize.Y) * 0.16f);
-        Position = Position.Lerp(_home + offset + _pathOffset, 1 - Mathf.Exp(-FollowRate * dt));
+        // Raise the view at the spring so the pet does not hide the water.
+        float goal = _place.Area.AtBank && !_place.Stage.Travel.InTransit ? 1 : 0;
+        float weight = 1-Mathf.Exp(-FollowRate*dt);
+        if (_bank!=goal)
+        {
+            _bank = Mathf.Lerp(_bank,goal,weight);
+            if (Mathf.Abs(_bank-goal)<.001f) _bank = goal;
+            Basis = WideBasis;
+        }
+        Position = Position.Lerp(_home + offset + _pathOffset + new Vector3(0,2.45f,-3.55f)*goal, weight);
     }
 
     private void Compose(float dt)
@@ -169,11 +180,11 @@ public partial class MeadowCamera : Camera3D
         float nuzzle = Mathf.Lerp(_nuzzle, _touch.PettingHead ? 1 - roll : 0, ease);
         float pitch = Mathf.Lerp(0.13f, 0.56f, roll);
         var closeBasis = Basis.FromEuler(new Vector3(-pitch, _yaw, 0));
-        var orientation = _homeBasis.Slerp(closeBasis, blend);
+        var orientation = WideBasis.Slerp(closeBasis, blend);
 
         // Orbit the framing centre instead of cutting through the pet on a reverse angle.
         float distance = _wide.DistanceTo(_focus);
-        var start = _wide - _homeBasis.Z * distance;
+        var start = _wide - WideBasis.Z * distance;
         var pivot = start.Lerp(_focus - Vector3.Up * (0.16f * roll), blend);
         var origin = pivot + orientation.Z * Mathf.Lerp(distance, Distance - 0.46f * nuzzle, blend);
         var next = new Transform3D(orientation, origin);

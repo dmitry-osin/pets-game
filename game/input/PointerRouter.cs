@@ -236,7 +236,8 @@ public partial class PointerRouter : Node
         _apple = Basket?.Identify(target) ?? 0;
         if (_apple!=0) Basket!.HoldFlight(_apple,true);
         _holdingCup = target == Cup?.Target;
-        if (target == Orchard.Target) Orchard.Begin(_press);
+        if (_spring.PondGesture(target.Id)) _spring.Life.Press(_press);
+        else if (target == Orchard.Target) Orchard.Begin(_press);
         else if (target == Garden.Target)
         {
             Garden.Begin(_press);
@@ -365,6 +366,12 @@ public partial class PointerRouter : Node
             return;
         }
 
+        if (_spring.PondGesture(owner.Id))
+        {
+            _spring.Life.Play(point,_gesture.Moved,released);
+            if (released) EndCapture();
+            return;
+        }
         if ((owner == Garden.Target || owner == Orchard.Target) && _apple == 0)
         {
             bool picked = owner == Orchard.Target ? Orchard.Handle(point,_gesture.Moved,released)

@@ -93,7 +93,7 @@ public partial class Loupe : CanvasLayer
             point.X = center.X - side * 2.24f;
         if (_feeding?.Cup.Sink?.Covers(new Rect2(point, _button.Size)) == true)
             point.Y = center.Y + side*.3f;
-        if (_world.Garden.Covers(new Rect2(point, _button.Size)) || _world.Orchard.Covers(new Rect2(point, _button.Size)))
+        if (_world.Travel.AtSpring || _world.Garden.Covers(new Rect2(point, _button.Size)) || _world.Orchard.Covers(new Rect2(point, _button.Size)))
         {
             point.Y = center.Y + side*1.04f;
             var can = _world.Spring.Can;

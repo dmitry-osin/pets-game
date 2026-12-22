@@ -19,6 +19,7 @@ public partial class LeafActivity : Node
     private CupView? _cup;
     private BasketView? _basket;
     private FruitView? _harvest;
+    private PondLife? _pond;
     private Activity _current, _last;
     private float _age, _duration, _delay;
     private int _step;
@@ -80,6 +81,7 @@ public partial class LeafActivity : Node
             _touch.EndOffer();
         _gaze.Curiosity = Vector2.Zero;
         _face.Repose = 0;
+        StopPond();
         _harvest = null;
         _inExchange = _animating = false;
         _current = _last = Activity.Idle;
@@ -95,6 +97,28 @@ public partial class LeafActivity : Node
         Selected: _pointer.Selected.Kind != TargetKind.None,
         BallFree: _travel.BallSettled,
         Last: _last);
+
+    internal void ObservePond(PondLife pond)
+    {
+        if (!_travel.Resting || !_pointer.WideView || _touch.Roll>0 || _pointer.Selected.Kind!=TargetKind.None)
+        {
+            pond.StopWatching();
+            return;
+        }
+        _pond = pond;
+        _current = Activity.Observe;
+    }
+
+    private void StopPond()
+    {
+        if (_pond==null) return;
+        _pond.StopWatching();
+        _pond = null;
+        _gaze.GardenTarget = null;
+        _travel.WatchPoint(null);
+        _current = Activity.Idle;
+        _delay = QuietSeconds;
+    }
 
     internal void ObserveFruit(FruitView fruit)
     {
@@ -157,6 +181,16 @@ public partial class LeafActivity : Node
     public override void _PhysicsProcess(double delta)
     {
         var c = Context();
+        if (_pond!=null)
+        {
+            if (!_pond.Watching || !c.Available || c.Selected) StopPond();
+            else
+            {
+                _gaze.GardenTarget = _pond.EyeTarget;
+                _travel.WatchPoint(_pond.Target);
+                return;
+            }
+        }
         if (_play.Occupation != Activity.Idle)
         {
             _inExchange = true;

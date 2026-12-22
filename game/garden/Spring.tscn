@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" uid="uid://djp7kdu1xoojw" path="res://garden/PondLife.cs" id="life"]
 [ext_resource type="Script" uid="uid://bf81ymdujbul3" path="res://garden/SpringView.cs" id="spring"]
 [ext_resource type="Script" uid="uid://c377wowkn223u" path="res://garden/CanView.cs" id="can"]
 [ext_resource type="PackedScene" path="res://garden/spring.glb" id="bank"]
@@ -9,6 +10,9 @@
 script = ExtResource("spring")
 
 [node name="Bank" parent="." instance=ExtResource("bank")]
+
+[node name="Life" type="Node3D" parent="."]
+script = ExtResource("life")
 
 [node name="Can" type="Node3D" parent="."]
 top_level = true

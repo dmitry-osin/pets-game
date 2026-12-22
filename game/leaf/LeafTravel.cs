@@ -39,7 +39,7 @@ public partial class LeafTravel : Node
         SetPhysicsProcess(true);
     }
 
-    internal void WatchBall(Vector3? point)
+    internal void WatchPoint(Vector3? point)
     {
         _trail.PlayTarget = point;
         SetPhysicsProcess(true);
