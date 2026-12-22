@@ -38,6 +38,7 @@ public partial class PointerRouter : Node
     private bool _holdingCup;
     private int _apple;
     private SpringView _spring = null!;
+    private OrchardView Orchard => _spring.World.Orchard;
     private PotGarden Garden => _spring.World.Garden;
     private CanView Can => _spring.Can;
 
@@ -139,6 +140,8 @@ public partial class PointerRouter : Node
     {
         var fruit = _camera.View.Close ? default : Basket?.Pick(point) ?? default;
         var hit = _picker.Pick(point, Selected, out ground, fruit);
+        if (WideView && hit.Kind is not (TargetKind.Object or TargetKind.Leaf) &&
+            Orchard.Hit(point) && !Can.Hit(point)) return Orchard.Target;
         if (WideView && Garden.Hit(point) &&
             (Garden.Choosing || Can.Selected || hit.Kind is not (TargetKind.Object or TargetKind.Leaf))) return Garden.Target;
         if (WideView && _spring.Pick(point) is { } garden &&
@@ -232,7 +235,8 @@ public partial class PointerRouter : Node
         _speed.Reset(now);
         _apple = Basket?.Identify(target) ?? 0;
         _holdingCup = target == Cup?.Target;
-        if (target == Garden.Target)
+        if (target == Orchard.Target) Orchard.Begin(_press);
+        else if (target == Garden.Target)
         {
             Garden.Begin(_press);
         }
@@ -246,7 +250,8 @@ public partial class PointerRouter : Node
             if (!grabbedItem)
                 CancelChoice(target.Kind is TargetKind.Ground or TargetKind.Decoration);
         }
-        if (target == Garden.Target && !Garden.HoldingPot) CancelChoice();
+        if (target == Garden.Target && !Garden.HoldingPot || target == Orchard.Target && !Can.Selected)
+            CancelChoice();
         if (!PageOwner) Pressed?.Invoke(target.Id);
         _gesture.Begin(target, now, _camera.View);
         if (target.Id == _ball?.GetInstanceId())
@@ -359,9 +364,10 @@ public partial class PointerRouter : Node
             return;
         }
 
-        if (owner == Garden.Target && _apple == 0)
+        if ((owner == Garden.Target || owner == Orchard.Target) && _apple == 0)
         {
-            bool picked = Garden.Handle(point,_gesture.Moved,released);
+            bool picked = owner == Orchard.Target ? Orchard.Handle(point,_gesture.Moved,released)
+                : Garden.Handle(point,_gesture.Moved,released);
             if (!picked || !_gesture.Moved)
             {
                 if (released) EndCapture();
@@ -439,7 +445,7 @@ public partial class PointerRouter : Node
         }
         bool edge = Pages?.AtLeaf(point) == true;
         Can.Drag(edge ? Pages!.ItemPoint(point) : point);
-        if (Garden.DragCan(point,released))
+        if (Garden.DragCan(point,released) || Orchard.DragCan(point,released,_picker))
         {
             Pages?.EndEdge();
             return;
@@ -600,6 +606,7 @@ public partial class PointerRouter : Node
             return;
 
         Garden.Cancel();
+        Orchard.Cancel();
         if (Can.Dragging) Can.Select(_spring.World.Travel.InTransit);
         if (_gesture.Owner.Id == _ball?.GetInstanceId())
             _ball.Control.Release(Intent.None, false, _lastPoint, Vector2.Zero);

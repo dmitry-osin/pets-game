@@ -15,7 +15,7 @@ internal static class RouteTests
 
     public static void Ring()
     {
-        Location[] stops = [Bedroom, Kitchen, Studio, Pots, Orchard, Meadow];
+        Location[] stops = [Bedroom, Kitchen, Studio, Pots, Location.Orchard, Meadow];
         Check(Enum.GetValues<Location>().Length == stops.Length, "Extra stop.");
         foreach (var origin in stops)
         foreach (int direction in new[] { -1, 1 })
@@ -60,7 +60,7 @@ internal static class RouteTests
         Check(route.State.ReturnPath.IsEmpty && !route.Confirm(new(Pots), Return), "Return past origin.");
         foreach (var source in new[] { Manual, Map })
         {
-            Go(new(Orchard, true), Hint);
+            Go(new(Location.Orchard, true), Hint);
             Check(route.State.ReturnPath.Length == 1, "Missing return.");
             Go(new(Meadow), source);
             Check(route.State.ReturnPath.IsEmpty, "Manual trip kept path.");

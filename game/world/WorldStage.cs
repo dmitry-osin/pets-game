@@ -8,6 +8,7 @@ namespace Pets;
 public partial class WorldStage : Node3D
 {
     private readonly HashSet<LocationView> _inactive = [];
+    internal OrchardView Orchard { get; private set; } = null!;
     internal PotGarden Garden { get; private set; } = null!;
     internal SpringView Spring { get; private set; } = null!;
     internal Pantry Stock { get; set; } = new();
@@ -37,6 +38,20 @@ public partial class WorldStage : Node3D
     internal WorldLayout Layout { get; private set; } = null!;
     internal PantryPanel PantryPanel { get; private set; } = null!;
 
+    internal bool ReceiveHarvest(System.Guid id, Vector3 plant)
+    {
+        var basket = Active.Food!.Basket;
+        basket.Reconcile();
+        SyncBaskets();
+        foreach (var loose in Stock.Outside)
+        {
+            if (loose.Id != id) continue;
+            basket.Receive(loose,plant + Vector3.Back*2.7f);
+            return true;
+        }
+        return false;
+    }
+
     internal void SyncBaskets(BasketView? except = null)
     {
         for (int i = 0; i < 6; i++)
@@ -57,6 +72,7 @@ public partial class WorldStage : Node3D
         Audio = GetNode<MeadowAudio>("MeadowAudio");
         Travel = GetNode<TravelDirector>("Travel");
         Layout = GetNode<WorldLayout>("Layout");
+        Orchard = Layout.GetNode<OrchardView>("Orchard/Scenery");
         Garden = Layout.GetNode<PotGarden>("Pots/Garden");
         Spring = Layout.GetNode<SpringView>("Spring");
         Map = GetNode<WorldMap>("WorldMap");
@@ -67,6 +83,7 @@ public partial class WorldStage : Node3D
     public override void _Ready()
     {
         Garden.Bind(this);
+        Orchard.Bind(this);
         _travel = Pet.GetNode<LeafTravel>("Travel");
         _play = Pet.GetNode<LeafBall>("BallPlay");
         _activity = Pet.GetNode<LeafActivity>("Activity");

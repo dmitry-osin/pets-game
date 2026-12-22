@@ -43,12 +43,16 @@ internal sealed class ToySets(Node3D interior)
         {
             for (int i = -1; i <= 1; i++)
                 Prop(root, "tree", new(i*5.2f - 0.8f, 0, -9 - i), 0.82f - i*0.1f);
+            if (place == Location.Orchard)
+            {
+                Prop(root, "bush", new(-.8f,0,-8), 1.94f);
+                Prop(root, "bush", new(4.4f,0,-8.6f), 1.69f);
+            }
             for (int i = -3; i <= 3; i++)
             {
                 Prop(root, "bush", new(i * 1.65f, 0, -5.3f), 1.25f);
                 Prop(root, "flower", new(i * 1.65f + 0.44f, 0, -2.76f), 0.9f);
             }
-            if (place == Location.Orchard) Orchard(root);
             return;
         }
         // The same room meshes are used for the cutaway and the playable interior.
@@ -71,25 +75,6 @@ internal sealed class ToySets(Node3D interior)
         float rise = place == Location.Bedroom ? 3.8f : 1.15f;
         Disc(root, Milk, new(0,-rise/2 - 0.1f,0), new(9.4f,rise,9.4f));
         Disc(root, Wood, new(0,-0.28f,0), new(9.86f,0.23f,9.86f));
-    }
-
-    internal void Orchard(Node3D root)
-    {
-        var bench = root.GetNode<Node3D>("Bench");
-        Box(bench, Honey, new(0, 0.6f, 0), new(2.73f, 0.2f, 0.91f));
-        Box(bench, Wood, new(0, 1.04f, -0.41f), new(2.73f, 0.68f, 0.21f));
-        for (int side = -1; side <= 1; side += 2)
-        {
-            Box(bench, Wood, new(side, 0.28f, 0), new(0.2f, 0.56f, 0.66f));
-            var tree = root.GetNode<Node3D>(side < 0 ? "AppleTree" : "PearTree");
-            Prop(tree, "tree", Vector3.Zero, 0.86f);
-            for (int j = 0; j < 5; j++)
-            {
-                float angle = j * Mathf.Pi * 0.4f;
-                Orb(tree, side < 0 ? "e94732" : "ffce43", new(Mathf.Cos(angle)*0.94f, 3.03f + Mathf.Sin(angle)*0.58f, 1.25f),
-                    new(0.45f, side < 0 ? 0.45f : 0.65f, 0.45f));
-            }
-        }
     }
 
     public void Bridge(Node3D root, Vector3[] path, Location from)

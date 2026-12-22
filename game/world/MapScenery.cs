@@ -8,12 +8,13 @@ namespace Pets;
 // Only visual props live in the diorama. Use the same toy geometry as the playable sets.
 internal sealed class MapScenery
 {
+    private readonly OrchardView _orchard = null!;
     private readonly PotView[] _pots = new PotView[4];
     private readonly ToySets _toys;
     private readonly Node3D _land;
     private readonly List<Node3D> _trees = [];
     private readonly Node3D _can, _waterfall, _foam;
-    private readonly Node3D _ball, _basket, _cup;
+    private readonly Node3D _ball, _basket, _cup, _picnic = null!;
     private readonly DirectionalLight3D _sun;
     private readonly Node3D _house;
 
@@ -41,24 +42,23 @@ internal sealed class MapScenery
             var props = set.GetNode<Node3D>("Scenery");
             set.RemoveChild(props);
             set.Free();
-            if (place == Location.Orchard) _toys.Orchard(props);
+            if (place == Location.Orchard) _orchard = (OrchardView)props;
             else for (int i=0;i<4;i++) _pots[i] = props.GetNode<PotView>("Pot"+(i+1));
             stage.GetNode<Node3D>(place.ToString()).AddChild(props);
             props.Scale = Vector3.One * (place == Location.Orchard ? 1.56f : 1.43f);
             props.Position = new(0,0.22f,4.35f);
             if (place == Location.Orchard)
             {
+                // The island is domed. Lift the cloth clear of the grass and keep it inside the rim.
+                var blanket = (Node3D)props.GetNode("Bench").FindChild("Blanket",true,false);
+                blanket.Position += new Vector3(-.72f,.063f,0);
+                _picnic = Model(props,"care/basket",new(2.14f,.105f,-1.42f),1.2f);
+                _picnic.Name = "PicnicBasket";
                 foreach (string name in new[] { "AppleTree", "PearTree" })
                 {
                     var tree = props.GetNode<Node3D>(name);
                     tree.Position = tree.Position with { X = tree.Position.X * 0.81f };
                     _trees.Add(tree);
-                    foreach (var child in tree.GetChildren())
-                    {
-                        if (child is not MeshInstance3D fruit) continue;
-                        fruit.Position += new Vector3(0,0.92f,0.83f);
-                        fruit.Scale *= 1.56f;
-                    }
                 }
             }
         }
@@ -89,6 +89,8 @@ internal sealed class MapScenery
         _ball.Position = new(-3.89f+preview.Ball.X*0.38f,2.01f,-0.65f+preview.Ball.Z*0.72f);
         preview.Kitchen(_house);
         for (int i=0; i<4; i++) _pots[i].Render(preview.Garden.At(i));
+        _orchard.Render(preview.Orchard);
+        preview.FillBasket(_picnic);
         _basket.Visible = !preview.KitchenSeen;
         _cup.Visible = preview.CupAtHome && _basket.Visible && preview.Cup.Portions > 0;
         if (_basket.Visible) preview.FillBasket(_basket);

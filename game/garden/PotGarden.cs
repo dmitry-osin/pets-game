@@ -207,16 +207,7 @@ public partial class PotGarden : Node
     {
         var id = _garden[i].Pick(slot);
         Render(i,pickedSlot:slot);
-        Basket.Reconcile();
-        _world.SyncBaskets();
-        bool picked = id != System.Guid.Empty;
-        if (picked)
-            foreach (var loose in _world.Stock.Outside)
-                if (loose.Id==id)
-                {
-                    Basket.Receive(loose,_views[i].GlobalPosition+Vector3.Back*2.7f);
-                    break;
-                }
+        bool picked = _world.ReceiveHarvest(id,_views[i].GlobalPosition);
         _world.Audio.PlayAt("land",_views[i].GlobalPosition);
         Changed?.Invoke();
         return picked;
