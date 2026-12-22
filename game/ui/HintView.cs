@@ -108,6 +108,10 @@ public partial class HintView : Control
                 EndInvitation();
                 _world.Travel.ApproachSpring(TravelSource.Hint);
                 return;
+            case WishKind.Sleep:
+                EndInvitation();
+                _world.Bed.Guide();
+                return;
             case WishKind.Home:
                 EndInvitation();
                 _world.House.OpenOverview(TravelSource.Hint);
@@ -198,7 +202,7 @@ public partial class HintView : Control
 
     private bool Busy(WishKind? offer)
     {
-        if (!_pointer.PageFree || _pointer.CapturedId != 0 || _food?.Busy == true || _ball?.IsHeld == true ||
+        if (_world.Bed.Busy || !_pointer.PageFree || _pointer.CapturedId != 0 || _food?.Busy == true || _ball?.IsHeld == true ||
             _world.Water.Returning || _cup?.Sink?.Running == true || _world.Spring.Running ||
             _world.Travel.InTransit || _world.Orchard.Shaking || _world.Spring.Life.Watching)
             return true;

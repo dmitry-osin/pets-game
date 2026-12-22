@@ -21,7 +21,8 @@ public partial class LeafCarry : Node
     private Vector3 _target, _landing;
     private Vector3? _ballAtLift;
     private MeadowAudio _sound = null!;
-    private float _lift;
+    private float _lift, _originHeight;
+    private BedView? _bed;
     private Vector2 _tilt, _angularSpeed;
 
     internal bool Landing => _phase == Phase.Landing;
@@ -51,6 +52,7 @@ public partial class LeafCarry : Node
 
     internal void Lift()
     {
+        _originHeight = _pet.GlobalPosition.Y - _area.GlobalPosition.Y;
         _footprint = _travel.Lift();
         _ballAtLift = _travel.BallPosition;
         _phase = Phase.Held;
@@ -91,11 +93,13 @@ public partial class LeafCarry : Node
             _target = _landing;
     }
 
-    internal void Land()
+    internal void Land(BedView? bed = null)
     {
         if (_phase != Phase.Held)
             return;
         RefreshLanding();
+        _bed = bed;
+        if (bed != null) _landing = bed.Nest;
         _phase = Phase.Landing;
         _target = _landing;
     }
@@ -119,25 +123,30 @@ public partial class LeafCarry : Node
         float dt = (float)delta;
         if (_travel.BallSettled)
             RefreshLanding();
-        var ground = _pet.GlobalPosition with { Y = _target.Y };
-        bool aligned = ground.DistanceTo(_target) < 0.005f;
+        var ground = _pet.GlobalPosition with { Y = _area.GlobalPosition.Y };
+        var target = _target with { Y = ground.Y };
+        bool aligned = ground.DistanceTo(target) < 0.005f;
         bool descending = _phase == Phase.Landing && aligned;
         _lift = Mathf.MoveToward(_lift, descending ? 0 : 1, dt / (descending ? 0.38f : 0.32f));
-        float height = Height * Mathf.SmoothStep(0, 1, _lift);
+        float baseHeight = descending ? _landing.Y - ground.Y : _originHeight;
+        float rise = Mathf.SmoothStep(0, 1, _lift);
+        float height = Mathf.Lerp(baseHeight, Height, rise);
 
         // Stay clear of the tallest prop before moving sideways. Never use
         // release speed as momentum, even if the last input spans the screen.
         var next = ground;
         if (height >= 1.39f)
         {
-            float step = Mathf.Min(17 * dt, ground.DistanceTo(_target) * (1 - Mathf.Exp(-21 * dt)));
-            next = ground.MoveToward(_target, step);
+            float step = Mathf.Min(17 * dt, ground.DistanceTo(target) * (1 - Mathf.Exp(-21 * dt)));
+            next = ground.MoveToward(target, step);
         }
         if (descending)
-            next = _landing;
+            next = target;
+        if (_lift >= 1) _originHeight = 0;
+        if (_bed != null) _travel.Relax(dt*5);
 
         _pet.GlobalPosition = next + Vector3.Up * height;
-        float weight = Mathf.SmoothStep(0, 0.85f, height);
+        float weight = Mathf.SmoothStep(0, .85f, Height * rise);
         _motion.Set(Weight, weight);
         Sway(next - ground, dt, weight);
         if (descending && _lift == 0)
@@ -168,6 +177,13 @@ public partial class LeafCarry : Node
         foreach (var (part, mode) in _shadows)
             part.CastShadow = mode;
         _travel.Land(animate);
+        if (_bed != null)
+        {
+            var bed = _bed;
+            _bed = null;
+            bed.Settle();
+            return;
+        }
         if (animate)
         {
             _motion.PlayReaction("Settle");

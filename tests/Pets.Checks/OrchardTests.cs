@@ -97,6 +97,7 @@ internal static class OrchardTests
         doc.Remove("Orchard");
         Check(Decode().Status==ReadStatus.Invalid,"Missing orchard");
         doc.Remove("Fatigue");
+        doc.Remove("Bed");
         doc.Remove("Prompts");
         doc["Version"]=9;
         Check(Decode().State==state,"Upgrade v9");

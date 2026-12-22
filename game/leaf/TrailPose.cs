@@ -78,6 +78,24 @@ internal partial class TrailPose : SkeletonModifier3D
         _started = _hasHeading = true;
     }
 
+    internal void Relax(float weight)
+    {
+        if (!_started) return;
+        foreach (var link in _links)
+        {
+            link.Offset *= 1 - weight;
+            link.Yaw *= 1 - weight;
+        }
+        _heading *= 1 - weight;
+        if (weight < 1) return;
+        _started = _hasHeading = _travelling = false;
+        _headYaw = _headSpeed = _anchorYaw = 0;
+        _neckYaw = _restYaw;
+        _focusYaw = null;
+        PlayTarget = null;
+        Replant();
+    }
+
     internal void Replant()
     {
         _crossing = null;
@@ -220,7 +238,20 @@ internal partial class TrailPose : SkeletonModifier3D
     // Previous support points move with the scenery. Limit the bend of each
     // joint and shorten the horizontal stride on slopes to retain body length.
     public void Guide(Vector3 front, Vector3 shift, WorldLayout layout, Node3D pet, float dt)
+        => Guide(front, shift, layout, pet, dt, null);
+
+    internal void Climb(Vector3 front, Vector3 tangent, Node3D pet, float dt, System.Func<Vector3,float> height)
     {
+        TurnAlong(tangent, dt);
+        Guide(front, Vector3.Zero, null, pet, dt, height);
+    }
+
+    private void Guide(Vector3 front, Vector3 shift, WorldLayout? layout, Node3D pet, float dt,
+        System.Func<Vector3,float>? height)
+    {
+        float Ground(Vector3 p) => layout != null
+            ? layout.Floor(layout.Origin.X + p.X) - layout.Origin.Y
+            : height!(p);
         _crossing = layout;
         _stride = front - (Front + shift);
         var origin = pet.GlobalPosition + shift;
@@ -241,9 +272,9 @@ internal partial class TrailPose : SkeletonModifier3D
             float yaw = Mathf.RotateToward(link.Yaw, target, 9 * dt);
             link.Yaw = Mathf.RotateToward(prev.Yaw, yaw, 0.48f);
             var step = Forward.Rotated(Vector3.Up, link.Yaw) * link.Spacing;
-            step.Y = prev.Point.Y + layout.Origin.Y - layout.Floor(layout.Origin.X + prev.Point.X - step.X);
+            step.Y = prev.Point.Y - Ground(prev.Point - step);
             link.Point = prev.Point - step.Normalized() * link.Spacing;
-            link.Point.Y = layout.Floor(layout.Origin.X + link.Point.X) - layout.Origin.Y;
+            link.Point.Y = Ground(link.Point);
         }
         CommitPose(pet, front);
     }

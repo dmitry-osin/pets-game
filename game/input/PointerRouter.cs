@@ -12,7 +12,7 @@ public partial class PointerRouter : Node
     private PantryPanel _panel = null!;
     internal bool PageOwner { get; private set; }
     internal bool CanChooseDestination => WideView && !_carry.Landing && _feeding?.Serving != true && _feeding?.Finishing != true;
-    internal bool PageFree => CanChooseDestination && !Choosing && !Garden.Choosing;
+    internal bool PageFree => CanChooseDestination && !Choosing && !Garden.Choosing && !Bed.State.Selected;
     private MeadowCamera _camera = null!;
     private PlayArea _area = null!;
     internal event System.Action<ulong>? Pressed;
@@ -38,6 +38,7 @@ public partial class PointerRouter : Node
     private bool _holdingCup;
     private int _apple;
     private SpringView _spring = null!;
+    private BedView Bed => _spring.World.Bed;
     private OrchardView Orchard => _spring.World.Orchard;
     private PotGarden Garden => _spring.World.Garden;
     private CanView Can => _spring.Can;
@@ -148,6 +149,8 @@ public partial class PointerRouter : Node
             (garden == Can.Target || Can.Selected && _spring.AtDock(point) || hit.Kind is not (TargetKind.Object or TargetKind.Leaf))) return garden;
         if (WideView && hit.Kind != TargetKind.Leaf && hit != Cup?.Target &&
             Cup?.Sink?.Pick(point) is { } sink) return sink;
+        if (WideView && hit.Kind is not (TargetKind.Object or TargetKind.Leaf) &&
+            Bed.Pick(point) is { } bedroom) return bedroom;
         if (CanChooseDestination && hit.Kind is TargetKind.None or TargetKind.Ground
             && House.Pick(point) is { } passage)
             return passage;
@@ -226,7 +229,9 @@ public partial class PointerRouter : Node
             if (Pages == null || !PageFree) return;
             target = _picker.Background;
         }
-        Pages?.BeginSwipe(target.Kind, mouse.Position, PageFree);
+        Bed.StopApproach();
+        if (Bed.State.Selected && target.Kind != TargetKind.Leaf && !Bed.Owns(target)) Bed.Cancel();
+        if (!Bed.Owns(target)) Pages?.BeginSwipe(target.Kind, mouse.Position, PageFree);
         PageOwner = Pages?.Tracking == true;
 
         var size = GetViewport().GetVisibleRect().Size;
@@ -252,6 +257,7 @@ public partial class PointerRouter : Node
             if (!grabbedItem)
                 CancelChoice(target.Kind is TargetKind.Ground or TargetKind.Decoration);
         }
+        if (Bed.Owns(target)) CancelChoice();
         if (target == Garden.Target && !Garden.HoldingPot || target == Orchard.Target && !Can.Selected && !Orchard.Shaking)
             CancelChoice();
         if (!PageOwner) Pressed?.Invoke(target.Id);
@@ -261,7 +267,7 @@ public partial class PointerRouter : Node
             CancelChoice();
             _ball.Control.Press(_press);
         }
-        if (target.Kind == TargetKind.Leaf)
+        if (target.Kind == TargetKind.Leaf && !Bed.State.Selected)
             _touch.Begin(_camera, _press);
         CurrentIntent = Intent.Pending;
         _camera.SetInteraction(true);
@@ -274,6 +280,12 @@ public partial class PointerRouter : Node
     {
         if (!_gesture.Active)
         {
+            if (Bed.State.Selected && (input.IsActionPressed("back") || input.IsActionPressed("cancel")))
+            {
+                Bed.Cancel();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (Garden.Choosing && (input.IsActionPressed("back") || input.IsActionPressed("cancel")))
             {
                 Garden.Cancel();
@@ -366,6 +378,22 @@ public partial class PointerRouter : Node
             return;
         }
 
+        if (Bed.Owns(owner))
+        {
+            Bed.Handle(owner, point, _gesture.Moved, released,
+                released && _picker.Pick(point, default, out _).Kind == TargetKind.Leaf);
+            if (released) EndCapture();
+            return;
+        }
+        if (Bed.State.Selected && owner.Kind == TargetKind.Leaf)
+        {
+            if (released)
+            {
+                Bed.Cover(CurrentIntent == Intent.Click && _picker.Pick(point, default, out _).Kind == TargetKind.Leaf);
+                EndCapture();
+            }
+            return;
+        }
         if (_spring.PondGesture(owner.Id))
         {
             _spring.Life.Play(point,_gesture.Moved,released);
@@ -578,6 +606,7 @@ public partial class PointerRouter : Node
         else
         {
             _foliage?.Touch(_ground, 0.38f);
+            Bed.Leave();
             GroundClicked?.Invoke(_ground);
         }
     }
@@ -591,6 +620,7 @@ public partial class PointerRouter : Node
             _feeding?.BeforeLift();
             CancelChoice();
             _carry.Lift();
+            Bed.Leave(lift: true);
         }
 
         // Keep a still pickup over the starting spot, then guide the landing
@@ -604,8 +634,10 @@ public partial class PointerRouter : Node
             _reach = Mathf.Max(_reach, reach);
             _carry.Follow(_pickup.Lerp(hit.Value, _reach));
         }
-        if (released)
-            _carry.Land();
+        Bed.Highlight = Bed.OnBed(point);
+        if (!released) return;
+        _carry.Land(Bed.Highlight ? Bed : null);
+        Bed.Highlight = false;
     }
 
     private void Cancel(bool interrupted = false)
@@ -613,6 +645,7 @@ public partial class PointerRouter : Node
         if (!_gesture.Active)
             return;
 
+        Bed.Cancel();
         Garden.Cancel();
         Orchard.Cancel();
         if (Can.Dragging) Can.Select(_spring.World.Travel.InTransit);

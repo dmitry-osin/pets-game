@@ -91,8 +91,15 @@ public static class WorldCodec
                     if (upgraded.ContainsKey("Fatigue")) return new(ReadStatus.Invalid);
                     upgraded["Fatigue"] = 0;
                 }
-                if (upgraded.ContainsKey("Prompts")) return new(ReadStatus.Invalid);
-                upgraded["Prompts"] = JsonSerializer.SerializeToNode(default(PromptState), Options);
+                if (version < 12)
+                {
+                    if (upgraded.ContainsKey("Prompts")) return new(ReadStatus.Invalid);
+                    upgraded["Prompts"] = JsonSerializer.SerializeToNode(default(PromptState), Options);
+                }
+                if (upgraded.ContainsKey("Bed")) return new(ReadStatus.Invalid);
+                var lamp = root.TryGetProperty("ActiveSeconds", out var time) && time.ValueKind == JsonValueKind.Number &&
+                    time.TryGetDouble(out double seconds) && WorldClock.PhaseAt(seconds) == DayPhase.Evening;
+                upgraded["Bed"] = JsonSerializer.SerializeToNode(new BedState(LampOn: lamp), Options);
                 state = upgraded.Deserialize<WorldSnapshot>(Options);
             }
             else state = root.Deserialize<WorldSnapshot>(Options);

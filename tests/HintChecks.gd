@@ -136,7 +136,11 @@ func observe() -> void:
             clicked.append(kind)
             click(rect.get_center())
             await process_frame
-            check(view.Stage=="Sparkles" and view.WishName==kind,"same target after click " + kind)
+            if kind=="Rest":
+                var route := main.get_node("World/Travel")
+                check(route.InTransit and route.Target==0 and !cloud.visible,"sleep opens bedroom only")
+            else:
+                check(view.Stage=="Sparkles" and view.WishName==kind,"same target after click " + kind)
             check(router.CapturedId==0 and not main.get_node("World/Destination").visible,"no world click")
             if kind=="Rest":
                 rest_checked = true

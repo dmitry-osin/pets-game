@@ -123,6 +123,11 @@ public partial class LeafTravel : Node
         return Footprint();
     }
 
+    internal void Climb(Vector3 front, Vector3 tangent, float dt, System.Func<Vector3,float> height)
+        => _trail.Climb(front, tangent, _pet, dt, height);
+
+    internal void Relax(float weight) => _trail.Relax(weight);
+
     internal void Land(bool lookAround)
     {
         _trail.Suspended = false;

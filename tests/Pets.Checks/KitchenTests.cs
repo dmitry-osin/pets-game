@@ -64,6 +64,7 @@ internal static class KitchenTests
         doc.AsObject().Remove("Garden");
         doc.AsObject().Remove("Orchard");
         doc.AsObject().Remove("Fatigue");
+        doc.AsObject().Remove("Bed");
         doc.AsObject().Remove("Prompts");
         var full = new AppleSeat(4, 0);
         doc["Basket"] = JsonSerializer.SerializeToNode(new BasketSnapshot(full, full, full, null, null, null));

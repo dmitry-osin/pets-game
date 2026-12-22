@@ -47,6 +47,7 @@ internal static class CanHomeTests
         doc.AsObject().Remove("Garden");
         doc.AsObject().Remove("Orchard");
         doc.AsObject().Remove("Fatigue");
+        doc.AsObject().Remove("Bed");
         doc.AsObject().Remove("Prompts");
         doc["Version"] = 7;
         Check(WorldCodec.Decode(JsonSerializer.SerializeToUtf8Bytes(doc)).State == state with { Can = default }, "Legacy world.");
@@ -55,6 +56,7 @@ internal static class CanHomeTests
         legacy.Remove("Garden");
         legacy.Remove("Orchard");
         legacy.Remove("Fatigue");
+        legacy.Remove("Bed");
         legacy.Remove("Prompts");
         legacy.Remove("Transfer");
         legacy["Cup"]!["ToKitchen"] = false;

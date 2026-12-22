@@ -8,6 +8,7 @@ namespace Pets;
 public partial class WorldStage : Node3D
 {
     private readonly HashSet<LocationView> _inactive = [];
+    internal BedView Bed { get; private set; } = null!;
     internal OrchardView Orchard { get; private set; } = null!;
     internal PotGarden Garden { get; private set; } = null!;
     internal SpringView Spring { get; private set; } = null!;
@@ -36,8 +37,16 @@ public partial class WorldStage : Node3D
     internal PromptQueue Prompts { get; set; } = null!;
     internal void RestoreEnergy(double fatigue) => _activity.Energy = new(fatigue);
     public double Fatigue => Energy.Fatigue;
-    internal Occupation CurrentOccupation => Travel.Moving ? Occupation.Move
-        : PantryPanel.Visible ? Occupation.Normal : _activity.CurrentOccupation;
+    internal Occupation CurrentOccupation
+    {
+        get
+        {
+            if (Travel.Moving) return Occupation.Move;
+            if (PantryPanel.Visible) return Occupation.Normal;
+            var current = _activity.CurrentOccupation;
+            return Bed.State.InBed && current == Occupation.Normal ? Occupation.Rest : current;
+        }
+    }
     private HintView _hints = null!;
     internal WorldMap Map { get; private set; } = null!;
     internal DayLight Light { get; private set; } = null!;
@@ -80,6 +89,7 @@ public partial class WorldStage : Node3D
         Audio = GetNode<MeadowAudio>("MeadowAudio");
         Travel = GetNode<TravelDirector>("Travel");
         Layout = GetNode<WorldLayout>("Layout");
+        Bed = Layout.GetNode<BedView>("Bedroom/Scenery/Bed");
         Orchard = Layout.GetNode<OrchardView>("Orchard/Scenery");
         Garden = Layout.GetNode<PotGarden>("Pots/Garden");
         Spring = Layout.GetNode<SpringView>("Spring");
@@ -91,6 +101,7 @@ public partial class WorldStage : Node3D
 
     public override void _Ready()
     {
+        Bed.Bind(this);
         Garden.Bind(this);
         Orchard.Bind(this);
         _travel = Pet.GetNode<LeafTravel>("Travel");
@@ -168,6 +179,7 @@ public partial class WorldStage : Node3D
     private void ReleaseInteraction()
     {
         Pointer.Interrupt();
+        Bed.Leave();
         _play.Unbind();
         Active.Ball?.Settle();
         Active.Food?.Cup.ReleaseGrip();

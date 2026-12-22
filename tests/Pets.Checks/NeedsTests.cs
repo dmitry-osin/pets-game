@@ -158,6 +158,7 @@ internal static class NeedsTests
             q.Next(245, false) == Water, "Remaining silence and reminders");
         doc["Prompts"]!["Thirst"] = 61;
         Check(Decode().Status == ReadStatus.Invalid, "Excess progress");
+        doc.Remove("Bed");
         doc.Remove("Prompts");
         Check(Decode().Status == ReadStatus.Invalid, "Missing timers");
         doc["Version"] = 11;

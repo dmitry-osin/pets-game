@@ -76,12 +76,12 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             return _state with
             {
                 ActiveSeconds = _clock.ActiveSeconds, Fatigue = world.Fatigue, Prompts = world.Prompts.State,
-                Route = world.Travel.State,
+                Bed = new(world.Bed.State.LampOn), Route = world.Travel.State,
                 Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen, Mode = MeadowMode.Explore,
                 Basket = world.Stock.CaptureAtRest() with { Reserved = null }, Cup = cup,
                 Choice = MeadowChoice.None, Transfer = world.Transfer.Pending
             };
-        var position = world.GetNode<LeafCarry>("Target/Carry").RestPosition;
+        var position = world.Bed.Occupied ? world.Bed.Foot : world.GetNode<LeafCarry>("Target/Carry").RestPosition;
         var mode = world.GetNode<GreetingDirector>("Greeting").Visible ? MeadowMode.Greeting
             : world.Camera.View.Close ? MeadowMode.Close : MeadowMode.Explore;
         var snapshot = _state with
@@ -93,7 +93,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             Can = world.Spring.Can.Home.State, Garden = world.Garden.State, Orchard = world.Orchard.State, HouseSeen = world.House.Seen,
             Mode = mode,
             Position = new(position.X, position.Z),
-            Trail = world.GetNode<LeafTravel>("Target/Travel").Capture(),
+            Bed = world.Bed.State,
+            Trail = world.Bed.Occupied ? null : world.GetNode<LeafTravel>("Target/Travel").Capture(),
             Ball = world.Active.Ball?.Capture() ?? _state.Ball,
             Basket = world.Active.Food?.Basket.Capture() ?? world.Stock.CaptureAtRest(),
             Cup = world.Active.Food?.Cup is { Visible: true } view ? view.Capture() : cup,
@@ -137,6 +138,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.Garden.Changed += RecordRoute;
         world.Orchard.Changed += RecordRoute;
         world.Spring.Changed += RecordRoute;
+        world.Bed.Care = Care;
         display.Bind(world);
         if (snapshot != null) world.Light.Apply(snapshot.ActiveSeconds, WorldMode.Location);
         else if (Launch.Mode == EntryMode.Replay) world.Light.Apply(0, WorldMode.Replay);
@@ -154,6 +156,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
                 world.GetNode<HintView>("Wish/View").InviteTap();
             if (snapshot.Mode == MeadowMode.Close) world.Camera.RestoreClose();
         }
+        world.Bed.Restore(snapshot?.Bed ?? default);
+        world.Bed.Changed += RecordRoute;
         world.GetNode<WorldHud>("../WorldHud").Bind(world);
         return epoch;
 
@@ -209,6 +213,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Garden.Changed -= RecordRoute;
             world.Orchard.Changed -= RecordRoute;
             world.Spring.Changed -= RecordRoute;
+            world.Bed.Changed -= RecordRoute;
             if (!_epochs.Detach(epoch)) return;
             hand.Unbind();
             display.Unbind();

@@ -2,16 +2,56 @@
 
 [ext_resource type="Script" uid="uid://caro061phm0wf" path="res://world/LocationView.cs" id="place"]
 [ext_resource type="PackedScene" path="res://world/Surface.tscn" id="surface"]
+[ext_resource type="PackedScene" uid="uid://4fcmf5g5ck31" path="res://house/bed.glb" id="bed"]
+[ext_resource type="PackedScene" uid="uid://b1wjvpf3oyeur" path="res://house/nightlight.glb" id="lamp"]
+[ext_resource type="Script" uid="uid://b74olqwp8f408" path="res://house/BedView.cs" id="bed_view"]
+[ext_resource type="Script" uid="uid://b4n3ce0au3nju" path="res://house/NightLight.cs" id="light"]
+
+[sub_resource type="CylinderShape3D" id="frame"]
+radius = 0.96
+height = 0.8
+
+[sub_resource type="CylinderShape3D" id="steps"]
+radius = 0.68
+height = 0.6
 
 [node name="Bedroom" type="Node3D"]
 script = ExtResource("place")
 
 [node name="PlayArea" parent="." instance=ExtResource("surface")]
 
+[node name="Obstacles" type="StaticBody3D" parent="PlayArea"]
+
+[node name="Head" type="CollisionShape3D" parent="PlayArea/Obstacles"]
+position = Vector3(-3.15, 0.4, -2.8)
+shape = SubResource("frame")
+
+[node name="Centre" type="CollisionShape3D" parent="PlayArea/Obstacles"]
+position = Vector3(-2, 0.4, -2.8)
+shape = SubResource("frame")
+
+[node name="Foot" type="CollisionShape3D" parent="PlayArea/Obstacles"]
+position = Vector3(-0.83, 0.4, -2.8)
+shape = SubResource("frame")
+
+[node name="Steps" type="CollisionShape3D" parent="PlayArea/Obstacles"]
+position = Vector3(-0.94, 0.4, -1.47)
+shape = SubResource("steps")
+
+[node name="Table" type="CollisionShape3D" parent="PlayArea/Obstacles"]
+position = Vector3(2.12, 0.4, -3.22)
+shape = SubResource("steps")
+
 [node name="Scenery" type="Node3D" parent="."]
 
-[node name="Bed" type="Marker3D" parent="Scenery"]
-position = Vector3(-2.39, 0, -3.39)
+[node name="Bed" type="Node3D" parent="Scenery"]
+position = Vector3(-2, 0, -2.85)
+script = ExtResource("bed_view")
 
-[node name="Lantern" type="Marker3D" parent="Scenery"]
-position = Vector3(2.18, 0, -3.45)
+[node name="Model" parent="Scenery/Bed" instance=ExtResource("bed")]
+
+[node name="Lantern" type="Node3D" parent="Scenery"]
+position = Vector3(2.12, 0, -3.22)
+script = ExtResource("light")
+
+[node name="Model" parent="Scenery/Lantern" instance=ExtResource("lamp")]

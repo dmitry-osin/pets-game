@@ -63,6 +63,11 @@ internal sealed class ToySets(Node3D interior)
             room.GetNode<Node3D>("Table").Hide();
             room.GetNode<Node3D>("Sink").Hide();
         }
+        if (place == Location.Bedroom)
+        {
+            room.GetNode<Node3D>("Bed").Hide();
+            room.GetNode<Node3D>("Nightstand").Hide();
+        }
         root.AddChild(room);
         root.AddChild(new OmniLight3D
         {

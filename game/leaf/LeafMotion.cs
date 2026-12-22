@@ -17,6 +17,14 @@ public partial class LeafMotion : AnimationTree
 
     private static readonly StringName BallShot = "parameters/BallShot/request";
     private static readonly StringName PassageShot = "parameters/PassageShot/request";
+    private static readonly StringName Nest = "parameters/NestBlend/blend_amount";
+    private float _nest;
+    internal void Nestle(float weight)
+    {
+        if (_nest == 0 && weight > 0) EndRest();
+        _nest = weight;
+        Set(Nest, weight);
+    }
     public string CrossingClip { get; private set; } = "";
 
     internal void FollowPassage(string clip)
@@ -95,7 +103,7 @@ public partial class LeafMotion : AnimationTree
         Set(Weight, Mathf.Min(_speed / Explore, 1));
         Set(Pace, slow + fast);
         Set(Cadence, Mathf.Max(_speed, Explore) / stride);
-        if (_speed == 0)
+        if (_speed == 0 && _nest == 0)
             PlayReaction("Settle");
     }
 
