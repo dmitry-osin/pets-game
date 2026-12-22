@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://album/Gallery.tscn" id="gallery"]
+
 [ext_resource type="Script" path="res://album/Album.cs" id="album"]
 [ext_resource type="Script" path="res://album/PageView.cs" id="pages"]
 [ext_resource type="PackedScene" path="res://album/book.glb" id="book"]
@@ -71,3 +73,5 @@ grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 script = ExtResource("pages")
+
+[node name="Gallery" parent="." instance=ExtResource("gallery")]

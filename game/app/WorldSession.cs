@@ -231,6 +231,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Album.Resume();
         }
         world.Album.Changed += RecordRoute;
+        world.Album.FavoritesChanged += RecordFavorites;
         world.Easel.Changed += RecordArt;
         world.Easel.PublishRequested += Publish;
         world.Bed.Changed += RecordRoute;
@@ -245,6 +246,11 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         void RecordArt(SaveReason reason)
         {
             if (_epochs.Accepts(epoch) && Launch.CanSave) SaveRequested?.Invoke(reason);
+        }
+
+        void RecordFavorites(ArtworkCatalog catalog)
+        {
+            if (_epochs.Accepts(epoch) && Launch.CanSave) _state = _state with { Catalog = catalog };
         }
 
         void RecordRoute()
@@ -301,6 +307,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.Spring.Changed -= RecordRoute;
             world.Easel.PublishRequested -= Publish;
             world.Album.Changed -= RecordRoute;
+            world.Album.FavoritesChanged -= RecordFavorites;
             world.Easel.Changed -= RecordArt;
             world.Bed.Changed -= RecordRoute;
             if (!_epochs.Detach(epoch)) return;

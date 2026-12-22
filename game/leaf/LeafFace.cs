@@ -7,7 +7,7 @@ namespace Pets;
 public partial class LeafFace : Node
 {
     // One expression may span several meshes, including the highlights on both eyes.
-    private sealed class Shape(string name, bool? leftEye = null)
+    internal sealed class Shape(string name, bool? leftEye = null)
     {
         private readonly List<(MeshInstance3D Mesh, int Index)> _parts = [];
         private float _weight;

@@ -229,7 +229,7 @@ public partial class LeafGaze : Node
     }
 
     // Applied after locomotion. Godot restores the base pose between evaluations.
-    private partial class LookPose : SkeletonModifier3D
+    internal partial class LookPose : SkeletonModifier3D
     {
         public Vector2 Feelers, Wiggle;
         public float Alert;

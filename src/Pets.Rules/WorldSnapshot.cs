@@ -78,7 +78,7 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
     SessionStart Pet, MeadowMode Mode, MeadowPoint Position, TrailSnapshot? Trail, MeadowPoint Ball,
     PantrySnapshot Basket, CupSnapshot Cup, MeadowChoice Choice, bool Ate, bool Drank)
 {
-    public const int CurrentVersion = 18;
+    public const int CurrentVersion = 19;
     public AlbumState Album { get; init; }
     public ArtworkCatalog Catalog { get; init; } = ArtworkCatalog.Empty;
     public DraftReference? Draft { get; init; }

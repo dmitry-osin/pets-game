@@ -1,5 +1,6 @@
 using Godot;
 using Pets.Storage;
+using Pets.Rules;
 using System;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -11,14 +12,41 @@ public partial class PageView : TextureRect
     internal static readonly Vector2 Back = new(115,913), Previous = new(68,532), Next = new(1532,532), Studio = new(1120,806);
     internal Vector2 Tab => new(_pages ? 1512 : 1240,335);
     internal Texture2D? Origin { get; set; }
+    internal static readonly Vector2 Hearts = new(1512,710);
+    internal ArtworkCatalog Catalog { get; set; } = ArtworkCatalog.Empty;
+    internal bool Enlarged { get; set; }
+    internal Control? Clock { get; set; }
+    internal bool Filtered { get; set; }
+    internal static Vector2 CenterOf(int i) => new(i < 2 ? 480 : 1120,i%2 == 0 ? 293 : 705);
+    internal int Hit(Vector2 p)
+    {
+        for (int i=0; i<_works.Length; i++)
+        {
+            var offset = (p-CenterOf(i)).Abs();
+            if (offset.X <= 280 && offset.Y <= 172) return i;
+        }
+        return -1;
+    }
+    internal Guid Work(int i) => _works[i];
     internal int Count => _works.Length;
-    internal float Unit => Mathf.Min(Size.X/1600,Size.Y/1000);
+    // The pause button keeps its physical size even in a small window.
+    internal float Unit
+    {
+        get
+        {
+            float fit = Mathf.Min(Size.X/1600,Size.Y/1000);
+            if (Clock == null) return fit;
+            float room = Size.X/2 + Clock.OffsetLeft - 4;
+            return room > 0 ? Mathf.Min(fit,room/(Gallery.Paper.Size.X/2+12)) : fit;
+        }
+    }
     internal Vector2 Screen(Vector2 p) => Size/2+(p-Center)*Unit;
     internal Vector2 Local(Vector2 p) => Center+(p-Size/2)/Unit;
 
     private static readonly Vector2 Center = new(800,500);
     private static readonly Color[] Fabric = [new("ff9294"),new("80cf6d"),new("76bfee"),new("ba96ef")];
     private static readonly Color Cream = new("fff9da"), Honey = new("ffaf18"), Ink = new("814128");
+    private readonly Texture2D _heart = GD.Load<Texture2D>("res://album/heart.svg");
     private readonly Texture2D _back = GD.Load<Texture2D>("res://ui/return-leaf.svg");
     private readonly Texture2D _leaf = GD.Load<Texture2D>("res://ui/page-leaf.svg");
     private readonly Texture2D?[] _images = new Texture2D?[4];
@@ -33,6 +61,7 @@ public partial class PageView : TextureRect
         _works = [];
         Array.Clear(_images);
         Origin = null;
+        Catalog = ArtworkCatalog.Empty;
     }
 
     internal void Display(bool pages, bool invitation, bool prev, bool next, ArtStore? store, Guid[] works)
@@ -58,7 +87,7 @@ public partial class PageView : TextureRect
             {
                 var data = pending.Result;
                 for (int i=0; i<data.Length; i++)
-                    if (data[i] is { } pixels) _images[i] = Thumbnail(pixels);
+                    if (data[i] is { } pixels) _images[i] = Picture(pixels,5);
             }
             else GD.PushWarning("Unable to read drawing previews.");
             QueueRedraw();
@@ -68,14 +97,14 @@ public partial class PageView : TextureRect
         _turn = turn;
     }
 
-    private static ImageTexture Thumbnail(byte[] data)
+    internal static ImageTexture Picture(byte[] data,int divisor)
     {
         var buffer = new byte[data.Length*4];
         var pixels = MemoryMarshal.Cast<byte,uint>(buffer.AsSpan());
         Span<uint> colors = stackalloc uint[CanvasView.Colors.Length];
         for (int i=0; i<colors.Length; i++) colors[i] = CanvasView.Colors[i].ToAbgr32();
         for (int i=0; i<data.Length; i++) pixels[i] = colors[data[i]];
-        using var image = Image.CreateFromData(CanvasView.Width/5,CanvasView.Height/5,false,Image.Format.Rgba8,buffer);
+        using var image = Image.CreateFromData(CanvasView.Width/divisor,CanvasView.Height/divisor,false,Image.Format.Rgba8,buffer);
         return ImageTexture.CreateFromImage(image);
     }
 
@@ -89,8 +118,16 @@ public partial class PageView : TextureRect
         {
             if (_invitation) PaintSun();
             for (int i=0; i<_works.Length; i++) Frame(i);
-            if (_prev) Arrow(Previous,true);
-            if (_next) Arrow(Next,false);
+            if (!Enlarged && _prev) Arrow(Previous,true);
+            if (!Enlarged && _next) Arrow(Next,false);
+        }
+        if (_pages && !Catalog.Favorites.IsEmpty)
+        {
+            At(Hearts);
+            Pill(new(-57,6),new(4,6),132,new("913651"));
+            Pill(new(-57,0),new(4,0),129,new("f97991"));
+            Pill(new(-57,-6),new(4,-6),112,Filtered ? Cream : new("ffb9c9"));
+            DrawTextureRect(_heart,new(-52,-53,98,98),false);
         }
         At(Tab);
         Pill(new(-57,6),new(4,6),132,new("904b23"));
@@ -140,7 +177,7 @@ public partial class PageView : TextureRect
 
     private void Frame(int i)
     {
-        var p = new Vector2(i < 2 ? 480 : 1120,i%2 == 0 ? 293 : 705);
+        var p = CenterOf(i);
         At(p,(i is 0 or 3 ? -.018f : .018f),1-_turn*_turn);
         Border(8,new("bd845c"));
         Border(0,Fabric[i]);
@@ -161,6 +198,8 @@ public partial class PageView : TextureRect
         Vector2 corner = new(i < 2 ? -248 : 248,i%2 == 0 ? -142 : 142);
         for (int j=0; j<5; j++) Dot(corner+Vector2.FromAngle(j*Mathf.Tau/5)*17,13,Cream);
         Dot(corner,13,Honey);
+        if (Catalog.Favorites.Contains(_works[i]))
+            DrawTextureRect(_heart,new(-corner-new Vector2(32,32),Vector2.One*64),false);
     }
 
     private void PaintSun()

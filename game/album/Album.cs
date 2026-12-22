@@ -6,10 +6,12 @@ namespace Pets;
 
 public partial class Album : CanvasLayer
 {
-    private enum Hit { None, Back, Tab, Front, Previous, Next, Studio }
+    private enum Hit { None, Back, Tab, Front, Previous, Next, Studio, Filter, Heart, Outside, Frame }
     private WorldStage _world = null!;
     private SubViewport _stage = null!;
     private PageView _view = null!;
+    private Gallery _gallery = null!;
+    private int _slot;
     private Node3D _pet = null!;
     private Node3D _cover = null!, _spread = null!, _turn = null!, _invitation = null!;
     private AnimationPlayer _wave = null!;
@@ -23,9 +25,11 @@ public partial class Album : CanvasLayer
 
     internal Storage.ArtStore? Store { get; set; }
     internal event Action? Changed;
+    internal event Action<ArtworkCatalog>? FavoritesChanged;
     internal AlbumState State { get; private set; }
     public bool Opened => State.Open;
     public bool Pages => State.Pages;
+    public bool FavoritesOnly => State.FavoritesOnly;
     public int Index { get; private set; }
     public bool Invitation => Opened && Pages && _catalog.Invitation;
     public int Works => _view.Count;
@@ -47,8 +51,10 @@ public partial class Album : CanvasLayer
             mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         _pet = _invitation.GetNode<Node3D>("Leaf");
         _wave = _invitation.GetNode<AnimationPlayer>("Leaf/Model/AnimationPlayer");
+        _gallery = GetNode<Gallery>("Gallery");
         _view = GetNode<PageView>("Picture");
         _view.Texture = _stage.GetTexture();
+        _view.Clock = GetNodeOrNull<Control>("../../Pause/Clock");
         _view.Resized += Fit;
         ProcessMode = ProcessModeEnum.Disabled;
     }
@@ -74,7 +80,11 @@ public partial class Album : CanvasLayer
         var pointer = _world.Pointer;
         if (Opened || !pointer.CanProcess() || !pointer.CanChooseDestination ||
             pointer.CapturedId != 0 || _world.Travel.InTransit || _world.Bed.State.Covered) return;
-        if (artworkId != null) State = new(true,true,artworkId);
+        if (artworkId is Guid id)
+        {
+            if (!_world.Snapshot().Catalog.Originals.Contains(id)) return;
+            State = new(true,true,id);
+        }
         else State = State with { Open = true };
         Present();
         Changed?.Invoke();
@@ -83,20 +93,23 @@ public partial class Album : CanvasLayer
     private void Present()
     {
         var snapshot = _world.Snapshot();
+        _view.Catalog = snapshot.Catalog;
         _catalog = new(snapshot.Catalog);
-        Index = _catalog.Find(State.Anchor);
+        Index = _catalog.Find(State.Anchor,FavoritesOnly);
         _view.Origin = _world.Map.Thumbnail(new(_world.Travel.Current, _world.Travel.AtSpring));
         _previous = _world.ProcessMode;
         ProcessMode = ProcessModeEnum.Pausable;
         _world.ProcessMode = ProcessModeEnum.Disabled;
         Fit();
         Display(0);
+        if (State.Enlarged) Enlarge(State.Anchor!.Value,Gallery.Paper.GetCenter());
         Show();
     }
 
     private void Close()
     {
-        State = State with { Open = false };
+        State = State with { Open = false, Enlarged = false };
+        _gallery.Dismiss();
         _view.Clear();
         _wave.Stop();
         _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
@@ -119,21 +132,71 @@ public partial class Album : CanvasLayer
         ((MeshInstance3D)_spread).SetInstanceShaderParameter("invitation",Invitation);
         if (Invitation) _wave.Play("GreetingWave");
         else _wave.Stop();
-        var works = Pages ? _catalog.Spread(Index,false) : [];
-        _view.Display(Pages, Invitation, Index > 0, Index+1 < _catalog.SpreadCount, Store, works);
+        var works = Pages ? _catalog.Spread(Index,FavoritesOnly) : [];
+        _view.Enlarged = State.Enlarged;
+        _view.Filtered = FavoritesOnly;
+        _view.Display(Pages, Invitation, Index > 0, Index+1 < _catalog.Spreads(FavoritesOnly), Store, works);
         Animate(0);
+    }
+
+    private void Enlarge(Guid id, Vector2 from)
+    {
+        State = State with { Anchor=id, Enlarged=true };
+        Index = _catalog.Find(id,FavoritesOnly);
+        _view.Enlarged = true;
+        _view.QueueRedraw();
+        _gallery.Present(id,Store,_view.Catalog.Favorites.Contains(id),
+            (FavoritesOnly ? _view.Catalog.Favorites.Length : _catalog.Count)>1,from);
+    }
+
+    private void ToSpread()
+    {
+        _gallery.Dismiss();
+        State = State with { Enlarged=false };
+        Index = _catalog.Find(State.Anchor,FavoritesOnly);
+        Display(0);
+        Changed?.Invoke();
+    }
+
+    private void ToggleHeart()
+    {
+        State = State.ToggleHeart(_view.Catalog,out var catalog);
+        FavoritesChanged?.Invoke(catalog);
+        _view.Catalog = catalog;
+        _catalog = new(catalog);
+        if (!State.Enlarged) { ToSpread(); return; }
+        Enlarge(State.Anchor!.Value,Gallery.Paper.GetCenter());
+        Changed?.Invoke();
+    }
+
+    private void Filter()
+    {
+        State = State with { FavoritesOnly=!FavoritesOnly, Anchor=State.OtherAnchor, OtherAnchor=State.Anchor };
+        Index = _catalog.Find(State.Anchor,FavoritesOnly);
+        Display(FavoritesOnly ? 1 : -1);
+        Changed?.Invoke();
     }
 
     private void Flip(int step)
     {
+        if (_start.HasValue) return;
+        if (State.Enlarged)
+        {
+            Guid id = State.Anchor!.Value;
+            if (_catalog.Move(id,step,FavoritesOnly) is not Guid next || next == id) return;
+            Enlarge(next,Gallery.Paper.GetCenter()+Vector2.Right*(step*145));
+            Changed?.Invoke();
+            return;
+        }
         if (_transition > 0 || !Pages && step < 0) return;
+        if (FavoritesOnly && (step == 0 || Index+step < 0)) { Filter(); return; }
         if (!Pages || step == 0 || Index+step < 0)
             State = State with { Pages = !Pages };
         else
         {
-            if (Index+step >= _catalog.SpreadCount) return;
+            if (Index+step >= _catalog.Spreads(FavoritesOnly)) return;
             Index += step;
-            var anchor = Index == 0 ? (Guid?)null : _catalog.Spread(Index,false)[0];
+            var anchor = Index == 0 ? (Guid?)null : _catalog.Spread(Index,FavoritesOnly)[0];
             State = State with { Anchor = anchor };
         }
         Display(step == 0 ? (Pages ? 1 : -1) : step);
@@ -173,16 +236,28 @@ public partial class Album : CanvasLayer
     public Vector2 StudioPoint() => _view.Screen(PageView.Studio);
     public Vector2 TabPoint() => _view.Screen(_view.Tab);
 
+    public Vector2 WorkPoint(int i) => _view.Screen(PageView.CenterOf(i));
+    public Vector2 FavoritesPoint() => _view.Screen(PageView.Hearts);
+
     private Hit Target(Vector2 at)
     {
         var p = _view.Local(at);
         bool Near(Vector2 center,float w,float h) => new Rect2(center-new Vector2(w,h),new Vector2(w,h)*2).HasPoint(p);
+        if (State.Enlarged)
+        {
+            if (Near(Gallery.Heart,80,80)) return Hit.Heart;
+            if (_gallery.Multiple && Near(Gallery.Previous,65,84)) return Hit.Previous;
+            if (_gallery.Multiple && Near(Gallery.Next,65,84)) return Hit.Next;
+            return Gallery.Paper.Grow(54).HasPoint(p) ? Hit.None : Hit.Outside;
+        }
         if (Near(PageView.Back,109,66)) return Hit.Back;
         if (Near(_view.Tab,79,91)) return Hit.Tab;
         if (!Pages) return Near(new(800,500),398,430) ? Hit.Front : Hit.None;
+        if (!_view.Catalog.Favorites.IsEmpty && Near(PageView.Hearts,79,80)) return Hit.Filter;
+        if (_view.Hit(p)>=0) return Hit.Frame;
         if (Invitation && Near(PageView.Studio,137,76)) return Hit.Studio;
         if (Index > 0 && Near(PageView.Previous,65,84)) return Hit.Previous;
-        if (Index+1 < _catalog.SpreadCount && Near(PageView.Next,65,84)) return Hit.Next;
+        if (Index+1 < _catalog.Spreads(FavoritesOnly) && Near(PageView.Next,65,84)) return Hit.Next;
         return Hit.None;
     }
 
@@ -200,13 +275,14 @@ public partial class Album : CanvasLayer
         else if (input.IsActionPressed("back") || input.IsActionPressed("cancel") || input.IsActionPressed("album"))
         {
             _start = null;
-            Close();
+            if (State.Enlarged && !input.IsActionPressed("album")) ToSpread();
+            else Close();
         }
         else if (input.IsActionPressed("next_place") || input.IsActionPressed("wheel_next")) Flip(1);
         else if (input.IsActionPressed("previous_place") || input.IsActionPressed("wheel_previous")) Flip(-1);
         else if (input is InputEventMouse mouse)
         {
-            if (GetNodeOrNull<Control>("../../Pause/Clock")?.GetGlobalRect().HasPoint(mouse.Position) == true)
+            if (_view.Clock?.GetGlobalRect().HasPoint(mouse.Position) == true)
             {
                 _start = null;
                 return;
@@ -215,6 +291,7 @@ public partial class Album : CanvasLayer
             {
                 _start = _transition > 0 || mouse is InputEventMouseButton { DoubleClick: true } ? null : mouse.Position;
                 _pressed = Target(mouse.Position);
+                _slot = _view.Hit(_view.Local(mouse.Position));
             }
             if (input.IsActionReleased("primary") && _start is Vector2 start)
             {
@@ -223,6 +300,7 @@ public partial class Album : CanvasLayer
                 if (Mathf.Abs(d.X) > Mathf.Max(110,Mathf.Abs(d.Y))) Flip(d.X < 0 ? 1 : -1);
                 else if (_pressed != Hit.None && _pressed == Target(mouse.Position))
                 {
+                    if (_pressed == Hit.Frame && _view.Hit(_view.Local(mouse.Position)) != _slot) return;
                     if (_pressed is Hit.Back or Hit.Studio)
                         _world.Pointer.Pages?.ProtectReturn(mouse.Position);
                     Select(_pressed);
@@ -237,6 +315,13 @@ public partial class Album : CanvasLayer
     {
         switch (hit)
         {
+            case Hit.Frame:
+                Enlarge(_view.Work(_slot),PageView.CenterOf(_slot));
+                Changed?.Invoke();
+                break;
+            case Hit.Heart: ToggleHeart(); break;
+            case Hit.Filter: Filter(); break;
+            case Hit.Outside: ToSpread(); break;
             case Hit.Back: Close(); break;
             case Hit.Tab: Flip(0); break;
             case Hit.Front:

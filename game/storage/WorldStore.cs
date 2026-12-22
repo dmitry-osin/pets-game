@@ -99,7 +99,8 @@ internal sealed class WorldStore : IDisposable
             try
             {
                 var previous = _published?.Catalog ?? ArtworkCatalog.Empty;
-                if (state.Catalog != previous)
+                // Heart changes only affect references. Only a new original needs a verified draft.
+                if (!state.Catalog.Originals.AsSpan().SequenceEqual(previous.Originals.AsSpan()))
                 {
                     if (state.Draft != null || draft == null || _published?.Draft?.Id != draft.Id ||
                         state.Catalog != previous.Publish(draft.Id, FinishChoice.Book).Catalog)
