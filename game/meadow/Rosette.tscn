@@ -17,6 +17,8 @@ rings = 8
 
 [sub_resource type="SphereMesh" id="Petal"]
 material = SubResource("Milk")
+radius = 0.085
+height = 0.22
 radial_segments = 16
 rings = 8
 
@@ -26,35 +28,29 @@ mesh = SubResource("Pollen")
 [node name="Petal1" type="MeshInstance3D" parent="."]
 position = Vector3(0.000, 0.164, -0.052)
 rotation_degrees = Vector3(0, 0, 0)
-scale = Vector3(0.175, 0.253, 0.138)
 mesh = SubResource("Petal")
 
 [node name="Petal2" type="MeshInstance3D" parent="."]
 position = Vector3(-0.142, 0.082, -0.052)
 rotation_degrees = Vector3(0, 0, 60)
-scale = Vector3(0.175, 0.253, 0.138)
 mesh = SubResource("Petal")
 
 [node name="Petal3" type="MeshInstance3D" parent="."]
 position = Vector3(-0.142, -0.082, -0.052)
 rotation_degrees = Vector3(0, 0, 120)
-scale = Vector3(0.175, 0.253, 0.138)
 mesh = SubResource("Petal")
 
 [node name="Petal4" type="MeshInstance3D" parent="."]
 position = Vector3(-0.000, -0.164, -0.052)
 rotation_degrees = Vector3(0, 0, 180)
-scale = Vector3(0.175, 0.253, 0.138)
 mesh = SubResource("Petal")
 
 [node name="Petal5" type="MeshInstance3D" parent="."]
 position = Vector3(0.142, -0.082, -0.052)
 rotation_degrees = Vector3(0, 0, 240)
-scale = Vector3(0.175, 0.253, 0.138)
 mesh = SubResource("Petal")
 
 [node name="Petal6" type="MeshInstance3D" parent="."]
 position = Vector3(0.142, 0.082, -0.052)
 rotation_degrees = Vector3(0, 0, 300)
-scale = Vector3(0.175, 0.253, 0.138)
 mesh = SubResource("Petal")

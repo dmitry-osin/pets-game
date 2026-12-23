@@ -7,6 +7,8 @@ public partial class Foliage : Node3D
 {
     [Export] public PackedScene GrassModel { get; set; } = null!;
     [Export] public PackedScene BushModel { get; set; } = null!;
+    [Export] public PackedScene HedgeModel { get; set; } = null!;
+    [Export] public PackedScene RosetteModel { get; set; } = null!;
     [Export] public Shader Wind { get; set; } = null!;
 
     private static readonly StringName Seconds = "seconds", Shake = "shake", DewLoss = "dew_loss";
@@ -109,7 +111,7 @@ public partial class Foliage : Node3D
         _flowers = Material("flower");
         foreach (Node3D flower in GetNode("Flowers").GetChildren())
             Register(flower, flower.GetChild<MeshInstance3D>(0), true, _flowers);
-        RegisterBorder(meadow, "blossoms", true);
+        RegisterBlossoms(meadow);
         var breeze = Material();
         var bush = meadow.GetNode<Node3D>("PlayArea/Obstacles/Bush");
         var crown = bush.GetNode<MeshInstance3D>("Crown");
@@ -117,21 +119,46 @@ public partial class Foliage : Node3D
         _bush = Register(bush, crown, false, breeze);
         foreach (Node3D shrub in GetNode("Shrubs").GetChildren())
             Register(shrub, shrub.GetChild<MeshInstance3D>(0), false, breeze);
-        RegisterBorder(meadow, "hedge", false);
+        SetHedges(meadow.GetNode("Background"), bush);
     }
 
-    private void RegisterBorder(Node meadow, StringName group, bool flower)
+    // Replace the editor previews, keeping the scene's pick targets and petal hinges.
+    private void RegisterBlossoms(Node meadow)
     {
-        foreach (MeshInstance3D mesh in GetTree().GetNodesInGroup(group))
+        var model = RosetteModel.Instantiate();
+        var pollen = model.GetNode<MeshInstance3D>("Pollen").Mesh;
+        foreach (MeshInstance3D bloom in GetTree().GetNodesInGroup("blossoms"))
         {
-            if (!meadow.IsAncestorOf(mesh)) continue;
-            _plants.Add(new(mesh, mesh, flower));
-            if (!flower) continue;
-            foreach (Node3D petal in mesh.GetChildren())
+            if (!meadow.IsAncestorOf(bloom)) continue;
+            bloom.Mesh = pollen;
+            _plants.Add(new(bloom, bloom, true));
+            foreach (MeshInstance3D petal in bloom.GetChildren())
+            {
+                petal.Mesh = model.GetNode<MeshInstance3D>(petal.Name.ToString()).Mesh;
                 _petals.Add((petal, petal.Transform, petal.Basis.X.Normalized()));
+            }
+        }
+        model.Free();
+    }
+
+    private void SetHedges(Node background, Node bush)
+    {
+        var hedge = ModelMesh(HedgeModel);
+        foreach (var side in new[] { "Left", "Right" })
+        {
+            var flank = bush.GetNode<MeshInstance3D>(side);
+            flank.Mesh = hedge;
+            flank.MaterialOverride = null;
+        }
+        foreach (var node in background.GetChildren())
+        {
+            if (node is not MeshInstance3D part) continue;
+            bool interactive = part.IsInGroup("hedge");
+            if (!interactive && !part.IsInGroup("distant_hedge")) continue;
+            part.Mesh = hedge;
+            if (interactive) _plants.Add(new(part, part, false));
         }
     }
-
 
     private Plant Register(Node3D root, MeshInstance3D mesh, bool flower, ShaderMaterial material)
     {

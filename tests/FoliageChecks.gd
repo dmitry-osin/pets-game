@@ -67,6 +67,7 @@ func run() -> void:
     var meadow := main.get_node("World")
     var plants := meadow.get_node_or_null("Meadow/Foliage")
     check(plants != null, "contact layer")
+    check_blossoms(meadow.get_node("Meadow"))
     click(point(1))
     await frames(12)
     var selected := fruit(1).global_position
@@ -82,6 +83,41 @@ func run() -> void:
         await check_bush(plants)
     print("21/Foliage failures=", failures)
     quit(1 if failures else 0)
+
+func check_blossoms(meadow: Node) -> void:
+    var leaves: Array[Node] = []
+    for hedge in meadow.get_node("Background").get_children():
+        if hedge.is_in_group("hedge") or hedge.is_in_group("distant_hedge"):
+            check(hedge.mesh is ArrayMesh, "imported hedge " + hedge.name)
+            leaves.append(hedge)
+    leaves.append_array(meadow.get_node("Foliage/Shrubs").find_children("MorningBush", "MeshInstance3D", true, false))
+    leaves.append(meadow.get_node("PlayArea/Obstacles/Bush/Crown"))
+    var count := 0
+    for bloom in get_nodes_in_group("blossoms"):
+        if not meadow.is_ancestor_of(bloom): continue
+        count += 1
+        check(bloom.mesh is ArrayMesh and bloom.get_child_count() == 6, "six hinges on " + bloom.name)
+        for petal in bloom.get_children():
+            var size: Vector3 = petal.get_aabb().size * petal.scale
+            check(petal.mesh is ArrayMesh and size.x > 0.13 and size.y > 0.20, "full-sized petal on " + bloom.name)
+        var depth := attachment_depth(bloom, leaves)
+        check(depth > 0.06 and depth < -bloom.get_aabb().position.z, "stem reaches foliage on " + bloom.name)
+    check(count == 8, "all border blossoms")
+
+func attachment_depth(bloom: MeshInstance3D, leaves: Array[Node]) -> float:
+    # Measure the first leaf along the stem in the flower's own units.
+    var depth := INF
+    var inverse := bloom.global_transform.affine_inverse()
+    for leaf in leaves:
+        var local: Transform3D = inverse * leaf.global_transform
+        var bounds: AABB = local * leaf.get_aabb()
+        if bounds.intersects_segment(Vector3.BACK * 0.5, Vector3.FORWARD * 0.5) == null: continue
+        var faces: PackedVector3Array = local * leaf.mesh.get_faces()
+        for i in range(0, faces.size(), 3):
+            var hit = Geometry3D.segment_intersects_triangle(Vector3.BACK * 0.5, Vector3.FORWARD * 0.5,
+                faces[i], faces[i + 1], faces[i + 2])
+            if hit != null: depth = minf(depth, -hit.z)
+    return depth
 
 func check_flowers(plants: Node, bud: Vector2) -> void:
     var bloom := plants.get_node("Flowers/Sunny").get_child(0) as MeshInstance3D

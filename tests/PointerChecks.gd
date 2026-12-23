@@ -56,6 +56,7 @@ func run() -> void:
         root.size = size
         await process_frame
         print("04/Viewport ", root.get_visible_rect().size)
+        check_blooms(main)
         check_selection()
         travel.Stop()
         check_capture()
@@ -70,6 +71,21 @@ func run() -> void:
     check(not rustle.playing, "bush sound ends")
     print("04/Pointer failures=", failures)
     quit(1 if failures else 0)
+
+func check_blooms(main: Node) -> void:
+    var blooms := get_nodes_in_group("blossoms")
+    blooms.append_array(main.get_node("World/Meadow/Foliage/Flowers").get_children())
+    var previous := main.get_node("WorldHud/Previous") as Control
+    var next := main.get_node("WorldHud/Next") as Control
+    for bloom in blooms:
+        var center: Vector3 = bloom.global_position if bloom.is_in_group("blossoms") else bloom.to_global(Vector3.UP * 0.416)
+        var point := camera.unproject_position(center)
+        if previous.get_global_rect().has_point(point) or next.get_global_rect().has_point(point):
+            check(false, "page arrow covers " + bloom.name)
+            continue
+        button(point, true)
+        check(router.CapturedId == bloom.get_instance_id(), "flower owns press " + bloom.name)
+        button(point, false)
 
 func check_selection() -> void:
     marker.position = Vector3.ZERO
@@ -97,6 +113,16 @@ func check_selection() -> void:
     var beside_ball := Vector3(3.1, 0, -1)
     click(camera.unproject_position(beside_ball))
     check(destination.position.distance_to(beside_ball) < 0.001, "clear grass beside ball")
+    # The basket limits the left route. Check the same landing as a direct walk.
+    var left := Vector3(-4.45, 0, 2.55)
+    travel.GoTo(left)
+    var landing := destination.position
+    travel.Stop()
+    var corner := camera.unproject_position(left)
+    button(corner, true)
+    check(router.CapturedId == marker.get_node("../Meadow/PlayArea").get_instance_id(), "left hedge clears floor")
+    button(corner, false)
+    check(destination.visible and destination.position.distance_to(landing) < 0.001, "left route through pointer")
     click(camera.unproject_position(Vector3(4.45, 0, 2.55)))
     check(destination.position.distance_to(Vector3(4.2, 0, 2.3)) < 0.001, "safe corner")
 
