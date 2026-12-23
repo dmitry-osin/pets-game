@@ -54,12 +54,15 @@ func _ready() -> void:
     if mode != "rehearse":
         print("T39 display ", root.size, " render ", root.get_texture().get_size(),
               " gpu ", RenderingServer.get_video_adapter_name(), " fps ", Engine.max_fps)
-        await require(root.size == Vector2i(1280,800) and root.get_texture().get_size() == Vector2(2560,1600), "resolution")
-        await require(Engine.max_fps == 60 and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED, "timing")
+        await check_display()
         root.focus_exited.connect(func(): fail("focus lost"))
         await require(root.has_focus(), "focus")
     tree.process_frame.connect(sample)
     await run_route()
+
+func check_display() -> void:
+    await require(root.size == Vector2i(1280,800) and root.get_texture().get_size() == Vector2(2560,1600), "resolution")
+    await require(Engine.max_fps == 60 and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED, "timing")
 
 func first_draw() -> void:
     print("T39 first draw ms ", Time.get_ticks_msec())
@@ -173,6 +176,10 @@ func durable(count: int) -> void:
     await require(false, "saved drawings " + str(count))
 
 func garden() -> void:
+    await grow_and_visit()
+    await shake_trees()
+
+func grow_and_visit() -> void:
     await travel(3)
     phase = "harvest"
     var pots := world.get_node("Layout/Pots")
@@ -211,6 +218,8 @@ func garden() -> void:
         await ticks(4)
         await require(pond.Focus == actor, actor)
         await ticks(90)
+
+func shake_trees() -> void:
     await travel(4)
     phase = "orchard"
     for id in ["AppleTree","PearTree"]:
@@ -353,6 +362,16 @@ func evening() -> void:
     await require(flies.TrailCount > 40, "trail")
     button(point(fly),false)
     await ticks(32)
+    await tuck_in()
+    await until(func(): return world.ActiveSeconds < 60, "sunrise", 950)
+    await ticks(225)
+    await durable(5)
+    days += 1
+    await until(func(): return saved().get("DaysLived",0) == days, "morning save")
+    mark("morning" + str(days))
+    await travel(5)
+
+func tuck_in() -> void:
     await travel(0)
     phase = "bed"
     var room := world.get_node("Layout/Bedroom")
@@ -388,13 +407,6 @@ func evening() -> void:
     click(point(head))
     move(Vector2(160,700))
     await until(func(): return room.get_node("Night").Seconds > 0, "tuck")
-    await until(func(): return world.ActiveSeconds < 60, "sunrise", 950)
-    await ticks(225)
-    await durable(5)
-    days += 1
-    await until(func(): return saved().get("DaysLived",0) == days, "morning save")
-    mark("morning" + str(days))
-    await travel(5)
 
 func run_route() -> void:
     await until(func(): return world.ActiveSeconds > .1, "greeting", 1800)

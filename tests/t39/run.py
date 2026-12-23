@@ -79,7 +79,29 @@ def finish_route(folder, mode, ok):
     return report(folder, mode, ok)
 
 
-def launch(release, mode):
+def configure(folder, mode, case=None):
+    game = folder / 'copy'
+    device = case.device() if case else {
+        'Display': dict(Mode=1, Width=1280, Height=800),
+        'Graphics': dict(Fps=60, VSync=False, Shadows=2, Blur=True)}
+    (folder / 'device.cfg').write_text(json.dumps(device))
+    if mode == 'startup':
+        return
+    script = game / 'route.gd'
+    shutil.copyfile(HERE / 'route.gd', script)
+    if case:
+        script = game / 'display.gd'
+        shutil.copyfile(HERE / 'display.gd', script)
+    stretch = 'viewport' if not case or case.scaled else 'disabled'
+    (game / 'override.cfg').write_text(
+        '[display]\nwindow/size/mode=0\nwindow/stretch/mode="' + stretch + '"\n'
+        '[autoload]\nT39="*' + script.as_posix() + '"\n'
+        '[t39]\nmode="' + mode + '"\n', encoding='utf-8')
+
+
+def launch(release, mode, case=None):
+    if (mode == 'display') != (case is not None):
+        raise ValueError('Pass a display case only for display mode')
     if not all((release / name).is_file() for name in ('Pets.exe', 'Pets.pck')):
         raise ValueError('Expected the release directory from prepare.py')
     if (release / 'override.cfg').exists():
@@ -87,30 +109,22 @@ def launch(release, mode):
     folder = Path(tempfile.mkdtemp(prefix='Pets-test-t39-')).resolve()
     print(folder, flush=True)
     (folder / '.pets-test').touch(exist_ok=False)
-    (folder / 'device.cfg').write_text(json.dumps({
-        'Display': dict(Mode=1, Width=1280, Height=800),
-        'Graphics': dict(Fps=60, VSync=False, Shadows=2, Blur=True)}))
     game = folder / 'copy'
     shutil.copytree(release, game)
+    configure(folder, mode, case)
     headless = mode in ('rehearse', 'startup')
     args = [game / 'Pets.exe']
     if headless:
         args += ['--headless', '--fixed-fps', '60']
-    if mode != 'startup':
-        script = game / 'route.gd'
-        shutil.copyfile(HERE / 'route.gd', script)
-        (game / 'override.cfg').write_text(
-            '[display]\nwindow/size/mode=0\nwindow/stretch/mode="viewport"\n'
-            '[autoload]\nT39="*' + script.as_posix() + '"\n'
-            '[t39]\nmode="' + mode + '"\n', encoding='utf-8')
-    else:
+    if mode == 'startup':
         args += ['--quit-after', '300']
     with (game / 'Pets.pck').open('rb') as pck:
         (folder / 'pck.sha256').write_text(hashlib.file_digest(pck, 'sha256').hexdigest())
     for attempt in range(2 if mode == 'startup' else 1):
         log = folder / f'engine{attempt}.log'
         command = args + ['--log-file', log, '--', '--pets-test-root=' + str(folder)]
-        timeout = {'startup': 60, 'rehearse': 150, 'smoke': 75, 'full': 3900}[mode]
+        timeout = {'startup': 60, 'rehearse': 150, 'smoke': 75, 'full': 3900,
+                   'display': 240 if case and case.fps != 60 else 90}[mode]
         with (folder / 'memory.csv').open('w', newline='') as stream:
             writer = csv.writer(stream)
             writer.writerow(['epoch_ms', 'working', 'private', 'peak'])
@@ -146,6 +160,7 @@ def launch(release, mode):
         if not ok:
             raise RuntimeError(f'{log}\n' + '\n'.join(errors[:5] + text.splitlines()[-7:]))
     print('OK', mode)
+    return folder
 
 
 if __name__ == '__main__':
