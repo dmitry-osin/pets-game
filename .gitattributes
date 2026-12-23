@@ -1,0 +1,12 @@
+# Keep text files on LF across platforms, including Godot resources.
+* text=auto eol=lf
+
+# Windows batch scripts use CRLF in the working tree.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Never convert line endings in binary assets.
+*.blend binary !eol
+*.glb   binary !eol
+*.png   binary !eol
+*.wav   binary !eol
