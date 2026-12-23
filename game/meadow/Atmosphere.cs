@@ -8,6 +8,7 @@ public partial class Atmosphere : Node3D
     private Node3D _clouds = null!;
     private MeshInstance3D _grass = null!;
     private WorldEnvironment _world = null!;
+    private Godot.Environment _morning = null!;
     private StandardMaterial3D _cotton = null!;
     private Godot.Environment? _localAir;
     internal Godot.Environment Environment => _localAir ?? _world.Environment;
@@ -18,6 +19,7 @@ public partial class Atmosphere : Node3D
         _clouds = GetNode<Node3D>("Clouds");
         _grass = GetNode<MeshInstance3D>("Grass");
         _world = GetNode<WorldEnvironment>("../WorldEnvironment");
+        _morning = _world.Environment;
         _cotton = (StandardMaterial3D)_clouds.GetChild<MeshInstance3D>(0).GetActiveMaterial(0).Duplicate();
         foreach (MeshInstance3D cloud in _clouds.GetChildren()) cloud.MaterialOverride = _cotton;
     }
@@ -27,16 +29,18 @@ public partial class Atmosphere : Node3D
         // Never tint the shared sunrise used by a fresh greeting or replay.
         if (_localAir == null)
         {
-            if (day == 0 && shade == 0) return;
-            _localAir = (Godot.Environment)_world.Environment.Duplicate();
-            _world.Environment = _localAir;
+            if (day == 0 && dusk == 0 && shade == 0) return;
+            _world.Environment = _localAir = (Godot.Environment)_morning.Duplicate();
         }
         var air = _localAir;
-        air.BackgroundColor = new Color(.28f,.69f,.98f).Lerp(new(.23f,.69f,1), day).Lerp(new(1,.54f,.52f), dusk);
-        air.AmbientLightColor = new Color(.96f,.945f,1).Lerp(new(.91f,.96f,1), day).Lerp(new(.89f,.81f,1), dusk);
-        air.AmbientLightEnergy = Mathf.Lerp(.42f,.38f, day) + .05f*dusk;
-        air.FogLightColor = new Color(.86f,.94f,1).Lerp(new(1,.62f,.56f), dusk);
-        air.FogDensity = Mathf.Lerp(.66f,.19f,day) + .32f*dusk;
+        air.BackgroundColor = _morning.BackgroundColor.Lerp(NoonSky, day).Lerp(DuskSky, dusk);
+        air.AmbientLightColor = _morning.AmbientLightColor.Lerp(NoonAir, day).Lerp(DuskAir, dusk);
+        air.AmbientLightEnergy = Mathf.Lerp(Mathf.Lerp(_morning.AmbientLightEnergy,.38f,day),.355f,dusk);
+        air.FogLightColor = _morning.FogLightColor.Lerp(NoonFog, day).Lerp(DuskFog, dusk);
+        air.FogDepthBegin = Mathf.Lerp(_morning.FogDepthBegin,14,dusk);
+        air.FogDensity = Mathf.Lerp(Mathf.Lerp(_morning.FogDensity,.255f,day),.58f,dusk);
+        air.AdjustmentSaturation = Mathf.Lerp(_morning.AdjustmentSaturation,.93f,dusk);
+        air.TonemapExposure = Mathf.Lerp(_morning.TonemapExposure,.97f,dusk);
         _cotton.AlbedoColor = new Color(1,.98f,.87f).Lerp(Colors.White,day).Lerp(new(1,.63f,.71f),dusk);
         _cotton.Emission = new Color(.82f,.86f,.95f).Lerp(new(1,.35f,.48f),dusk);
         if (shade <= 0) return;
@@ -48,6 +52,14 @@ public partial class Atmosphere : Node3D
         _cotton.Emission *= 1 - .94f*shade;
         _cotton.AlbedoColor = _cotton.AlbedoColor.Lerp(new(.28f,.33f,.62f),shade);
     }
+
+    // Lighting D uses the midpoint of the two daytime palettes and the full dusk palette.
+    private static readonly Color NoonSky = new Color(.23f,.69f,1).Lerp(new("6ac6f3"),.5f);
+    private static readonly Color DuskSky = new("db87b4");
+    private static readonly Color NoonAir = new Color("e7f2ff").Lerp(new("bddaff"),.5f);
+    private static readonly Color DuskAir = new("a7a5ff");
+    private static readonly Color NoonFog = new Color(.86f,.94f,1).Lerp(new("d7eaff"),.5f);
+    private static readonly Color DuskFog = new("ecacc2");
 
     public override void _Process(double delta)
     {

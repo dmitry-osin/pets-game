@@ -15,6 +15,22 @@ public partial class DayLight : Node
     private Node3D _cottage = null!;
     private StandardMaterial3D _glass = null!, _sky = null!;
     private readonly OmniLight3D[] _lamps = new OmniLight3D[3];
+    private readonly OmniLight3D[] _warm = new OmniLight3D[3];
+    private const float RoomEnergy = .57f;
+    private const float WindowEnergy = 1.65f * .68f;
+    private static readonly Color MorningSun = new Color("ffe3bf").Lerp(new("ffd698"),.5f);
+    private static readonly Color NoonSun = new Color("fffaf0").Lerp(new("ffedc8"),.5f);
+    private static readonly Color DuskSun = new("ffac75");
+    private static readonly Color DuskBounce = new("d1cfff");
+    private static readonly Color DayBounce = new Color("e5edff").Lerp(DuskBounce,.5f);
+    private readonly OmniLight3D _fill = new()
+    {
+        Name = "EveningFill", Visible = false, LightColor = new("ffe6be"),
+        LightSpecular = 0, LightEnergy = 0, OmniRange = 4.7f
+    };
+    private static readonly Vector3 FillOffset = new(-.75f,1.75f,1.45f);
+    private Node3D _pet = null!;
+    private readonly DaySurfaces _surfaces = new();
     private Fireflies _flies = null!;
     private DayPhase? _phase;
     private float _invitation;
@@ -39,6 +55,10 @@ public partial class DayLight : Node
     public override void _Ready()
     {
         var world = GetParent<WorldStage>();
+        _pet = world.Pet;
+        AddChild(_fill);
+        ProcessPriority = 100;
+        SetProcess(false);
         _flies = world.Fireflies;
         var meadow = world.GetNode<Meadow>("Meadow");
         _sun = meadow.GetNode<DirectionalLight3D>("Sun");
@@ -53,17 +73,26 @@ public partial class DayLight : Node
         {
             var room = (Location)i;
             var set = world.Layout.Resolve(room).GetNode<Node3D>("Scenery");
+            _warm[i] = set.GetNode<OmniLight3D>("WarmLight");
+            _warm[i].LightSpecular = .2f;
             var pane = set.GetNode<MeshInstance3D>($"{room}Set/{room}Set_sky");
             _sky ??= Pane(pane);
             pane.MaterialOverride = _sky;
             _lamps[i] = new OmniLight3D
             {
                 Name = "RoomLamp", Position = new(0, 3.43f, -3.43f), OmniRange = 5.4f,
-                LightColor = new("ffbc61"), Visible = false
+                LightColor = new("ffbc61"), LightSpecular = .28f, Visible = false
             };
             set.AddChild(_lamps[i]);
         }
     }
+
+    // Keep the fill in world space so turning or rolling never swings the light.
+    public override void _Process(double delta) => _fill.GlobalPosition = _pet.GlobalPosition + FillOffset;
+
+    internal void BindSurfaces(WorldStage world) => _surfaces.Bind(world);
+
+    public override void _ExitTree() => _surfaces.Unbind();
 
     private static StandardMaterial3D Pane(MeshInstance3D pane)
     {
@@ -99,7 +128,7 @@ public partial class DayLight : Node
         if (fade)
         {
             _glass.Emission = new Color(1,.46f,.09f) * (1.17f * sky.Lamps);
-            foreach (var lamp in _lamps) lamp.LightEnergy = 1.12f * sky.Lamps;
+            foreach (var lamp in _lamps) lamp.LightEnergy = RoomEnergy * sky.Lamps;
             UpdateWindows();
         }
         if (crossed) EmitSignal(SignalName.EveningStarted);
@@ -107,12 +136,21 @@ public partial class DayLight : Node
 
     private void SetLighting(Sky sky, float shade, float warmth)
     {
-        _sun.RotationDegrees = new(sky.Mix(-46,-69,-24),sky.Mix(-62,-18,54),0);
-        _sun.LightEnergy = sky.Mix(.83f,.92f,.84f) * (1 - .78f*shade);
-        _sun.LightColor = sky.Tint(new(1,.875f,.634f),new(1,.976f,.93f),new(1,.645f,.425f))
+        _sun.RotationDegrees = new(sky.Mix(-42.5f,-60.5f,-20),sky.Mix(-62,-28,54),0);
+        _sun.LightEnergy = sky.Mix(.64f,.655f,.315f) * (1 - .78f*shade);
+        _sun.LightSpecular = Mathf.Lerp(.375f,.27f,sky.Dusk);
+        _sun.LightAngularDistance = Mathf.Lerp(3.4f,4.2f,sky.Dusk);
+        _sun.ShadowBlur = Mathf.Lerp(1.475f,1.6f,sky.Dusk);
+        _sun.LightColor = sky.Tint(MorningSun,NoonSun,DuskSun)
             .Lerp(new(.57f,.69f,1),shade).Lerp(new(1,.64f,.38f),warmth);
-        _bounce.LightColor = sky.Tint(new(1,.96f,.78f),Colors.White,new(.96f,.87f,1));
-        _bounce.LightEnergy = sky.Mix(.19f,.17f,.27f) * (1 - .61f*shade);
+        _bounce.LightColor = DayBounce.Lerp(DuskBounce,sky.Dusk);
+        _bounce.LightEnergy = sky.Mix(.105f,.095f,.06f) * (1 - .61f*shade);
+        foreach (var lamp in _warm) lamp.LightEnergy = Mathf.Lerp(.275f,.23f,sky.Dusk);
+        _fill.LightEnergy = .26f * sky.Dusk * (1 - shade);
+        _fill.Visible = _fill.LightEnergy > 0;
+        SetProcess(_fill.Visible);
+        if (_fill.Visible) _fill.GlobalPosition = _pet.GlobalPosition + FillOffset;
+        _surfaces.SetDusk(sky.Dusk);
         _sky.AlbedoColor = sky.Tint(new(.54f,.85f,1),new(.46f,.83f,1),new(1,.61f,.57f))
             .Lerp(new(.08f,.12f,.41f),shade).Lerp(new(1,.72f,.55f),warmth);
         _sky.Emission = _sky.AlbedoColor * (.13f + .18f * sky.Dusk);
@@ -126,7 +164,7 @@ public partial class DayLight : Node
         float previous = 1 - Mathf.SmoothStep(0,.7f,dawn);
         SetLighting(sky with { Day = sky.Day*previous, Dusk = sky.Dusk*previous },
             shade, 3.2f*dawn*(1-dawn));
-        foreach (var lamp in _lamps) lamp.LightEnergy = 1.12f * sky.Lamps * (1 - .94f*shade)*previous;
+        foreach (var lamp in _lamps) lamp.LightEnergy = RoomEnergy * sky.Lamps * (1 - .94f*shade)*previous;
     }
 
     internal void Sunrise()
@@ -142,7 +180,7 @@ public partial class DayLight : Node
     }
 
     internal void UpdateWindows() =>
-        WorldPreview.Windows(_cottage, 1.65f * (_last?.Lamps ?? 0) + _invitation);
+        WorldPreview.Windows(_cottage, WindowEnergy * (_last?.Lamps ?? 0) + _invitation);
 
     internal void Project(SubViewport view, bool cutaway)
     {
@@ -150,6 +188,9 @@ public partial class DayLight : Node
         sun.Rotation = _sun.Rotation;
         sun.LightColor = _sun.LightColor;
         sun.LightEnergy = _sun.LightEnergy;
+        sun.LightSpecular = _sun.LightSpecular;
+        sun.LightAngularDistance = _sun.LightAngularDistance;
+        sun.ShadowBlur = _sun.ShadowBlur;
         var rim = view.GetNode<DirectionalLight3D>(cutaway ? "Rim" : "Fill");
         rim.LightColor = _bounce.LightColor;
         rim.LightEnergy = (cutaway ? 1f : .68f) * (1 - .5f * (_last?.Dusk ?? 0));
@@ -160,6 +201,9 @@ public partial class DayLight : Node
         var air = _air.Environment;
         env.AmbientLightColor = air.AmbientLightColor;
         env.AmbientLightEnergy = air.AmbientLightEnergy + .09f;
+        env.TonemapExposure = air.TonemapExposure;
+        env.AdjustmentEnabled = true;
+        env.AdjustmentSaturation = air.AdjustmentSaturation;
         if (cutaway) env.BackgroundColor = air.BackgroundColor;
         var cottage = view.GetNode<Node3D>("House");
         if (cutaway)
@@ -168,7 +212,7 @@ public partial class DayLight : Node
             var glass = cottage.GetNode<MeshInstance3D>("Front/Front_glass");
             ((ShaderMaterial)glass.GetActiveMaterial(0)).SetShaderParameter("glow", _glass.Emission);
         }
-        WorldPreview.Windows(cottage, 1.65f * (_last?.Lamps ?? 0), inside:true);
+        WorldPreview.Windows(cottage, WindowEnergy * (_last?.Lamps ?? 0), inside:true);
         var glow = cottage.GetNodeOrNull<Node3D>("WindowLight");
         for (int i = 0; i < _lamps.Length; i++)
         {

@@ -54,6 +54,7 @@ func run() -> void:
     root.size = Vector2i(1280,720) if shots.contains("wide29-") else Vector2i(1280,800)
     await frames(42)
     await cycle()
+    await material_reentry()
     print("02-29/DayLight failures=", failures)
     await preload("AudioDrain.gd").finish(self)
     quit(1 if failures else 0)
@@ -61,11 +62,40 @@ func run() -> void:
 func step(dt: float) -> void:
     main._process(dt)
 
+func material_reentry() -> void:
+    var before := {}
+    for part: MeshInstance3D in world.get_node("Meadow").find_children("*","MeshInstance3D",true,false):
+        if not part.mesh: continue
+        for i in part.mesh.get_surface_count():
+            var paint := part.get_surface_override_material(i) as StandardMaterial3D
+            if paint and paint.metallic_specular > 0:
+                before[paint] = Vector2(paint.roughness,paint.metallic_specular)
+    check(not before.is_empty(),"local material sample")
+    main.remove_child(world)
+    main.add_child(world)
+    await frames(3)
+    var changes := 0
+    for paint in before:
+        if before[paint] != Vector2(paint.roughness,paint.metallic_specular): changes += 1
+    check(changes == 0,"material changes on re-entry: "+str(changes))
+
 func crossing() -> void:
     var angle := sun.rotation
     var tint := sun.light_color
     step(0.02)
     check(angle.distance_to(sun.rotation)<0.002 and tint.is_equal_approx(sun.light_color), "smooth boundary")
+
+func profile(label: String, angle: float, energy: float, dusk: float) -> void:
+    var air: Environment = world.get_node("Meadow/WorldEnvironment").environment
+    var fill := world.get_node_or_null("DayLight/EveningFill") as OmniLight3D
+    check(absf(sun.rotation_degrees.x-angle)<0.001 and is_equal_approx(sun.light_energy,energy), label+" sun")
+    check(is_equal_approx(sun.light_specular,lerpf(0.375,0.27,dusk)), label+" highlights")
+    check(is_equal_approx(sun.light_angular_distance,lerpf(3.4,4.2,dusk)), label+" shadow softness")
+    check(air.adjustment_enabled and is_equal_approx(air.adjustment_saturation,lerpf(0.965,0.93,dusk)), label+" saturation")
+    check(is_equal_approx(air.tonemap_exposure,lerpf(0.955,0.97,dusk)), label+" exposure")
+    check(fill != null and is_equal_approx(fill.light_energy,0.26*dusk) and fill.visible == (dusk>0), label+" fill")
+    var warm := world.get_node("Layout/Kitchen/Scenery/WarmLight") as OmniLight3D
+    check(is_equal_approx(warm.light_energy,lerpf(0.275,0.23,dusk)),label+" kitchen")
 
 func cycle() -> void:
     var light := world.get_node_or_null("DayLight")
@@ -78,16 +108,19 @@ func cycle() -> void:
     var morning := sun.rotation.x
     var air := world.get_node("Meadow/WorldEnvironment") as WorldEnvironment
     var fog := air.environment.fog_density
+    profile("morning",-42.5,0.64,0)
     check(!room.visible and petals.get_shader_parameter("moisture") == 1.0, "dew before daylight")
     await shadows("morning")
     step(120)
     var mid := sun.rotation.x
     check(mid < morning and is_equal_approx(petals.get_shader_parameter("moisture"), 0.5), "gradual morning")
     await shadows("warming")
+    profile("warming",-51.5,0.6475,0)
     step(59.99)
     await shadows("before-day")
     crossing()
     await shadows("day")
+    profile("day",-60.5,0.655,0)
     check(petals.get_shader_parameter("fold") == 0.0, "open petals")
     check(bud.position.y > opening.y, "foreground bud opens")
     var field := world.get_node("Layout/Pots/Scenery").find_child("MorningFlower",true,false) as MeshInstance3D
@@ -95,6 +128,7 @@ func cycle() -> void:
     var noon := sun.rotation.x
     check(noon < mid and air.environment.fog_density < fog, "short shadows and clear sky")
     step(367.49)
+    profile("half sunset",-40.25,0.485,0.5)
     check(sun.rotation.x > noon and sun.rotation_degrees.x < -30, "gradual sunset")
     await shadows("golden")
     step(52.49)
@@ -108,7 +142,8 @@ func cycle() -> void:
     step(10.01)
     check(halfway > 0 and halfway < room.light_energy, "gradual room lighting")
     await shadows("evening")
-    check(petals.get_shader_parameter("fold") > 0.5 and room.light_energy > 1, "flowers closing and lights up")
+    profile("evening",-20,0.315,1)
+    check(petals.get_shader_parameter("fold") > 0.5 and is_equal_approx(room.light_energy,0.57), "flowers closing and lights up")
     check(bud.position.y < opening.y, "foreground bud folds at sunset")
     check(sun.rotation.x > morning and sun.light_color.b < 0.6, "long peach shadows")
     var windows := world.get_node_or_null("Meadow/House/Cottage/WindowLight")
@@ -119,7 +154,7 @@ func cycle() -> void:
     check(!room.visible, "dusk does not force lights back on")
     step(3600)
     check(events == 1 and !room.visible, "manual choice survives long evening")
-    check(sun.rotation.is_equal_approx(sunset) and sun.light_energy > 0.4, "playable after one hour")
+    check(sun.rotation.is_equal_approx(sunset) and is_equal_approx(sun.light_energy,0.315), "stable evening after one hour")
     await shot("late")
     await views()
 
@@ -148,6 +183,9 @@ func views() -> void:
     click(house.RoomPoint(1))
     await frames(80)
     check(world.get_node("Travel").Current == 1, "evening kitchen reachable")
+    var fill := world.get_node_or_null("DayLight/EveningFill") as OmniLight3D
+    var pet := world.get_node("Target") as Node3D
+    check(fill != null and fill.global_position.is_equal_approx(pet.global_position+Vector3(-0.75,1.75,1.45)), "fill follows room travel")
     await shot("kitchen")
     var angle := sun.rotation
     world.get_node("Camera").SetClose(true)

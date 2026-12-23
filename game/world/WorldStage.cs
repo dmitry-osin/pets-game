@@ -132,6 +132,7 @@ public partial class WorldStage : Node3D
         _hints = GetNode<HintView>("Wish/View");
         Pointer.GroundClicked += _travel.GoTo;
         Bind(Active ?? Layout.Resolve(Location.Meadow));
+        Light.BindSurfaces(this);
     }
 
     internal ShadowLevel Detail { get; set; } = ShadowLevel.High;

@@ -35,7 +35,7 @@ func return_visit(previous: Dictionary) -> void:
     await shot("title")
     press("Start/Replay")
     await frames(78)
-    check(absf(sun().rotation_degrees.x + 46) < 0.01 and sun().light_color.b > 0.6, "isolated morning")
+    check(absf(sun().rotation_degrees.x + 42.5) < 0.01 and sun().light_color.b > 0.6, "isolated morning")
     click(Vector2(400,340))
     var map_key := InputEventAction.new()
     map_key.action = "world_map"

@@ -43,7 +43,7 @@ func exercise(previous: Dictionary) -> void:
         check(sun.light_energy<.3,"midnight")
         await step(4)
         await step(.1)
-        check(absf(sun.light_energy-.83)<.001,"morning light after long frame")
+        check(absf(sun.light_energy-.64)<.001,"morning light after long frame")
         move(Vector2(160,700))
         await step(61)
         await frames(15)
