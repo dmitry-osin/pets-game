@@ -13,6 +13,12 @@ public enum MeadowChoice
 
 public readonly record struct MeadowPoint(float X, float Z)
 {
+    public const float FrontGrass = 4.65f;
+    public static bool HasGrass(Location place) => place is Location.Meadow or Location.Pots or Location.Orchard;
+
+    internal bool Walkable(RoutePoint origin) => Inside() ||
+        !origin.Spring && HasGrass(origin.Place) && Math.Abs(X) <= 4.5f && Z is > 2.6f and <= FrontGrass;
+
     // The 9 by 5.2 metre floor of Meadow.tscn, in the local ground plane.
     internal bool Inside(float radius = 0) =>
         Math.Abs(X) <= 4.5f - radius && Math.Abs(Z) <= 2.6f - radius;
@@ -118,7 +124,7 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
             : Transfer == MeadowChoice.None) &&
         Audio is { Master.Percent: >= 0 and <= 100, Leaf.Percent: >= 0 and <= 100,
             Effects.Percent: >= 0 and <= 100, Ambience.Percent: >= 0 and <= 100 } &&
-        Position.Inside() && Trail is not { Valid: false } && Ball.Inside(0.43f) &&
+        Position.Walkable(Route.Origin) && Trail is not { Valid: false } && Ball.Inside(0.43f) &&
         Cup.Valid && Orchard.Valid() && Garden.Valid() && Can.Valid() && (!Can.Selected || Can.Site == CanHome.SiteOf(Route.Origin) &&
             Choice == MeadowChoice.None && Transfer == MeadowChoice.None) && Enum.IsDefined(Mode) &&
         (!Cup.AtSink || Route.Visited(new(Location.Kitchen))) && ValidFood();

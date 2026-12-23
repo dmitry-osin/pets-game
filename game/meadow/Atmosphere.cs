@@ -5,6 +5,7 @@ namespace Pets;
 public partial class Atmosphere : Node3D
 {
     private static readonly StringName Drift = "drift";
+    private static readonly StringName Rail = "rail";
     private Node3D _clouds = null!;
     private MeshInstance3D _grass = null!;
     private WorldEnvironment _world = null!;
@@ -23,6 +24,9 @@ public partial class Atmosphere : Node3D
         _cotton = (StandardMaterial3D)_clouds.GetChild<MeshInstance3D>(0).GetActiveMaterial(0).Duplicate();
         foreach (MeshInstance3D cloud in _clouds.GetChildren()) cloud.MaterialOverride = _cotton;
     }
+
+    internal void SetGroundOrigin(float x, float lap) =>
+        _grass.SetInstanceShaderParameter(Rail, new Vector2(x, lap));
 
     internal void SetLight(float day, float dusk, float shade = 0, float warmth = 0)
     {

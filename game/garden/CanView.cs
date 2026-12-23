@@ -10,6 +10,7 @@ public partial class CanView : Node3D
     public int Portions => Home.State.Portions;
     public bool Docked => Home.State.Docked;
     public bool Selected => Home.State.Selected;
+    internal bool Parked => Home.AtBankFromSide;
     internal bool Dragging { get; private set; }
     internal Target Target => new(TargetKind.Object, GetInstanceId());
     internal Node3D Model { get; private set; } = null!;
@@ -31,6 +32,7 @@ public partial class CanView : Node3D
     {
         if (!Home.Spend()) return false;
         AfterSpend();
+        if (Portions == 0 && _gaze == null) Park();
         return true;
     }
 
@@ -51,10 +53,9 @@ public partial class CanView : Node3D
         {
             Dragging = false;
             _ring.Hide();
-            Visible = Home.State.Invite;
-            _look = Visible ? 1.24f : 0;
-            if (Visible)
+            if (Home.State.Invite)
             {
+                _look = 1.24f;
                 _gaze = World.Pet.GetNode<LeafGaze>("Gaze");
                 _rest = Position;
             }
@@ -118,16 +119,49 @@ public partial class CanView : Node3D
         foreach (var drop in _spray) drop.Hide();
         var site = CanHome.SiteOf(point);
         var state = Home.Visit(site, true);
-        Visible = site != GardenSite.Outside && state.Site == site;
+        Visible = site != GardenSite.Outside && (state.Site == site || Parked);
         Dragging = false;
         if (!Visible) return;
         Fill(Portions);
+        if (Parked)
+        {
+            Park();
+            return;
+        }
         float side = site == GardenSite.Pots ? 1 : -1;
         var spot = state.Position is { } p ? new Vector3(p.X, 0, p.Z) :
             new Vector3(2.42f * side, 0, 1.28f);
         _rest = Docked ? _spring.Dock : World.Active.Area.NearestFree(spot, .52f);
         Position = _rest;
         Refresh();
+    }
+
+    // At the edge of the screen show the can on the visible bank. Blend back
+    // to its actual resting spot while the camera approaches the water.
+    private Vector3 BankSpot
+    {
+        get
+        {
+            var origin = _spring.GlobalPosition;
+            var side = new Vector3(-Mathf.Sign(origin.X) * 2.6f, 0, 3.18f);
+            var center = Home.State.Position is { } p ? new Vector3(p.X, 0, p.Z) : new Vector3(-2.42f, 0, 1.28f);
+            var rest = Docked ? _spring.Dock : origin + center + Vector3.Back * 3.05f;
+            return rest.Lerp(origin + side, Mathf.SmoothStep(0, 8, Mathf.Abs(origin.X)));
+        }
+    }
+
+    private void Park()
+    {
+        _rest = Position = BankSpot;
+        _ring.Hide();
+    }
+
+    internal void BringToPlant()
+    {
+        var pet = World.Pet.GlobalPosition;
+        var spot = pet + new Vector3(pet.X > 0 ? -1.65f : 1.65f, 0, .86f);
+        var point = World.Active.Area.NearestFree(spot, .53f);
+        if (Home.BringToPots(new(point.X, point.Z))) Arrive(World.Travel.State.Origin);
     }
 
     internal void Follow(Vector3? hand = null)
@@ -185,7 +219,7 @@ public partial class CanView : Node3D
 
     internal bool Hit(Vector2 at)
     {
-        if (!Visible || _look > 0 || Portions == 0 && !World.Travel.AtSpring) return false;
+        if (!Visible || _look > 0 || Parked && _pour > 0) return false;
         var pos = Position + Vector3.Up*.36f;
         var offset = at - World.Camera.UnprojectPosition(pos);
         return (offset / (new Vector2(.078f,.058f) * GetViewport().GetVisibleRect().Size.Y)).LengthSquared() <= 1;
@@ -197,7 +231,6 @@ public partial class CanView : Node3D
         _gaze.HomeGlance = Vector2.Zero;
         _gaze = null;
         _look = 0;
-        Scale = Vector3.One;
     }
 
     public override void _Process(double delta)
@@ -220,7 +253,7 @@ public partial class CanView : Node3D
             if (_pour==0)
             {
                 _ring.Visible = Selected;
-                if (Portions==0 && _gaze==null) Hide();
+                if (Portions==0 && _gaze==null) Park();
             }
         }
         if (_gaze != null)
@@ -228,17 +261,18 @@ public partial class CanView : Node3D
             _look -= (float)delta;
             float t = Mathf.SmoothStep(0,.52f,.54f-_look);
             _gaze.HomeGlance = _gaze.Track(_rest + Vector3.Up*.53f);
-            Position = _rest.Lerp(_spring.GlobalPosition + Vector3.Up*.9f,t);
-            Scale = Vector3.One * (1 - .93f*t);
+            Position = _rest.Lerp(BankSpot,t) + Vector3.Up * (.8f * Mathf.Sin(Mathf.Pi*t));
             if (_look <= 0 || World.Travel.InTransit || World.Pointer.CapturedId != 0)
             {
-                Hide();
                 EndLook();
+                Park();
             }
             return;
         }
         if (Selected) _ring.Scale = Vector3.One * (1 + Mathf.Sin(_age*5)*.045f);
-        if (World.Travel.Moving && Portions > 0 && !(Selected && World.Pointer.Pages?.HoldingInTransit == true))
+        if (!World.Travel.Moving) return;
+        if (Home.State.Site == GardenSite.Spring && (Parked || Portions == 0) && _pour == 0) Park();
+        else if (Portions > 0 && !(Selected && World.Pointer.Pages?.HoldingInTransit == true))
             Follow();
     }
 }

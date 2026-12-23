@@ -204,10 +204,18 @@ func follow(label: String, limit := 150) -> void:
     var before := camera.unproject_position(head.global_position)
     var axis := head.global_basis.z.normalized()
     var seen := false
+    var spring := layout.get_node("Spring") as Node3D
+    var grass := world.get_node("Meadow/Atmosphere/Grass") as MeshInstance3D
+    var orchard := layout.Resolve(4) as Node3D
     for i in limit:
         if !travel.InTransit: break
         check(!world.get_node("PointerRouter").can_process(), "input during movement")
         await process_frame
+        check(spring.scale.is_equal_approx(Vector3.ONE),"spring keeps its size throughout travel")
+        if not shots.is_empty():
+            var rail: Vector2 = grass.get_instance_shader_parameter("rail")
+            var x := wrapf(rail.x + orchard.global_position.x - 80.0,-48.0,48.0)
+            check(is_equal_approx(rail.y,96.) and absf(x)<.001,"lawn stays anchored to orchard")
         for point in 6:
             var site := layout.Resolve(point) as Node3D
             if absf(site.position.x)<10:

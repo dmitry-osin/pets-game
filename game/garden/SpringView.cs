@@ -205,7 +205,7 @@ public partial class SpringView : Node3D
     internal Target? Pick(Vector2 at)
     {
         if (Side is not (Location.Pots or Location.Orchard)) return null;
-        if (Can.Hit(at)) return Can.Target;
+        if (Can.Hit(at)) return Can.Parked ? new(TargetKind.Decoration,_pond.GetInstanceId()) : Can.Target;
         if (Open)
         {
             if (Near(at, _leaf.GlobalPosition,.081f,.056f)) return new(TargetKind.Decoration, _leaf.GetInstanceId());

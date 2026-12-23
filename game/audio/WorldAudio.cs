@@ -148,8 +148,11 @@ public partial class WorldAudio : Node
 
     internal void PlayAt(string cue,Vector3 point)
     {
-        if (GetTree().Paused || !_clips.TryGetValue(cue,out var clip) || _time<_next.GetValueOrDefault(cue)) return;
-        _next[cue] = _time + (cue is "studio/brush" or "studio/sponge" ? .16 : .105);
+        bool drawing = cue is "studio/brush" or "studio/sponge";
+        string channel = drawing ? "studio/stroke" : cue;
+        if (GetTree().Paused || !_clips.TryGetValue(cue,out var clip) || _time<_next.GetValueOrDefault(channel)) return;
+        // Leave a quiet gap after each scrape, even when switching tools mid-stroke.
+        _next[channel] = _time + (drawing ? clip.GetLength() / .965 + .18 : .105);
         // Keep a dedicated UI channel and replace incidental fruit contacts before player actions.
         bool incidental = cue is "orchard/fall" or "orchard/tumble";
         var action = cue.StartsWith("ui/",System.StringComparison.Ordinal) ? _ui :
@@ -158,7 +161,7 @@ public partial class WorldAudio : Node
         player.Stream = clip;
         player.GlobalPosition = point;
         player.PitchScale = _random.RandfRange(.965f,1.035f);
-        action.Gain = (incidental ? .68f : 1)*Distance(point);
+        action.Gain = (drawing ? .25f : incidental ? .68f : 1)*Distance(point);
         player.VolumeLinear = action.Gain*_duck*_fade;
         player.Play();
     }

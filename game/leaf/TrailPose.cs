@@ -116,7 +116,7 @@ internal partial class TrailPose : SkeletonModifier3D
         }
     }
 
-    internal PlayArea.Landing LandingFor(PlayArea area, Vector3? ball)
+    internal PlayArea.Landing LandingFor(PlayArea area, Vector3? ball, bool walking = false)
     {
         System.Span<PlayArea.Obstacle> footprint = stackalloc PlayArea.Obstacle[_links.Length];
         for (int i = 0; i < _links.Length; i++)
@@ -124,7 +124,7 @@ internal partial class TrailPose : SkeletonModifier3D
             var offset = _links[i].Rest + _links[i].Offset;
             footprint[i] = new(new(offset.X, offset.Z), SegmentRadii[i]);
         }
-        return area.LandingFor(footprint, ball);
+        return area.LandingFor(footprint, ball, walking);
     }
 
     private float? _focusYaw;

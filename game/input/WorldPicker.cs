@@ -90,7 +90,7 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
         var floor = new Plane(area.GlobalBasis.Y, area.GlobalPosition);
         var point = floor.IntersectsRay(origin, direction);
         ground = point ?? Vector3.Zero;
-        if (point.HasValue && OnSurface(ground))
+        if (point.HasValue && OnSurface(ref ground))
             _hits[count] = new Target(TargetKind.Ground, area.GetInstanceId());
 
         return TargetOrder.Pick(_hits, selected);
@@ -99,9 +99,18 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
     // Only fall back to scenery on a press. It can own a swipe but never a walk.
     public Target Background => new(TargetKind.Background, area.GetInstanceId());
 
-    private bool OnSurface(Vector3 point)
+    private bool OnSurface(ref Vector3 point)
     {
-        var local = area.ToLocal(point).Abs();
-        return local.X <= area.HalfSize.X && local.Z <= area.HalfSize.Y;
+        var local = area.ToLocal(point);
+        if (area.HasForeground && local.Z > area.HalfSize.Y)
+        {
+            // Use the nearest open grass for clicks beyond the framing flowers.
+            float width = Mathf.Lerp(area.HalfSize.X, area.OpenGrassX,
+                Mathf.SmoothStep(area.HalfSize.Y, 3.6f, local.Z));
+            local.X = Mathf.Clamp(local.X, -width, width);
+            point = area.ToGlobal(local);
+            return true;
+        }
+        return Mathf.Abs(local.X) <= area.HalfSize.X && Mathf.Abs(local.Z) <= area.HalfSize.Y;
     }
 }

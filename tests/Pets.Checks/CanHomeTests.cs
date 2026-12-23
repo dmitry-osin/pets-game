@@ -65,4 +65,17 @@ internal static class CanHomeTests
         Check(!(state with { Can = new(GardenSite.Spring, 5) }).IsValid(), "Never a fifth portion.");
         Check(!(state with { Can = new(GardenSite.Orchard, 2, Docked:true) }).IsValid(), "No dock in orchard.");
     }
+
+    public static void PlantWithParkedCan()
+    {
+        var can = new CanHome();
+        var point = new MeadowPoint(1, 1);
+        can.Restore(new(GardenSite.Spring, 1, Introduced: true), new(Location.Orchard));
+        Check(can.AtBankFromSide && !can.BringToPots(point), "Only planting at the pots can recall the can.");
+        can.Visit(GardenSite.Pots, true);
+        Check(can.BringToPots(point) && !can.AtBankFromSide, "Bring the parked can to the plant.");
+        Check(can.State == new CanPlacement(GardenSite.Pots, 1, Introduced: true, Position: point), "Keep the last portion.");
+        Check(can.Spend() && can.AtBankFromSide && !can.BringToPots(point), "Empty can stays on the bank.");
+        Check(can.State == new CanPlacement(GardenSite.Spring, 0, Introduced: true), "Do not repeat the invitation.");
+    }
 }

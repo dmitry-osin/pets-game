@@ -211,6 +211,7 @@ public partial class PotGarden : Node
         }
         Render(i);
         _views[i].Sow();
+        Can.BringToPlant();
         _world.Audio.PlayAt("pots/grow",_views[i].GlobalPosition);
         Changed?.Invoke();
     }

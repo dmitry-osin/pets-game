@@ -19,6 +19,7 @@ public sealed class CanHome
 {
     private GardenSite _here;
     public CanPlacement State { get; private set; }
+    public bool AtBankFromSide => State.Site == GardenSite.Spring && _here is GardenSite.Pots or GardenSite.Orchard;
 
     public static GardenSite SiteOf(RoutePoint point) => point.Spring ? GardenSite.Spring : point.Place switch
     {
@@ -61,6 +62,13 @@ public sealed class CanHome
     }
 
     public void Select(bool selected) => State = State with { Selected = selected && State.Site == _here && _here != GardenSite.Outside };
+
+    public bool BringToPots(MeadowPoint position)
+    {
+        if (_here != GardenSite.Pots || State.Portions == 0 || !position.Inside(.5f)) return false;
+        State = State with { Site = _here, Position = position, Docked = false, Selected = false };
+        return true;
+    }
 
     public void Place(MeadowPoint position)
     {

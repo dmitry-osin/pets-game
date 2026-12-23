@@ -107,7 +107,8 @@ public partial class LeafTravel : Node
 
     internal void EnterSurface()
     {
-        _pet.GlobalPosition = _area.NearestFree(_pet.GlobalPosition, Footprint());
+        var pose = _trail.LandingFor(_area, BallPosition, walking: true);
+        _pet.GlobalPosition = _area.NearestFree(_pet.GlobalPosition, pose);
         _trail.Replant();
         _gaze.Observe(null);
     }

@@ -81,13 +81,17 @@ func exercise(previous: Dictionary) -> void:
     await map_to(0)
     check(!can.visible,"leave with can")
     await map_to(4)
-    check(!can.visible,"no duplicate on return")
-    click(camera.unproject_position(bank.to_global(Vector3(0,1.15,0))))
+    check(at_bank() and world.find_children("Can","Node3D",true,false).size()==1,"single parked can on return")
+    click(handle())
     await travel(4)
     check(route.AtSpring and can.visible and can.Portions==4,"parked at spring")
 
 func handle() -> Vector2:
     return camera.unproject_position(can.global_position+Vector3.UP*.36)
+
+func at_bank() -> bool:
+    return can.is_visible_in_tree() and absf(can.global_position.x-bank.global_position.x)<3.0 \
+        and root.get_visible_rect().has_point(handle())
 
 func dock(drag: bool) -> void:
     var seat := point(bank.get_node("Bank/Dock"))
@@ -189,4 +193,4 @@ func invitation() -> void:
     check(can.Portions==1 and can.visible, "carry one")
     check(can.Spend(), "last use")
     await frames(165)
-    check(!can.visible and !hint.Inviting, "no second invitation")
+    check(at_bank() and !hint.Inviting, "return without second invitation")

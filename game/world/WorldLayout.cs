@@ -18,7 +18,8 @@ public partial class WorldLayout : Node3D
     private readonly LocationView[] _places = new LocationView[6];
     private readonly Vector3[] _centres = new Vector3[6];
     private readonly Node3D[] _links = new Node3D[6];
-    private Node3D _spring = null!, _air = null!;
+    private Node3D _spring = null!;
+    private Atmosphere _air = null!;
     private readonly List<(Node3D Node, float X, float Height)> _wings = [];
     internal SceneResidency Residency { get; private set; } = null!;
     internal Vector3 Origin { get; private set; }
@@ -34,10 +35,13 @@ public partial class WorldLayout : Node3D
         {
             var view = place == Location.Meadow ? GetNode<LocationView>("../Meadow") : GetNode<LocationView>(place.ToString());
             _places[(int)place] = view;
+            // The meadow's near daisies project farther into the lawn than the garden trim.
+            if (MeadowPoint.HasGrass(place))
+                view.Area.OpenGrassX = place == Location.Meadow ? 2.0f : 3.1f;
             _centres[(int)place] = view.Position;
         }
         var meadow = Resolve(Location.Meadow);
-        _air = meadow.GetNode<Node3D>("Atmosphere");
+        _air = meadow.GetNode<Atmosphere>("Atmosphere");
         _spring = GetNode<Node3D>("Spring");
         foreach (string group in new[] { "Scenery", "Background", "Foliage/Shrubs", "Foliage/Flowers" })
         foreach (Node3D prop in meadow.GetNode(group).GetChildren())
@@ -250,10 +254,9 @@ public partial class WorldLayout : Node3D
             _links[i].Visible = Mathf.Abs(bridge) < 20;
         }
         _air.GlobalPosition = Vector3.Down * Origin.Y;
+        _air.SetGroundOrigin(x, Lap);
         float bank = Offset(BankX);
-        float distance = Mathf.Clamp(bank/8,-1,1);
-        _spring.Position = new(bank - distance*1.22f, -Origin.Y, -3.05f);
-        _spring.Scale = Vector3.One * (1 - .27f*Mathf.SmoothStep(2,8,Mathf.Abs(bank)));
+        _spring.Position = new(bank, -Origin.Y, -3.05f);
         _spring.Visible = Mathf.Abs(_spring.Position.X) < 18;
         // Lower the near foliage on the side we are crossing, then restore it.
         float meadow = Offset(0);

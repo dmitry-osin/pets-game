@@ -25,6 +25,20 @@ internal static class WorldSnapshotTests
         };
     }
 
+    public static void Foreground()
+    {
+        var state = WorldSnapshot.New(Guid.NewGuid()) with { Position = new(0, 3.55f), Mode = MeadowMode.Explore };
+        if (WorldCodec.Decode(WorldCodec.Encode(state)).State != state)
+            throw new InvalidOperationException("Resume on foreground grass.");
+        if ((state with { Position = new(0, -3.55f) }).IsValid() || (state with { Ball = new(0, 3.55f) }).IsValid())
+            throw new InvalidOperationException("Keep the rear fence and the original ball bounds.");
+        var route = new WorldRoute();
+        route.Confirm(new(Location.Kitchen), TravelSource.Map);
+        route.Arrive(out _);
+        if ((state with { Route = route.State }).IsValid() || !(state with { Route = route.State, Position = default }).IsValid())
+            throw new InvalidOperationException("Room bounds stay unchanged.");
+    }
+
     public static void RoundTrip()
     {
         var sample = Sample();

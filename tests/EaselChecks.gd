@@ -1,4 +1,4 @@
-# --fixed-fps 60. Use fresh marked worlds, one for paint36-, clock36-, size36-, edge36- and sun36-.
+# --fixed-fps 60. Use fresh marked worlds for paint36-, clock36-, size36-, edge36-, sun36- and sound36-.
 extends "NeedsChecks.gd"
 
 var easel: Node
@@ -56,12 +56,54 @@ func exercise(_previous: Dictionary) -> void:
         return
     if !await enter(): return
     check(palette.InkIndex==0 and palette.Thickness==1,"medium red")
-    if folder.contains("clock36-"):
+    if folder.contains("sound36-"):
+        await brush_sound()
+    elif folder.contains("clock36-"):
         await clocks()
     elif folder.contains("size36-"):
         await resize()
     else:
         await draw()
+
+func brush_sound() -> void:
+    var effects := AudioServer.get_bus_index("Effects")
+    var recording := AudioEffectRecord.new()
+    recording.format = AudioStreamWAV.FORMAT_16_BITS
+    AudioServer.add_bus_effect(effects,recording)
+    for tool in [0,12]:
+        click(palette.ToolPoint(tool))
+        await frames(32)
+        OS.delay_msec(350)
+        var layers := world.get_node("WorldAudio")
+        var peak := 0.
+        var starts := 0
+        var pitch := [0.,0.,0.]
+        recording.set_recording_active(true)
+        button(paper(.15,.43),true)
+        for i in 90:
+            move(paper(.15+i*.007,.43),true)
+            await process_frame
+            OS.delay_msec(16)
+            for j in 3:
+                var player := layers.get_node("Action"+str(j)) as AudioStreamPlayer3D
+                if not player.stream: continue
+                var clip := player.stream.resource_path.get_file()
+                if clip != ("brush.wav" if tool==0 else "sponge.wav"): continue
+                peak = maxf(peak,player.volume_linear)
+                if pitch[j]!=player.pitch_scale and player.playing:
+                    starts += 1
+                    pitch[j] = player.pitch_scale
+        button(paper(.78,.43),false)
+        recording.set_recording_active(false)
+        var buffer := recording.get_recording().data
+        var sample_peak := 0
+        for i in range(0,buffer.size(),2):
+            sample_peak = maxi(sample_peak,absi(buffer.decode_s16(i)))
+        print("draw tool=",tool," gain=",peak," starts=",starts," effects peak=",sample_peak)
+        check(sample_peak>8 and sample_peak<32767,"audible stroke without clipping")
+        check(peak>0 and peak<.4,"quiet drawing")
+        check(starts>0 and starts<=5,"space successive scrapes")
+    AudioServer.remove_bus_effect(effects,AudioServer.get_bus_effect_count(effects)-1)
 
 func seat_return() -> void:
     var pet := world.get_node("Target") as Node3D

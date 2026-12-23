@@ -10,7 +10,7 @@ namespace Pets;
 internal static class MeadowPath
 {
     internal static Vector2[] Find(Vector2 start, Vector2 goal, Vector2 limits,
-        Obstacle[] obstacles, float radius)
+        Obstacle[] obstacles, float radius, float front)
     {
         if (Clear(start, goal, obstacles, radius))
             return [goal];
@@ -23,7 +23,7 @@ internal static class MeadowPath
             for (int i = 0; i < sides; i++)
             {
                 var point = center + Vector2.FromAngle(Mathf.Tau * i / sides) * reach;
-                if (point.Abs().X <= limits.X && point.Abs().Y <= limits.Y)
+                if (Mathf.Abs(point.X) <= limits.X && point.Y >= -limits.Y && point.Y <= limits.Y + front)
                     points.Add(point);
             }
         }

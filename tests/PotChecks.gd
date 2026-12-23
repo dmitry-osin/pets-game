@@ -166,7 +166,7 @@ func exercise(previous: Dictionary) -> void:
     var data := await until_saved("Fourth",10,0)
     if data.is_empty(): return
     check(PackedInt32Array(data.Garden.Second.Slots)==PackedInt32Array([2,2,2,2]) and PackedInt32Array(data.Garden.Third.Slots)==PackedInt32Array([1,1,1]),"two kinds")
-    check(data.Can.Site==3 and !can.visible and !can.Selected,"parked empty")
+    check(data.Can.Site==3 and can.Portions==0 and at_bank() and !can.Selected,"parked empty")
     var hint := world.get_node("Wish/View")
     # Leaving the opening invitation starts the same 30 s cooldown as other clouds.
     for i in 2200:
@@ -243,7 +243,7 @@ func catalog(first: int) -> void:
             await frames(6)
         check(can.Portions==0 and can.visible,"last pour remains visible "+str(cycle))
         await frames(161)
-        check(!can.visible,"can returns")
+        check(at_bank(),"can returns to visible bank")
     var data := await until_saved("First",first,0)
     if data.is_empty(): return
     for i in 4:
