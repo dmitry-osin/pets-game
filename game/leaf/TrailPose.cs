@@ -16,11 +16,13 @@ internal partial class TrailPose : SkeletonModifier3D
     private readonly Link[] _links = new Link[5];
     private float _heading;
     private const float NeckLimit = 1.13f;
+    private const float MaxGazeOffset = 0.82f;
     private float _neckYaw;
     private float _restYaw;
     private float _headYaw;
     private float _headSpeed;
     private float _anchorYaw;
+    private float _headRelease;
     private bool _hasHeading;
     private int _skull;
     private bool _started;
@@ -80,12 +82,14 @@ internal partial class TrailPose : SkeletonModifier3D
         _restYaw = trail.RestNeck;
         _headYaw = Vector3.Back.SignedAngleTo(_links[0].Point - _links[1].Point, Vector3.Up) + _neckYaw;
         _anchorYaw = _headYaw - _neckYaw;
+        _headRelease = 0;
         _started = _hasHeading = true;
     }
 
-    internal void Relax(float weight)
+    internal void Relax(float weight, float headRelease)
     {
         if (!_started) return;
+        _headRelease = weight < 1 ? headRelease : 0;
         foreach (var link in _links)
         {
             link.Offset *= 1 - weight;
@@ -435,6 +439,7 @@ internal partial class TrailPose : SkeletonModifier3D
         var correctionScale = new Vector3(1 / width, 1, 1 / width);
         skull.Basis = skull.Basis.Scaled(correctionScale);
         skull.Origin = front + (skull.Origin - front) * correctionScale;
+        var animatedPose = skull;
         var up = Vector3.Up;
         var course = new Basis(up, shoulder);
         float bodyYaw = Vector3.Back.SignedAngleTo(axis, up);
@@ -454,6 +459,17 @@ internal partial class TrailPose : SkeletonModifier3D
         float yaw = FollowYaw(bodyYaw, animated, target, dt);
         float correction = look.SignedAngleTo(axis, up) + yaw;
         skull.Basis = new Basis(up, correction) * skull.Basis;
+        // The filtered anchor can lag the gaze in a reversal. Swing the neck
+        // around the shoulder without stretching it or changing the gaze.
+        var neck = skull.Origin - front;
+        var gaze = -skull.Basis.Y;
+        float offAxis = (neck with { Y = 0 }).SignedAngleTo(gaze with { Y = 0 }, up);
+        float swing = offAxis - Mathf.Clamp(offAxis, -MaxGazeOffset, MaxGazeOffset);
+        if (swing != 0)
+            skull.Origin = front + neck.Rotated(up, swing);
+        // Hand the head back to the authored pose before the modifier stops.
+        if (_headRelease > 0)
+            skull = skull.InterpolateWith(animatedPose, _headRelease);
         rig.SetBoneGlobalPose(_skull, skull);
     }
 

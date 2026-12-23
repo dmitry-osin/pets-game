@@ -90,7 +90,9 @@ func profile(label: String, angle: float, energy: float, dusk: float) -> void:
     var fill := world.get_node_or_null("DayLight/EveningFill") as OmniLight3D
     check(absf(sun.rotation_degrees.x-angle)<0.001 and is_equal_approx(sun.light_energy,energy), label+" sun")
     check(is_equal_approx(sun.light_specular,lerpf(0.375,0.27,dusk)), label+" highlights")
-    check(is_equal_approx(sun.light_angular_distance,lerpf(3.4,4.2,dusk)), label+" shadow softness")
+    check(sun.shadow_enabled and is_equal_approx(sun.shadow_opacity,.75)
+        and is_zero_approx(sun.light_angular_distance)
+        and is_equal_approx(sun.shadow_blur,lerpf(2.,2.4,dusk)), label+" filtered soft shadows")
     check(air.adjustment_enabled and is_equal_approx(air.adjustment_saturation,lerpf(0.965,0.93,dusk)), label+" saturation")
     check(is_equal_approx(air.tonemap_exposure,lerpf(0.955,0.97,dusk)), label+" exposure")
     check(fill != null and is_equal_approx(fill.light_energy,0.26*dusk) and fill.visible == (dusk>0), label+" fill")
@@ -158,12 +160,19 @@ func cycle() -> void:
     await shot("late")
     await views()
 
+func check_sun(preview: DirectionalLight3D, label: String) -> void:
+    check(sun.rotation.is_equal_approx(preview.rotation)
+        and is_equal_approx(preview.light_angular_distance,sun.light_angular_distance)
+        and is_equal_approx(preview.shadow_opacity,sun.shadow_opacity)
+        and is_equal_approx(preview.shadow_blur,sun.shadow_blur),label)
+
 func views() -> void:
     var button := main.get_node("WorldHud/Map") as BaseButton
     click(button.get_global_rect().get_center())
     await frames(27)
     var atlas := world.get_node("WorldMap")
-    check(atlas.Opened and sun.rotation.is_equal_approx(atlas.get_node("Diorama/Sun").rotation), "map sun")
+    check(atlas.Opened, "open map")
+    check_sun(atlas.get_node("Diorama/Sun"),"map sun")
     check(!atlas.get_node("Diorama/House/WindowLight").get_child(0).visible,"map respects lamp switch")
     var flower := atlas.get_node("Diorama/Ground").find_child("MorningFlower",true,false) as MeshInstance3D
     check(flower.material_override == world.get_node("Meadow/Foliage/Flowers/Sunny").get_child(0).material_override, "map shares blooms")
@@ -178,7 +187,8 @@ func views() -> void:
     check(reveal != null and reveal.get_shader_parameter("edge") > 0, "glass dissolves with the facade")
     await shot("opening")
     await frames(42)
-    check(house.Choosing and sun.rotation.is_equal_approx(house.get_node("Diorama/Sun").rotation), "cutaway sun")
+    check(house.Choosing, "choose a room")
+    check_sun(house.get_node("Diorama/Sun"),"cutaway sun")
     await shot("house")
     click(house.RoomPoint(1))
     await frames(80)

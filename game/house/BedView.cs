@@ -238,7 +238,7 @@ public partial class BedView : Node3D
         }
         float blend = Mathf.SmoothStep(2.85f,3.54f,_climb);
         _world.Pet.GlobalPosition = _top.Lerp(Nest,blend);
-        _travel.Relax(Mathf.Min(1,dt*4));
+        _travel.Relax(Mathf.Min(1,dt*4),blend);
         if (blend >= 1) Settle();
     }
 

@@ -150,8 +150,8 @@ environment = ExtResource("morning")
 rotation_degrees = Vector3(-46, -62, 0)
 light_color = Color(1, 0.875, 0.634, 1)
 light_energy = 0.83
-light_angular_distance = 1.15
-shadow_blur = 1.45
+shadow_blur = 2.0
+shadow_opacity = 0.75
 shadow_enabled = true
 directional_shadow_max_distance = 30.0
 

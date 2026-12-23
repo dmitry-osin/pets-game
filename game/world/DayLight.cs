@@ -139,8 +139,9 @@ public partial class DayLight : Node
         _sun.RotationDegrees = new(sky.Mix(-42.5f,-60.5f,-20),sky.Mix(-62,-28,54),0);
         _sun.LightEnergy = sky.Mix(.64f,.655f,.315f) * (1 - .78f*shade);
         _sun.LightSpecular = Mathf.Lerp(.375f,.27f,sky.Dusk);
-        _sun.LightAngularDistance = Mathf.Lerp(3.4f,4.2f,sky.Dusk);
-        _sun.ShadowBlur = Mathf.Lerp(1.475f,1.6f,sky.Dusk);
+        // Fixed-radius filtering avoids speckled penumbrae on overlapping leaves and antennae.
+        _sun.LightAngularDistance = 0;
+        _sun.ShadowBlur = Mathf.Lerp(2f,2.4f,sky.Dusk);
         _sun.LightColor = sky.Tint(MorningSun,NoonSun,DuskSun)
             .Lerp(new(.57f,.69f,1),shade).Lerp(new(1,.64f,.38f),warmth);
         _bounce.LightColor = DayBounce.Lerp(DuskBounce,sky.Dusk);
@@ -191,6 +192,7 @@ public partial class DayLight : Node
         sun.LightSpecular = _sun.LightSpecular;
         sun.LightAngularDistance = _sun.LightAngularDistance;
         sun.ShadowBlur = _sun.ShadowBlur;
+        sun.ShadowOpacity = _sun.ShadowOpacity;
         var rim = view.GetNode<DirectionalLight3D>(cutaway ? "Rim" : "Fill");
         rim.LightColor = _bounce.LightColor;
         rim.LightEnergy = (cutaway ? 1f : .68f) * (1 - .5f * (_last?.Dusk ?? 0));

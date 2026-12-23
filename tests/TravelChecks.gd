@@ -27,9 +27,11 @@ func click(point: Vector3) -> void:
         root.push_input(event, true)
 
 func run() -> void:
-    root.size = Vector2i(1280, 800)
     var main := load("res://app/Main.tscn").instantiate() as Node
     root.add_child(main)
+    if DisplayServer.get_name() != "headless":
+        root.mode = Window.MODE_WINDOWED
+    root.size = Vector2i(1280, 800)
     var meadow := main.get_node("World")
     pet = meadow.get_node("Target")
     camera = meadow.get_node("Camera")
@@ -74,6 +76,7 @@ var last_look := Vector3.ZERO
 var max_head_step := 0.0
 var last_turn := 0.0
 var max_turn_change := 0.0
+var min_face_lead := INF
 var iris: MeshInstance3D
 
 func exercise() -> void:
@@ -154,6 +157,8 @@ func exercise() -> void:
     print("08/neck yaw=", rad_to_deg(max_yaw), " step=", rad_to_deg(max_yaw_step), " head step=", rad_to_deg(max_head_step))
     check(max_yaw < deg_to_rad(75), "nose stays between the shoulders")
     check(max_yaw_step < deg_to_rad(9), "no neck snap or wrap at a reversal")
+    print("08/face lead=", min_face_lead)
+    check(min_face_lead > .05, "cheeks stay in front of the chest when looking sideways")
     print("08/turn change=", rad_to_deg(max_turn_change))
     check(max_head_step < deg_to_rad(3.2), "continuous head direction in world space")
     check(max_turn_change < deg_to_rad(1), "no abrupt changes of angular speed")
@@ -264,6 +269,8 @@ func sample_render() -> void:
     if paused:
         return
     var look := (nose.global_position - head.global_position) * FLAT
+    var neck := head.global_position - bodies[0].global_position
+    min_face_lead = minf(min_face_lead, neck.dot(look.normalized()))
     if not last_look.is_zero_approx():
         var turn := last_look.signed_angle_to(look, Vector3.UP) / (60.0 * head.get_process_delta_time())
         max_head_step = maxf(max_head_step, absf(turn))

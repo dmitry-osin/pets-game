@@ -126,12 +126,12 @@ public partial class LeafTravel : Node
     internal void Climb(Vector3 front, Vector3 tangent, float dt, System.Func<Vector3,float> height)
         => _trail.Climb(front, tangent, _pet, dt, height);
 
-    internal void Relax(float weight) => _trail.Relax(weight);
+    internal void Relax(float weight, float headRelease = 0) => _trail.Relax(weight, headRelease);
 
     internal void ReturnFromSeat(TrailSnapshot? pose)
     {
         // Nothing on this floor moved while the paper owned the pointer.
-        _trail.Relax(1);
+        Relax(1);
         _trail.Replant();
         Restore(pose);
         _gaze.Observe(null);

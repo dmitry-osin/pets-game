@@ -212,8 +212,9 @@ internal sealed class ToySets(Node3D interior)
         root.AddChild(deck);
         Stairs(deck, up, 1.53f);
         var landing = down[4];
+        // Keep the landing 1 cm above the studio apron where the two floors overlap.
         for (int i = -2; i < 3; i++)
-            Box(deck, Honey, new(landing.X+i*0.4f,1.04f,0), new(0.399f,0.21f,4.62f));
+            Box(deck, Honey, new(landing.X+i*0.4f,1.05f,0), new(0.399f,0.21f,4.62f));
         for (int i = -1; i <= 1; i++)
         {
             var post = new Vector3(landing.X+i*0.82f,1.06f,-2.16f);
