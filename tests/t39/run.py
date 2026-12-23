@@ -1,0 +1,159 @@
+"""Run an isolated copy of a Windows x64 export. Never touch the live profile."""
+import argparse
+import csv
+import ctypes
+from ctypes import wintypes
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+
+from metrics import frames, verdict, nearest_sample
+
+HERE = Path(__file__).resolve().parent
+
+
+class Counters(ctypes.Structure):
+    _fields_ = [('size', wintypes.DWORD), ('faults', wintypes.DWORD)] + [
+        (key, ctypes.c_size_t) for key in
+        'peak working peak_page page peak_nonpage nonpage pagefile peak_pagefile private'.split()]
+
+
+def sample(process):
+    counters = Counters()
+    counters.size = ctypes.sizeof(counters)
+    if not ctypes.windll.psapi.GetProcessMemoryInfo(
+            wintypes.HANDLE(int(process._handle)), ctypes.byref(counters), counters.size):
+        raise ctypes.WinError()
+    return [counters.working, counters.private, counters.peak]
+
+
+def report(folder, mode, ok):
+    data = {}
+    slow = []
+    last = None
+    with (folder / 'frames.csv').open() as stream:
+        for row in csv.DictReader(stream):
+            last = row
+            us = int(row['us'])
+            if us <= 0:
+                continue
+            for key in ['total', row['section'], row['phase']]:
+                data.setdefault(key, []).append(us)
+            if us > 33330:
+                slow.append(row)
+    if not last or not data:
+        raise RuntimeError('No measurements')
+    active = float(last['active'])
+    days, laps = int(last['days']), int(last['laps'])
+    result = dict(mode=mode, completed=ok, active=active, mornings=days, laps=laps,
+                  eligible=verdict(mode, active, days, laps, ok),
+                  timings={k: frames(v) for k, v in data.items()}, slow_frames=slow)
+    with (folder / 'memory.csv').open() as stream:
+        samples = list(csv.DictReader(stream))
+    if samples:
+        result['peaks_bytes'] = {key: max(int(r[key]) for r in samples)
+                                 for key in ('working', 'private', 'peak')}
+    with (folder / 'events.csv').open() as stream:
+        events = list(csv.DictReader(stream))
+    result['checkpoints'] = []
+    for event in events:
+        if samples:
+            nearest, delta = nearest_sample(samples, event)
+            event.update({k: nearest[k] for k in ('working', 'private')})
+            event['offset_ms'] = delta
+        result['checkpoints'].append(event)
+    (folder / 'summary.json').write_text(json.dumps(result, indent=2))
+    print(mode, 'completed', ok, 'active', active, 'mornings', days, 'laps', laps, flush=True)
+    if mode in ('smoke', 'full'):
+        print(result['timings']['total'])
+    return ok and (mode != 'full' or result['eligible'])
+
+
+def finish_route(folder, mode, ok):
+    if not all((folder / name).is_file() for name in ('frames.csv', 'events.csv', 'memory.csv')):
+        return False
+    return report(folder, mode, ok)
+
+
+def launch(release, mode):
+    if not all((release / name).is_file() for name in ('Pets.exe', 'Pets.pck')):
+        raise ValueError('Expected the release directory from prepare.py')
+    if (release / 'override.cfg').exists():
+        raise ValueError('Expected a clean export')
+    folder = Path(tempfile.mkdtemp(prefix='Pets-test-t39-')).resolve()
+    print(folder, flush=True)
+    (folder / '.pets-test').touch(exist_ok=False)
+    (folder / 'device.cfg').write_text(json.dumps({
+        'Display': dict(Mode=1, Width=1280, Height=800),
+        'Graphics': dict(Fps=60, VSync=False, Shadows=2, Blur=True)}))
+    game = folder / 'copy'
+    shutil.copytree(release, game)
+    headless = mode in ('rehearse', 'startup')
+    args = [game / 'Pets.exe']
+    if headless:
+        args += ['--headless', '--fixed-fps', '60']
+    if mode != 'startup':
+        script = game / 'route.gd'
+        shutil.copyfile(HERE / 'route.gd', script)
+        (game / 'override.cfg').write_text(
+            '[display]\nwindow/size/mode=0\nwindow/stretch/mode="viewport"\n'
+            '[autoload]\nT39="*' + script.as_posix() + '"\n'
+            '[t39]\nmode="' + mode + '"\n', encoding='utf-8')
+    else:
+        args += ['--quit-after', '300']
+    with (game / 'Pets.pck').open('rb') as pck:
+        (folder / 'pck.sha256').write_text(hashlib.file_digest(pck, 'sha256').hexdigest())
+    for attempt in range(2 if mode == 'startup' else 1):
+        log = folder / f'engine{attempt}.log'
+        command = args + ['--log-file', log, '--', '--pets-test-root=' + str(folder)]
+        timeout = {'startup': 60, 'rehearse': 150, 'smoke': 75, 'full': 3900}[mode]
+        with (folder / 'memory.csv').open('w', newline='') as stream:
+            writer = csv.writer(stream)
+            writer.writerow(['epoch_ms', 'working', 'private', 'peak'])
+            start = time.monotonic()
+            with subprocess.Popen(command, cwd=game) as process:
+                try:
+                    while process.poll() is None:
+                        if time.monotonic() - start > timeout:
+                            raise TimeoutError('T39 time limit')
+                        try:
+                            writer.writerow([time.time_ns() // 1_000_000, *sample(process)])
+                            stream.flush()
+                        except OSError:
+                            if process.poll() is None:
+                                raise
+                        time.sleep(.5)
+                finally:
+                    if process.poll() is None:
+                        process.terminate()
+        text = log.read_text(encoding='utf-8', errors='replace')
+        errors = [s for s in text.splitlines() if 'ERROR:' in s or 'T39 FAIL' in s or 'EXCEPTION' in s.upper()]
+        ok = process.returncode == 0 and not errors and 'PETS_READY' in text
+        if mode == 'startup':
+            state = json.loads((folder / 'world/world.json').read_text(encoding='utf-8-sig'))
+            ok = ok and state['Version'] == 22
+            if attempt and state != previous:
+                ok = False
+            previous = state
+            print('startup', attempt + 1, 'version', state['Version'], 'revision', state['Revision'])
+        else:
+            ok = ok and 'T39 DONE' in text
+            ok = finish_route(folder, mode, ok)
+        if not ok:
+            raise RuntimeError(f'{log}\n' + '\n'.join(errors[:5] + text.splitlines()[-7:]))
+    print('OK', mode)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('release', type=Path)
+    parser.add_argument('mode', choices=['startup', 'rehearse', 'smoke', 'full'])
+    parser.add_argument('--pc-free', action='store_true')
+    options = parser.parse_args()
+    if options.mode == 'full' and not options.pc_free:
+        parser.error('Confirm the PC is available before using --pc-free')
+    launch(options.release.resolve(), options.mode)
