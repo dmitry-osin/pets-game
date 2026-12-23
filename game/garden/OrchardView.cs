@@ -210,8 +210,7 @@ public partial class OrchardView : Node3D
         if (_orchard.Water((TreeKind)index)==WaterResult.None) return;
         var tree = _trees[index];
         tree.Water();
-        Can.Pour(tree.Base+new Vector3(0,.61f,.48f));
-        _world.Audio.PlayAt("pots/soil",tree.Base);
+        Can.Pour(tree.Base,tree.Base+new Vector3(0,.61f,.48f));
         Changed?.Invoke();
     }
 }

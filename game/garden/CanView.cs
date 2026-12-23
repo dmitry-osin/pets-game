@@ -22,8 +22,12 @@ public partial class CanView : Node3D
     private MeshInstance3D _ring = null!;
     private Vector3 _rest;
     private bool _fromDock;
+    private const float PourSeconds = 1.8f;
+    private const float TiltSeconds = .54f;
+    private const float ReturnSeconds = .54f;
     private float _age, _look, _pour;
-    private Vector3 _goal;
+    private Vector3 _goal, _soil, _pourStart;
+    private float _startAngle;
     private readonly MeshInstance3D[] _spray = new MeshInstance3D[12];
     private LeafGaze? _gaze;
 
@@ -36,14 +40,19 @@ public partial class CanView : Node3D
         return true;
     }
 
-    internal void Pour(Vector3 goal)
+    internal void Pour(Vector3 soil, Vector3 goal)
     {
         AfterSpend();
         // The spend is immediate, but even the last pour must finish on screen.
         Show();
+        _soil = soil;
+        // A new plant can be selected before the previous pour has finished.
+        _pourStart = Position + Model.Position;
+        _startAngle = Model.Rotation.Z;
         _goal = goal + new Vector3(1.13f,1.42f,.78f);
         _ring.Hide();
-        _pour = .6f;
+        _pour = PourSeconds;
+        if (_gaze != null) _look = PourSeconds + ReturnSeconds;
     }
 
     private void AfterSpend()
@@ -233,33 +242,40 @@ public partial class CanView : Node3D
         _look = 0;
     }
 
+    private void AnimatePour(float dt)
+    {
+        const float dropSeconds = .42f;
+        float previous = PourSeconds - _pour;
+        _pour = Mathf.Max(0, _pour - dt);
+        float elapsed = PourSeconds - _pour;
+        float tilt = Mathf.SmoothStep(0, TiltSeconds, Mathf.Min(elapsed, _pour));
+        bool approaching = elapsed < TiltSeconds;
+        Model.Rotation = Vector3.Back * Mathf.Lerp(approaching ? _startAngle : 0, 1.04f, tilt);
+        Model.Position = (approaching ? _pourStart : Position).Lerp(_goal, tilt) - Position;
+
+        var spout = Model.Transform * new Vector3(-.84f,.75f,0);
+        for (int i=0; i<_spray.Length; i++)
+        {
+            _spray[i].Visible = tilt>.83f;
+            float f = (elapsed/dropSeconds+i*.29f)%1;
+            _spray[i].Position = spout + new Vector3((i%3-1)*.29f*f,-1.34f*f*f,(i%4)*.045f);
+        }
+        if (previous < TiltSeconds && elapsed >= TiltSeconds)
+            World.Audio.PlayAt("pots/soil",_soil);
+        if (_pour > 0) return;
+        _ring.Visible = Selected;
+        if (Portions==0 && _gaze==null) Park();
+    }
+
     public override void _Process(double delta)
     {
         if (!Visible) return;
         _age += (float)delta;
-        if (_pour>0)
-        {
-            _pour = Mathf.Max(0,_pour-(float)delta);
-            float tilt = Mathf.SmoothStep(0,.19f,Mathf.Min(_pour,.6f-_pour));
-            Model.Rotation = Vector3.Back * (tilt*1.04f);
-            Model.Position = (_goal-Position)*tilt;
-            var spout = Model.Transform * new Vector3(-.84f,.75f,0);
-            for (int i=0; i<_spray.Length; i++)
-            {
-                _spray[i].Visible = tilt>.83f;
-                float f = (_age*3.8f+i*.29f)%1;
-                _spray[i].Position = spout + new Vector3((i%3-1)*.29f*f,-1.34f*f*f,(i%4)*.045f);
-            }
-            if (_pour==0)
-            {
-                _ring.Visible = Selected;
-                if (Portions==0 && _gaze==null) Park();
-            }
-        }
+        if (_pour>0) AnimatePour((float)delta);
         if (_gaze != null)
         {
             _look -= (float)delta;
-            float t = Mathf.SmoothStep(0,.52f,.54f-_look);
+            float t = Mathf.SmoothStep(0,.52f,ReturnSeconds-_look);
             _gaze.HomeGlance = _gaze.Track(_rest + Vector3.Up*.53f);
             Position = _rest.Lerp(BankSpot,t) + Vector3.Up * (.8f * Mathf.Sin(Mathf.Pi*t));
             if (_look <= 0 || World.Travel.InTransit || World.Pointer.CapturedId != 0)

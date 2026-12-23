@@ -124,6 +124,8 @@ func exercise(previous: Dictionary) -> void:
     move(Vector2(160,700))
     await frames(5)
     await shot("peek")
+    if DisplayServer.get_name() != "headless":
+        await check_back_covered()
     await frames(70)
     check(quilt.get_blend_shape_value(0)==0 and pillow.position.y<-.09,"peeks out")
     click(camera.unproject_position(Vector3(2,0,1.3)))
@@ -218,6 +220,8 @@ func ready_for_sleep() -> void:
     move(Vector2(160,700))
     await frames(6)
     await shot("tuck")
+    if DisplayServer.get_name() != "headless":
+        await check_back_covered()
     var chest := pet.find_child("Body02",true,false) as Node3D
     var upper_breath := 0.0
     var lower_breath := 0.0
@@ -237,3 +241,29 @@ func ready_for_sleep() -> void:
     check(lamp.get_node("Glow").light_energy>0,"night blocks light switch")
     # NightChecks twice34 exercises drag with the light off on the following day.
     await checkpoint(true)
+
+func check_back_covered() -> void:
+    # Highlight only the back, leaving the head and the quilt's yellow stars alone.
+    var marker := StandardMaterial3D.new()
+    marker.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    marker.albedo_color = Color.MAGENTA
+    var originals := {}
+    for i in range(2, 6):
+        var part := pet.find_child("Plush0"+str(i),true,false) as MeshInstance3D
+        originals[part] = part.material_override
+        part.material_override = marker
+    await process_frame
+    await RenderingServer.frame_post_draw
+    var image := root.get_texture().get_image()
+    for part in originals:
+        part.material_override = originals[part]
+    var centre := at_bed(Vector3(0,1.3,0))
+    var extent := int(centre.distance_to(at_bed(Vector3(1.7,1.3,0))))
+    var area := Rect2i(Vector2i(centre)-Vector2i.ONE*extent,Vector2i.ONE*extent*2)
+    area = area.intersection(Rect2i(Vector2i.ZERO,image.get_size()))
+    var exposed := 0
+    for y in range(area.position.y,area.end.y):
+        for x in range(area.position.x,area.end.x):
+            var c := image.get_pixel(x,y)
+            if c.r>.8 and c.g<.4 and c.b>.8: exposed += 1
+    check(area.has_area() and exposed==0,"exposed back pixels: "+str(exposed))

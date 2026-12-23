@@ -243,8 +243,8 @@ public partial class PotGarden : Node
         Render(i,result);
         StopWatching();
         _watched = i;
-        Can.Pour(_views[i].GlobalPosition+Vector3.Up*1.52f);
-        _world.Audio.PlayAt("pots/soil",_views[i].GlobalPosition);
+        var soil = _views[i].GlobalPosition;
+        Can.Pour(soil,soil+Vector3.Up*1.52f);
         if (result==WaterResult.Growth) _world.Audio.PlayAt("pots/grow",_views[i].GlobalPosition);
         Changed?.Invoke();
     }

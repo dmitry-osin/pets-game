@@ -320,10 +320,15 @@ public partial class BedView : Node3D
         _quilt.MaterialOverlay = State.Selected ? _gold : null;
         float goal = State.Covered ? 1 - Mathf.SmoothStep(.06f,.64f,wake) : _peek > .59f ? .82f : _pull;
         _fold = Mathf.MoveToward(_fold,goal,dt*2.35f);
-        _quilt.SetBlendShapeValue(0,Mathf.SmoothStep(0,1,_fold));
+        float tucked = Mathf.SmoothStep(0,1,_fold);
+        _quilt.SetBlendShapeValue(0,tucked);
+        // Arch over the back during the pull, then settle with room to breathe.
+        const float hemHeight = .55f;
+        float extraHeight = .06f * tucked + .4f * Mathf.Sin(Mathf.Pi * tucked);
+        _quilt.Scale = new(1,1 + extraHeight,1);
         // Follow the actual Nest pose, including its phase after a pause or reload.
         float breath = Mathf.Clamp((_chest.Position.Y - _restHeight + .04f)*1.5f,-.027f,.027f);
-        _quilt.Position = Vector3.Up*(breath*_fold + (State.Selected ? .085f : 0));
+        _quilt.Position = Vector3.Up*(breath*_fold - hemHeight*extraHeight + (State.Selected ? .085f : 0));
         if (!State.InBed) return;
         float peek = Mathf.SmoothStep(0,.47f,_peek)*Mathf.SmoothStep(1.38f,.9f,_peek);
         _motion.Nestle(_press*(1-.83f*peek));

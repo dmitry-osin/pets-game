@@ -162,6 +162,7 @@ func water_case() -> void:
     click(base(0))
     await frames(35)
     check(can.Portions==3 and grove.Remaining(0,0)<30 and grove.Remaining(1,0)>88,"one portion")
+    check(can.get_node("Model").rotation.z > 1, "can stays tilted while watering tree")
     await shot("pour")
     click(point(slot(0,6)))
     await frames(153)
