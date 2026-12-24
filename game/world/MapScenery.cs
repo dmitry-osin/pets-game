@@ -28,7 +28,7 @@ internal sealed class MapScenery
         if (grove != null)
         {
             Island(grove, GroveRadius.X, GroveRadius.Y);
-            var tree = new Node3D { Name = "WonderTree", Position = new(0, .2f, -2.35f), Scale = Vector3.One * 1.65f };
+            var tree = new WonderTree { Name = "WonderTree", Position = new(0, .2f, -2.35f), Scale = Vector3.One * 1.65f };
             grove.AddChild(tree);
             GroveView.Tree(tree, _toys);
             Path(new(16,-11), new(11,-10), new(8,-5));

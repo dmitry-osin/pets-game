@@ -336,6 +336,8 @@ public partial class BedView : Node3D
         // Arch over the back during the pull, then settle with room to breathe.
         const float hemHeight = .55f;
         float extraHeight = .06f * tucked + .4f * Mathf.Sin(Mathf.Pi * tucked);
+        float size = ((LeafPalette)_world.Pet).BodySize;
+        extraHeight += Mathf.Max(0,size-1)*4*tucked;
         _quilt.Scale = new(1,1 + extraHeight,1);
         // Follow the actual Nest pose, including its phase after a pause or reload.
         float breath = Mathf.Clamp((_chest.Position.Y - _restHeight + .04f)*1.5f,-.027f,.027f);

@@ -54,6 +54,11 @@ func verify_world(old: Dictionary, before: Dictionary, recovering: bool, baselin
     press("Start/Continue")
     await frames(105)
     check(!current_scene.get_node("World/Greeting").visible and AudioServer.is_bus_mute(0), "resume")
+    if !baseline:
+        var pet := current_scene.get_node("World/Target")
+        var tree := current_scene.get_node("World/Layout/Grove/Scenery/WonderTree")
+        check(pet.AgeDay==7 and is_equal_approx(pet.BodySize,1.0),"neutral imported model")
+        check(tree.Stage==2 and !tree.Lit and !tree.get_node("Star").visible,"imported fireflies")
     press("Pause/Clock")
     var saved := await saved_after(loaded.Revision)
     check(paused and saved.get("Version") == loaded.Version, "pause boundary")

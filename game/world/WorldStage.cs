@@ -26,6 +26,9 @@ public partial class WorldStage : Node3D
     internal LocationView Active { get; private set; } = null!;
     internal System.Action<FruitKind?,BallId?,FavoriteActivity?>? ReportResult;
     internal System.Action<int>? Celebrate;
+    internal int AgeDay { get; set; }
+    internal ChangeReadiness Readiness { get; set; }
+    internal Action? ChangeOffered;
     internal FruitKind FavoriteFood { get; set; } = FruitKind.Apple;
     internal Node3D Pet { get; private set; } = null!;
     internal MeadowCamera Camera { get; private set; } = null!;

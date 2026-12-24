@@ -110,6 +110,7 @@ public partial class StartScreen : CanvasLayer
         if (state.Life is { } life)
         {
             ((LeafPalette)world.Pet).SetVariant(life.Color);
+            ((LeafPalette)world.Pet).SetAge(state.Pet.Day);
             if (life.Egg != null) world.Pet.Hide();
         }
         // A fresh diorama runs ambient animation only, never the saved activities.

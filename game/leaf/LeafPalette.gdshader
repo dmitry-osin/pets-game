@@ -10,6 +10,7 @@ uniform bool feet;
 uniform bool face;
 uniform float rim_strength;
 uniform float eye_light;
+uniform float embroidery = 1.0;
 
 // Alpha selects the original artwork (0) or an override (1).
 uniform vec4 Body : source_color;
@@ -63,6 +64,12 @@ void fragment() {
         color += tint_delta(base, Belly, belly, light * 1.4);
         color += tint_delta(base, Petals, mask.g, light * 1.15);
         color += tint_delta(base, Pollen, mask.b, light * 1.4);
+        if (textured && embroidery < 1.0) {
+            vec3 fleece = mix(vec3(0.39, 0.46, 0.13), Body.rgb * 0.67, Body.a);
+            float fade = mask.a * (1.0 - embroidery);
+            color = mix(color, fleece, fade);
+            NORMAL_MAP = mix(texture(normal_map, UV).rgb, vec3(0.5, 0.5, 1.0), fade);
+        }
     }
     ALBEDO = color;
     RIM = rim_strength;

@@ -49,6 +49,7 @@ public static class LifeFlow
 public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Phase, int NightsAtImport,
     LeafColor Color, Preferences Preferences, string FirstPage, NarrationMode Narration, Volume Speech, Volume Music)
 {
+    public ChangeReadiness Readiness { get; init; }
     public bool Native { get; init; }
     public EggState? Egg { get; init; }
     public PetName Name { get; init; }
@@ -74,6 +75,7 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
     public bool CanFollow(LifeState prior)
     {
         if (prior.Phase != Phase && !LifeFlow.Allows(prior.Phase,Phase)) return false;
+        if (!Readiness.Follows(prior.Readiness)) return false;
         if (Native != prior.Native || Story != prior.Story || Color != prior.Color ||
             NightsAtImport != prior.NightsAtImport || Preferences.Activity != prior.Preferences.Activity ||
             Preferences.Food != prior.Preferences.Food || Preferences.Toy != prior.Preferences.Toy) return false;
@@ -101,7 +103,7 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
 
     internal bool Valid(WorldSnapshot world)
     {
-        if (Story != new StoryId(world.ProfileId,1) || NextGeneration != 2 || !Enum.IsDefined(Name) ||
+        if (!Readiness.Valid(world) || Story != new StoryId(world.ProfileId,1) || NextGeneration != 2 || !Enum.IsDefined(Name) ||
             !Enum.IsDefined(Color) || !Enum.IsDefined(Narration) || Speech.Percent is < 0 or > 100 ||
             Music.Percent is < 0 or > 100 || Preferences is not { Toy: BallId.Original } p ||
             !Enum.IsDefined(p.Food) || !Enum.IsDefined(p.Activity) ||

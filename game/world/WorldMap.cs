@@ -224,9 +224,30 @@ public partial class WorldMap : CanvasLayer
         _item.Position = _pet.Position + _lens.Basis * new Vector3(.1f, height + .13f * Mathf.Sin(_age * 4), 5);
     }
 
+    private void DrawButterfly()
+    {
+        float unit = _size.Y / _extent;
+        Vector2 p = Point(Location.Grove) + new Vector2(4f,-5.7f)*unit;
+        float flap = .86f+.12f*Mathf.Sin(_age*5);
+        _picture.DrawCircle(p,1.86f*unit,new Color("fff7a780"),true,-1,true);
+        for (int side=-1;side<=1;side+=2)
+        {
+            _picture.DrawSetTransform(p,side*.54f,new Vector2(side*flap,1));
+            _picture.DrawCircle(new Vector2(.53f,-.79f)*unit,.71f*unit,new Color("9b53ba"),true,-1,true);
+            _picture.DrawCircle(new Vector2(.53f,-.79f)*unit,.56f*unit,new Color("ff9cde"),true,-1,true);
+            _picture.DrawCircle(new Vector2(.82f,.24f)*unit,.5f*unit,new Color("ac7beb"),true,-1,true);
+            _picture.DrawCircle(new Vector2(.59f,-.94f)*unit,.17f*unit,Colors.White,true,-1,true);
+        }
+        _picture.DrawSetTransform(p,0,Vector2.One);
+        _picture.DrawLine(Vector2.Up*.51f*unit,Vector2.Down*.66f*unit,new Color("6c3867"),.3f*unit,true);
+        _picture.DrawCircle(new Vector2(0,-.5f)*unit,.25f*unit,new Color("6c3867"),true,-1,true);
+        _picture.DrawSetTransform(Vector2.Zero,0,Vector2.One);
+    }
+
     private void DrawDestinations()
     {
         if (_phase != Phase.Browse && _phase != Phase.Fly) return;
+        if (_world.Readiness.Ready) DrawButterfly();
         bool canReach = _item != null && !Preview.Here.Spring && _phase == Phase.Browse;
         if (Hovered == SpringIndex || canReach)
         {

@@ -25,7 +25,8 @@ public partial class GroveView : LocationView
                 Anchor(root, $"Decor{(side < 0 ? 0 : 3)+i}", new(side*(2.5f+i*.85f),0,-2.12f));
         }
         var roots = root.GetNode<CollisionShape3D>("../PlayArea/Obstacles/Roots");
-        var tree = Anchor(root, "WonderTree", roots.Position with { Y = 0 });
+        var tree = new WonderTree {Name="WonderTree",Position=roots.Position with { Y=0 }};
+        root.AddChild(tree);
         tree.AddToGroup("distance_detail");
         Tree(tree, toys);
     }
@@ -39,7 +40,7 @@ public partial class GroveView : LocationView
 
     // One silhouette shared by the map and the playable grove. Keep attachment
     // points independent of the meshes so a later art pass can replace them.
-    internal static void Tree(Node3D tree, ToySets toys)
+    internal static void Tree(WonderTree tree, ToySets toys)
     {
         var crown = Anchor(tree,"Crown",Vector3.Zero);
         const string bark = "ae6239";
@@ -79,11 +80,12 @@ public partial class GroveView : LocationView
                 new(.58f*Mathf.Sin(a),.04f,.4f*Mathf.Cos(a)), new(.49f,.16f,.14f));
             twig.Rotation = new(0,a,.13f);
         }
-        Anchor(tree,"Blossom",new(-1.85f,2.35f,.7f));
-        Anchor(tree,"Leaf",new(.12f,2.72f,1));
-        Anchor(tree,"Star",new(1.85f,2.35f,.7f));
-        var memory = Anchor(tree,"Memory",new(0,3.15f,1.28f));
+        Anchor(tree,"Blossom",new(-2.16f,1.94f,1.49f));
+        Anchor(tree,"Dew",new(.12f,2.27f,1.49f));
+        Anchor(tree,"Star",new(2.16f,1.94f,1.49f));
+        var memory = Anchor(tree,"Memory",new(0,2.83f,1.54f));
         for (int i=0; i<8; i++)
-            Anchor(memory,$"Bud{i}",new((i-3.5f)*.61f,.48f*Mathf.Sin(i*Mathf.Pi/7),0));
+            Anchor(memory,$"Bud{i}",new((i-3.5f)*.61f,.32f*Mathf.Sin(i*Mathf.Pi/7),0));
+        tree.Build(toys);
     }
 }

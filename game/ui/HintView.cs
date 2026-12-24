@@ -25,7 +25,7 @@ public partial class HintView : Control
     private double _quietAfter;
     private bool _home;
     public bool TapHint => _shown == WishKind.Tap || _shown == WishKind.Water && !_world.Water.Available;
-    public bool Inviting => TapHint || _shown is WishKind.Home or WishKind.Can;
+    public bool Inviting => TapHint || _shown is WishKind.Home or WishKind.Can or WishKind.Change;
     public string Prompt => (_bedside ?? _shown)?.ToString() ?? "";
 
     internal void Morning()
@@ -140,6 +140,10 @@ public partial class HintView : Control
         }
         switch (_shown)
         {
+            case WishKind.Change:
+                EndInvitation();
+                if (_world.Travel.Current != Location.Grove) _world.Map.Guide(new(Location.Grove));
+                return;
             case WishKind.Can:
                 EndInvitation();
                 _world.Travel.ApproachSpring(TravelSource.Hint);
@@ -242,6 +246,8 @@ public partial class HintView : Control
 
     private WishKind? Optional()
     {
+        if (_world.Readiness.Pending && !_world.Bed.State.InBed && !_world.Bed.State.Tray.Open &&
+            !_world.Album.Opened && !_world.Map.Opened && !_world.House.Choosing) return WishKind.Change;
         if (_home) return WishKind.Home;
         if (_world.Spring.Can.Home.State.Invite && !_world.Travel.AtSpring &&
             _world.Travel.Current is Location.Pots or Location.Orchard) return WishKind.Can;
@@ -270,6 +276,13 @@ public partial class HintView : Control
 
     private void ShowInvitation()
     {
+        if (_shown == WishKind.Change)
+        {
+            PlaceCloud(_camera.UnprojectPosition(_head.GlobalPosition));
+            if (_world.Readiness.Pending && _cloud.IsVisibleInTree())
+                _world.ChangeOffered?.Invoke();
+            return;
+        }
         bool can = _shown == WishKind.Can;
         bool here = TapHint && _cup?.Sink != null;
         var cottage = _world.GetNode<Node3D>("Meadow/House/Cottage");
@@ -287,6 +300,11 @@ public partial class HintView : Control
         _accepted = false;
         _interest = null;
         _age = _pulse = 0;
+        if (kind==WishKind.Change)
+        {
+            _picture.Texture = GD.Load<Texture2D>("res://ui/cocoon.svg");
+            return;
+        }
         if (kind>=WishKind.Flowers)
         {
             _activity.Considering = true;

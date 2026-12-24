@@ -161,6 +161,8 @@ register('Birth', 'egg03 houseflight03 gardenflight03 treeflight03 closeflight03
 register('Birth', 'hatch03', 3, fixture='birth03')
 register('Birth', 'intro03 morning03', fixture='birth03')
 register('Birth', 'greet03', 2)
+for name in ('age03','six03','nine03','body03','ready03','cancel03','before03','bud03','later03','spring03','field03'):
+    register('Growth',name,2 if name in ('age03','ready03','cancel03','field03') else 1,fixture=name)
 register('Birth', 'quiet03', fixture='quiet03')
 register('Picnic03', 'leaf03', fixture='carry03')
 register('Picnic03', 'picnicfull03', fixture='picnicfull03')

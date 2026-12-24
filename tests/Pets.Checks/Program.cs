@@ -2,6 +2,10 @@ using Pets.Checks;
 
 var checks = new (string Group, Action Run)[]
 {
+    ("03-04", GrowthTests.Age),
+    ("03-04", GrowthTests.Body),
+    ("03-04", GrowthTests.Ready),
+    ("03-04", GrowthTests.Bud),
     ("03-03", BirthTests.FirstMorning),
     ("03-03", BirthTests.Gestures),
     ("03-03", BirthTests.Checkpoints),

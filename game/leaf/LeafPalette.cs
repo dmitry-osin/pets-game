@@ -26,12 +26,28 @@ public partial class LeafPalette : Node3D
 
     private readonly Dictionary<(bool Textured, bool Face, bool Feet), ShaderMaterial> _materials = new();
 
+    private readonly LeafFace.Shape _baby = new("Hatchling"), _young = new("Young"), _adult = new("Adult");
+    private LeafGrowthPose? _growth;
+    private Node3D _model = null!;
+    private Vector3 _baseSize;
+    internal Rules.BodyForm Form => _growth?.Form ?? Rules.Growth.At(7).Body;
+    public float BodySize => Form.Size;
+    public int AgeDay { get; private set; } = 7;
+
     public override void _Ready()
     {
+        _model = GetNode<Node3D>("Model");
+        _baseSize = _model.Scale;
         var shader = GD.Load<Shader>("res://leaf/LeafPalette.gdshader");
         var weights = GD.Load<Texture2D>("res://leaf/palette.png");
         foreach (MeshInstance3D part in GetNode("Model").FindChildren("*", "MeshInstance3D", true, false))
         {
+            if (part.Name.ToString().StartsWith("Plush",System.StringComparison.Ordinal))
+            {
+                _baby.Bind(part);
+                _young.Bind(part);
+                _adult.Bind(part);
+            }
             for (int slot = 0; slot < part.Mesh.GetSurfaceCount(); slot++)
             {
                 var source = (StandardMaterial3D)part.Mesh.SurfaceGetMaterial(slot);
@@ -68,6 +84,30 @@ public partial class LeafPalette : Node3D
             material.SetShaderParameter("orm", source.RoughnessTexture);
         }
         return material;
+    }
+
+    internal void SetAge(int day, float reveal = 1)
+    {
+        day = System.Math.Max(day,1);
+        AgeDay = day;
+        var growth = Rules.Growth.At(day);
+        var form = growth.Magic && reveal < 1
+            ? Rules.BodyForm.Blend(Rules.Growth.At(day-1).Body,growth.Body,reveal) : growth.Body;
+        if (_growth == null)
+        {
+            _growth = new LeafGrowthPose { Name="Growth" };
+            _model.FindChild("Skeleton3D",true,false).AddChild(_growth);
+        }
+        _growth.Form = form;
+        _model.Scale = _baseSize * form.Size;
+        _growth.Active = form != Rules.Growth.At(7).Body;
+        // The middle control is the neutral day-seven mesh.
+        float baby = Mathf.Clamp((-.027f-form.Roundness)/.028f,0,1);
+        _baby.Set(baby);
+        _young.Set(Mathf.Clamp(-form.Roundness/.027f,0,1)-baby);
+        _adult.Set(Mathf.Clamp(form.Roundness/.065f,0,1));
+        foreach (var material in _materials.Values)
+            material.SetShaderParameter("embroidery",form.Pattern);
     }
 
     internal void SetVariant(Rules.LeafColor color)

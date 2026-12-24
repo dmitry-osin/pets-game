@@ -19,6 +19,11 @@ public partial class NestView : CanvasLayer
     private Transform3D _rest;
     private EggShell? _shell;
     private IntroDirector? _intro;
+    private WonderTree _tree = null!, _mapTree = null!;
+    private int _day = -1;
+    private ChangeReadiness _readiness;
+    private bool _magic;
+    private Control _mapButton = null!;
     private readonly EggGesture _gesture = new();
     private ButtonId _pressed;
     private Vector2 _origin;
@@ -50,17 +55,16 @@ public partial class NestView : CanvasLayer
         world.Map.GetNode<LeafPalette>("Diorama/Leaf").SetVariant(Life.Color);
         world.FavoriteFood = Life.Preferences.Food;
         world.Celebrate = Celebrate;
-        var tree = world.GetNode<Node3D>("Layout/Grove/Scenery/WonderTree");
-        if (session.State.Pet.Day <= 2)
-        {
-            Sapling(tree);
-            Sapling(world.Map.GetNode<Node3D>("Diorama/Grove/WonderTree"));
-        }
+        _tree = world.GetNode<WonderTree>("Layout/Grove/Scenery/WonderTree");
+        _mapTree = world.Map.GetNode<WonderTree>("Diorama/Grove/WonderTree");
+        _mapButton = _hud.GetNode<Control>("Map");
+        _readiness = Life.Readiness;
+        SyncGrowth();
         if (Life.Egg == null && Life.Phase != LifePhase.Naming) return;
         world.Pet.Visible = Life.Egg == null;
         if (Life.Egg != null)
         {
-            _shell = new(tree.GetNode<Node3D>("Nest"), Life.Color);
+            _shell = new(_tree.GetNode<Node3D>("Nest"), Life.Color);
             _ui.Accent = _shell.Accent;
         }
         Freeze();
@@ -78,11 +82,42 @@ public partial class NestView : CanvasLayer
         }
     }
 
-    private static void Sapling(Node3D tree)
+    private void SyncGrowth()
     {
-        var crown = tree.GetNode<Node3D>("Crown");
-        crown.Scale = Vector3.One*.59f;
-        crown.GetNode<Node3D>("Flowers").Hide();
+        int age = _session.State.Pet.Day;
+        bool magic = _world.Bed.Director.Magic;
+        if (_day != age || _readiness != Life.Readiness)
+        {
+            bool offered = !_readiness.Invited && Life.Readiness.Invited;
+            _day = _world.AgeDay = age;
+            _readiness = Life.Readiness;
+            var id = Life.Story;
+            int day = System.Math.Max(1,age);
+            if (!magic) ((LeafPalette)_world.Pet).SetAge(day);
+            _world.Map.GetNode<LeafPalette>("Diorama/Leaf").SetAge(day);
+            _tree.Present(id.ProfileId.ToString(),id.Generation,day,(int)Life.Color,_readiness.Ready,false);
+            _mapTree.Present(id.ProfileId.ToString(),id.Generation,day,(int)Life.Color,_readiness.Ready,false);
+            if (offered) Speak("N12");
+        }
+        _tree.Evening = _mapTree.Evening = WorldClock.PhaseAt(_world.ActiveSeconds) == DayPhase.Evening;
+        if (magic && !_magic)
+        {
+            Music = Life.Music.Gain>0 && _session.State.Audio.Master.Gain>0;
+            if (Music) EmitSignal(SignalName.Cue,"M03");
+            Speak(age switch { 3=>"N09", 6=>"N10", _=>"N11" });
+        }
+        if (!magic && _magic)
+        {
+            Music = false;
+            CurrentCue = "";
+        }
+        _magic = magic;
+        if (_readiness.Invited)
+        {
+            bool inviting = _world.Prompts.Showing == WishKind.Change;
+            _mapButton.SelfModulate = inviting ? new Color(1.45f,1.35f,.86f) : Colors.White;
+            if (!inviting && CurrentCue=="N12") CurrentCue = "";
+        }
     }
 
     private void Speak(string key, bool help = false)
@@ -143,6 +178,7 @@ public partial class NestView : CanvasLayer
     {
         _intro?.Close();
         _clock.Modulate = Colors.White;
+        _mapButton.SelfModulate = Colors.White;
         _world.Celebrate = null;
         Thaw();
         RemoveShell();
@@ -223,6 +259,7 @@ public partial class NestView : CanvasLayer
     public override void _Process(double delta)
     {
         if (_saves.Blocked) return;
+        SyncGrowth();
         float dt = (float)delta;
         _ui.Size = GetViewport().GetVisibleRect().Size;
         _ui.Age += dt;

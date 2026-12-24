@@ -64,6 +64,7 @@ public partial class LeafTravel : Node
         _motion = _pet.GetNode<LeafMotion>("Motion");
         _gaze = _pet.GetNode<LeafGaze>("Gaze");
         var rig = (Skeleton3D)_pet.GetNode("Model").FindChild("Skeleton3D", true, false);
+        _trail.Pet = (LeafPalette)_pet;
         rig.AddChild(_trail);
         SetPhysicsProcess(false);
     }

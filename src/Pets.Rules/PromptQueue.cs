@@ -2,7 +2,7 @@ using System;
 
 namespace Pets.Rules;
 
-public enum WishKind { Water, Food, Sleep, Home, Tap, Can, Ball, Belly, Flowers, Draw, Pond, Harvest, Fireflies, Splash, Garden }
+public enum WishKind { Water, Food, Sleep, Home, Tap, Can, Ball, Belly, Flowers, Draw, Pond, Harvest, Fireflies, Splash, Garden, Change }
 
 public readonly record struct Reminder(int Count, double At)
 {
@@ -25,7 +25,7 @@ public readonly record struct PromptState(double Thirst, double Hunger, Reminder
         Thirst >= 0 && Thirst <= (drank ? 300 : 60) && Hunger >= 0 && Hunger <= (ate ? 420 : 120) &&
         Water.Valid(now) && Food.Valid(now) && Sleep.Valid(now) &&
         QuietUntil >= 0 && QuietUntil <= now + 30 && TapAt >= 0 && TapAt <= now + 120 &&
-        (Showing is null ? Until == 0 : Enum.IsDefined(Showing.Value) && Until > 0 && Until <= now + 5 &&
+        (Showing is null ? Until == 0 : Showing != WishKind.Change && Enum.IsDefined(Showing.Value) && Until > 0 && Until <= now + 5 &&
             QuietUntil <= now) &&
         (Water.Count == 0 && Showing != WishKind.Water || Thirst == (drank ? 300 : 60)) &&
         (Food.Count == 0 && Showing != WishKind.Food || Hunger == (ate ? 420 : 120));
@@ -35,7 +35,9 @@ public sealed class PromptQueue(CareDay day, Energy energy, PromptState saved = 
 {
     private PromptState _state = saved;
     public Needs Needs { get; } = new(day, saved.Thirst, saved.Hunger);
-    public PromptState State => _state with { Thirst = Needs.Thirst, Hunger = Needs.Hunger };
+    // The permanent invitation receipt is saved on the story. Do not replay a transient bubble.
+    public PromptState State => (_state.Showing == WishKind.Change ? _state with { Showing=null, Until=0 } : _state)
+        with { Thirst = Needs.Thirst, Hunger = Needs.Hunger };
     public WishKind? Showing => _state.Showing;
 
     public bool Record(Serving portion, double now)

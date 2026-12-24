@@ -54,7 +54,12 @@ internal partial class TrailPose : SkeletonModifier3D
     }
 
     public Vector3 Front => GlobalPosition + _links[0].Rest + _links[0].Offset;
-    internal Vector3 Tail => GlobalPosition + _links[^1].Rest + _links[^1].Offset;
+    internal LeafPalette Pet { private get; set; } = null!;
+    internal Vector3 Tail => GlobalPosition + GroundCenter(_links[^1], Pet.Form);
+
+    // Keep trail snapshots in rig space. Only project to the current size at the boundary.
+    private Vector3 GroundCenter(Link link, BodyForm form) =>
+        (link.Center + LeafGrowthPose.ShiftFrom(_links[0].Center, link.Center, form)) * form.Size;
     public bool Suspended { get; set; }
 
     internal TrailSnapshot? Capture()
@@ -119,10 +124,12 @@ internal partial class TrailPose : SkeletonModifier3D
     internal PlayArea.Landing LandingFor(PlayArea area, Vector3? ball, bool walking = false)
     {
         System.Span<PlayArea.Obstacle> footprint = stackalloc PlayArea.Obstacle[_links.Length];
+        var form = Pet.Form;
         for (int i = 0; i < _links.Length; i++)
         {
-            var offset = _links[i].Rest + _links[i].Offset;
-            footprint[i] = new(new(offset.X, offset.Z), SegmentRadii[i]);
+            var offset = GroundCenter(_links[i], form);
+            float radius = SegmentRadii[i] * form.Size * (i == 0 ? form.Head : 1 + form.Roundness);
+            footprint[i] = new(new(offset.X, offset.Z), radius);
         }
         return area.LandingFor(footprint, ball, walking);
     }

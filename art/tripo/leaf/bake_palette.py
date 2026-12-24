@@ -81,7 +81,9 @@ def weights(coords, face, rgb):
     petals = flower * (1 - pollen)
     neck = (1 - ramp(x, -.42, -.28)) * ramp(-y, .05, .18)
     belly = np.maximum(neck, 1 - ramp(z, .40, .49)) * ramp(r - g, .038, .08) * (1 - flower)
-    body = np.stack((belly, petals, pollen, np.zeros_like(z)), axis=-1)
+    # The previously unused torso alpha softens the whole flower, including its baked shadow.
+    patch = 1 - ramp(distance, .135, .21)
+    body = np.stack((belly, petals, pollen, patch), axis=-1)
     return np.where(face[:, :, None], head, body)
 
 

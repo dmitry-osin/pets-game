@@ -21,6 +21,9 @@ public static class WorldCodec
             {
                 var property = info.Properties[i];
                 if (info.Type == typeof(Volume) && property.Name == nameof(Volume.Gain)) info.Properties.RemoveAt(i);
+                else if (info.Type == typeof(ChangeReadiness) && property.Name is nameof(ChangeReadiness.Ready)
+                    or nameof(ChangeReadiness.Pending)) info.Properties.RemoveAt(i);
+                else if (info.Type == typeof(LifeState) && property.Name == nameof(LifeState.Readiness)) continue;
                 // The first test revision of format 23 contained imported worlds only.
                 else if (info.Type == typeof(LifeState) && property.Name is nameof(LifeState.Native) or
                     nameof(LifeState.Egg) or nameof(LifeState.Name) or nameof(LifeState.Discoveries)) continue;
@@ -195,6 +198,11 @@ public static class WorldCodec
                 }
             }
             else state = root.Deserialize<WorldSnapshot>(Options);
+            // A pre-growth test world past day ten necessarily completed care to sleep.
+            if (state?.Life is { } prior && state.Pet.Day >= 10 &&
+                !root.GetProperty(nameof(WorldSnapshot.Life)).TryGetProperty(nameof(LifeState.Readiness),out _) &&
+                (state.Pet.Day > 10 || state.Ate && state.Drank))
+                state = state with { Life = prior with { Readiness = new(10,false) } };
             return state is not null && state.IsValid() ? new(ReadStatus.Success, state) : new(ReadStatus.Invalid);
         }
         catch (JsonException)

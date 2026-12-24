@@ -30,6 +30,8 @@ public partial class NightDirector : Node2D
     private ProcessModeEnum _inputMode;
     private bool _stretch, _hello;
     private float _shade;
+    public bool Magic => _world != null && _world.AgeDay > 0 && _clock.Stage == NightStage.Waking &&
+        Growth.At(_world.AgeDay).Magic;
     public double Seconds => _clock.Seconds;
     internal float WakeTime => _clock.Stage == NightStage.Waking ? (float)Seconds - 6 : 0;
 
@@ -54,6 +56,7 @@ public partial class NightDirector : Node2D
     {
         if (_clock.Stage == NightStage.Awake)
         {
+            if (_world.AgeDay>0) ((LeafPalette)_world.Pet).SetAge(_world.AgeDay);
             Hide();
             _world.Pointer.ProcessMode = _inputMode;
             _gaze.SetProcessUnhandledInput(true);
@@ -68,7 +71,17 @@ public partial class NightDirector : Node2D
             _world.Light.Moonlight(_world.ActiveSeconds,_shade,Mathf.SmoothStep(4,6,t));
             QueueRedraw();
         }
-        if (_clock.Stage == NightStage.Waking) Wake(WakeTime);
+        if (_clock.Stage == NightStage.Waking)
+        {
+            if (_world.AgeDay>0 && (!_stretch || Magic))
+                ((LeafPalette)_world.Pet).SetAge(_world.AgeDay,Mathf.SmoothStep(.06f,.72f,WakeTime));
+            if (Magic)
+            {
+                Visible = true;
+                QueueRedraw();
+            }
+            Wake(WakeTime);
+        }
     }
 
     private void Wake(float t)
@@ -97,10 +110,35 @@ public partial class NightDirector : Node2D
             + Vector3.Up*(4*u*(1-u)*(first ? .39f : .26f));
     }
 
+    private void Sparkles(float height)
+    {
+        float t = WakeTime;
+        float light = Mathf.SmoothStep(0,.27f,t)*(1-Mathf.SmoothStep(.76f,1.45f,t));
+        if (light<=0) return;
+        var center = _world.Camera.UnprojectPosition(_world.Pet.GlobalPosition+Vector3.Up*.53f);
+        for (int i=1;i<=8;i++)
+            DrawCircle(center,height*(.08f+.024f*i),new Color(1,.79f,.24f,.027f*light));
+        for (int i=0;i<19;i++)
+        {
+            float a = i*2.4f+t*.35f;
+            float radius = height*(.13f+(i%3)*.035f+.042f*t);
+            var position = center + new Vector2(1.45f*Mathf.Cos(a),Mathf.Sin(a)-t*.41f)*radius;
+            float side = height*(.012f+.006f*Mathf.Sin(9*t+i))*light;
+            DrawSetTransform(position,.25f*a,Vector2.One*side);
+            DrawColoredPolygon(Star,new Color(1,.76f,.19f,light));
+            DrawCircle(Vector2.Zero,.38f,new Color(1,1,.85f,light));
+        }
+    }
+
     public override void _Draw()
     {
         var size = GetViewportRect().Size;
         float h = size.Y;
+        if (Magic)
+        {
+            Sparkles(h);
+            return;
+        }
         var moon = new Vector2(size.X*.905f,h*(.22f + .065f*(1-_shade)));
         float r = h*.052f;
         DrawRect(new Rect2(Vector2.Zero,size),new Color(.06f,.065f,.29f,.30f*_shade));

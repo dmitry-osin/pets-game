@@ -96,6 +96,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
                     world.SyncBaskets();
                     break;
                 case NightStage.Waking:
+                    world.AgeDay = _state.Life != null ? _state.Pet.Day : 0;
                     _clock = new();
                     world.ActiveSeconds = 0;
                     world.GetNode<HintView>("Wish/View").Morning();
@@ -226,6 +227,15 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         Care = new CareDay(epoch, snapshot?.Ate ?? false, snapshot?.Drank ?? false);
         _current = world;
         world.Snapshot = Sample;
+        world.AgeDay = snapshot?.Life == null ? 0 : snapshot.Pet.Day;
+        world.Readiness = snapshot?.Life?.Readiness ?? default;
+        world.ChangeOffered = () =>
+        {
+            if (!_epochs.Accepts(epoch) || _state.Life is not { Readiness.Pending:true } life) return;
+            world.Readiness = life.Readiness.Show();
+            _state = _state with { Life = life with { Readiness = world.Readiness } };
+            SaveRequested?.Invoke(SaveReason.Result);
+        };
         bool Discover(FruitKind? food, BallId? toy, FavoriteActivity? activity)
         {
             if (!_epochs.Accepts(epoch) || Launch.Mode != EntryMode.Play || _state?.Life is not { Phase: LifePhase.Living } life ||
@@ -341,6 +351,11 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
                 // The spring shares its location. Signal order changes when the input layer rebinds.
                 hints.CompletePortion(portion,gesture);
                 if (kind.HasValue) Discover(kind,null,null);
+                if (_state.Life is { } life)
+                {
+                    world.Readiness = life.Readiness.AfterCare(_state.Pet.Day,Care);
+                    _state = _state with { Life = life with { Readiness = world.Readiness } };
+                }
                 _state = _state with { Ate = Care.Ate, Drank = Care.Drank };
                 SaveRequested?.Invoke(SaveReason.Result);
             }
@@ -369,6 +384,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             world.TreeExiting -= Detach;
             touch.Stroked -= Petting;
             world.ReportResult = null;
+            world.ChangeOffered = null;
             world.Leaving -= Leave;
             world.Entered -= Connect;
             world.Travel.Stopped -= FirstStop;

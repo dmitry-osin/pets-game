@@ -8,6 +8,30 @@ from fixtures import corrupt, read_world, orchard, overflow
 
 
 class RunnerTests(unittest.TestCase):
+    def test_growth_uses_a_copy_of_first_morning(self):
+        import json
+        from fixtures import GROWTH_DAYS, load, prepare
+        with tempfile.TemporaryDirectory() as location:
+            src = new_world('morning03', location)
+            (src / '.pets-v23').touch()
+            (src / 'world/stories').mkdir(parents=True)
+            (src / 'world/stories/page').write_bytes(b'birth')
+            state = {'Version': 23, 'Pet': {'Day': 1}, 'Prompts': {},
+                     'Life': {'Phase': 4, 'Readiness': {'Day': 0, 'Invited': False}}}
+            (src / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
+            for name, day in GROWTH_DAYS.items():
+                root = new_world(name, location)
+                prepare(root, CASES[name].fixture, lambda _: src, None)
+                data = load(root / 'world/world.json')
+                self.assertTrue((root / '.pets-v23').is_file())
+                self.assertEqual((root / 'world/stories/page').read_bytes(), b'birth')
+                self.assertEqual(data['Pet']['Day'], day)
+                self.assertEqual(data['DaysLived'], day - 1)
+                self.assertEqual(data['Life']['Readiness']['Invited'], day > 10)
+            self.assertEqual(load(src / 'world/world.json'), state)
+            with self.assertRaises(ValueError):
+                prepare(Path(location), 'age03', lambda _: src, None)
+
     def test_birth_fixture_starts_empty(self):
         from fixtures import prepare
         with tempfile.TemporaryDirectory() as location:

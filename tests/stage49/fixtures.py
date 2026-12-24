@@ -1,4 +1,4 @@
-"""Build version 22 fixtures from successful isolated runs of this same build."""
+"""Build marked test worlds from successful isolated runs of this same build."""
 import hashlib
 import json
 import shutil
@@ -105,7 +105,34 @@ def verify_import(root):
         raise ValueError('Original drawings attached to the wrong generation')
 
 
+GROWTH_DAYS = {'age03':2, 'six03':5, 'nine03':8, 'body03':1, 'ready03':10,
+               'cancel03':10, 'before03':9, 'bud03':9, 'later03':15, 'spring03':7, 'field03':10}
+
+
+def growth_copy(root, source, name):
+    """Advance only the age of a synthetic first-generation world, keeping its real birth page."""
+    if not all((p / '.pets-test').is_file() for p in (root, source)):
+        raise ValueError('Growth requires marked profiles')
+    state = load(source / 'world/world.json')
+    if not (source / '.pets-v23').is_file() or state['Version'] != 23:
+        raise ValueError('Expected an isolated version 23 world')
+    if state['Pet']['Day'] != 1 or state['Life']['Phase'] != 4:
+        raise ValueError('Expected the first morning')
+    day = GROWTH_DAYS[name]
+    (root / '.pets-v23').touch()
+    shutil.copytree(source / 'world/stories', root / 'world/stories')
+    state['Pet'].update(Day=day, Stage=1 if day<3 else 2 if day<6 else 3 if day<9 else 4)
+    state['DaysLived'] = day - 1
+    state['Prompts']['QuietUntil'] = 0
+    if day>10:
+        state['Life']['Readiness'].update(Day=10,Invited=True)
+    (root / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
+
+
 def prepare(root, fixture, seed, rehearsal):
+    if fixture in GROWTH_DAYS:
+        growth_copy(root, seed('morning03'), fixture)
+        return
     if fixture in ('birth03', 'quiet03'):
         if fixture == 'quiet03':
             legacy(root)

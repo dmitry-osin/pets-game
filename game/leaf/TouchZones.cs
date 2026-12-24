@@ -80,16 +80,18 @@ public partial class TouchZones : Node
     private Zone PickZone(Camera3D camera, Vector2 point, out int side, out int segment)
     {
         segment = 0;
+        // Retain a generous hit target even on the first morning.
+        float size = Mathf.Max(.9f,GetParent<LeafPalette>().BodySize);
         var left = Offset(_left, camera, point);
         var right = Offset(_right, camera, point);
         var head = Offset(_head, camera, point);
         side = left.LengthSquared() < right.LengthSquared() ? 1 : -1;
         var tip = side > 0 ? left : right;
-        if (tip.Length() < 0.23f || (head.Y > 0.40f && tip.Length() < 0.42f))
+        if (tip.Length() < 0.23f*size || (head.Y > 0.40f && tip.Length() < 0.42f))
             return Zone.Antenna;
         if (Offset(_nose, camera, point).Length() < 0.13f && _nose.GlobalBasis.Z.Dot(camera.GlobalBasis.Z) > 0)
             return Zone.Nose;
-        if ((head / new Vector2(0.56f, 0.47f)).LengthSquared() <= 1)
+        if ((head / (new Vector2(0.56f, 0.47f)*size)).LengthSquared() <= 1)
             return Zone.Head;
         var body = NearestSegment(camera, point, out segment);
         if (_roll > 0.5f)
