@@ -1,8 +1,9 @@
 """Blender 5.3, background only. Build an editable copy and a candidate, never the live GLB."""
 from pathlib import Path
 import tempfile
+import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Vector, kdtree
 
 repo = Path(__file__).resolve().parents[3]
 source = repo / 'art/tripo/leaf/leaf_50k.blend'
@@ -42,18 +43,46 @@ def plain_fleece(mesh, flower):
     return coords
 
 
-for i in range(1,6):
-    segment = scene.objects[f'Plush{i:02}']
+def border(mesh):
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    points = {tuple(v.co) for v in bm.verts if v.is_boundary}
+    bm.free()
+    return points
+
+
+segments = [scene.objects[f'Plush{i:02}'] for i in range(1,6)]
+centers = [sum((Vector(v) for v in part.bound_box),Vector())/8 for part in segments]
+edges = [border(part.data) for part in segments]
+# Neighboring copies already share skin weights. Give them the same growth
+# pivot too, easing back to each segment's own pivot over the next 7 cm.
+seams = kdtree.KDTree(sum(map(len, edges))//2)
+pivots = []
+for i in range(4):
+    shared = edges[i] & edges[i+1]
+    assert len(shared) == (137,130,132,118)[i]
+    pivots.append((centers[i] + centers[i+1]) * .5)
+    for position in shared:
+        seams.insert(position, i)
+seams.balance()
+
+
+for segment, center, flower in zip(segments, centers, flowers):
     assert segment.data.shape_keys is None
     basis = segment.shape_key_add(name='Basis',from_mix=False)
-    center = sum((Vector(v) for v in segment.bound_box),Vector())/8
-    plain = plain_fleece(segment.data, flowers[i-1])
+    plain = plain_fleece(segment.data, flower)
+    controls = []
+    for base, smooth in zip(basis.data, plain):
+        _, seam, distance = seams.find(base.co)
+        t = min(1, distance / .07)
+        weight = t*t*(3-2*t)
+        controls.append((base.co.lerp(smooth, weight), pivots[seam].lerp(center, weight)))
     for name, gain, length, fade in [('Hatchling',-.055,.978,1),('Young',-.027,.99,.55),('Adult',.065,1.04,0)]:
         key = segment.shape_key_add(name=name,from_mix=False)
         # Keep the underside seated. The rig controls length and leg contacts.
-        for point, base, smooth in zip(key.data, basis.data, plain):
+        for point, base, (smooth, pivot) in zip(key.data, basis.data, controls):
             p = base.co.lerp(smooth, fade)
-            delta = p - center
+            delta = p - pivot
             delta.z = max(0,delta.z)*.68
             point.co = p + delta*gain + axis * delta.dot(axis) * (length-1-gain)
         key.value = 0

@@ -179,6 +179,7 @@ for name in ('branch03', 'picture03', 'flight03', 'dew03', 'star03', 'shell03', 
              'mint03', 'amber03', 'dewmint03', 'dewamber03', 'starmint03', 'staramber03'):
     runs = 8 if name in ('shell03', 'dewcut03', 'starcut03') else 2 if name == 'flight03' else 1
     register('Change', name, runs, fixture=name)
+register('Seam', 'seams03', fixture='body03', window=True)
 register('Growth', 'postpone03', fixture='flight03')
 for name in ('roomgift03','ballgift03'):
     register('Reward', name, 2, fixture=name)
