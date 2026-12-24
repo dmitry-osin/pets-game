@@ -23,6 +23,7 @@ public partial class NestView : CanvasLayer
     private int _day = -1;
     private ChangeReadiness _readiness;
     private bool _magic;
+    private ChangeDirector _change = null!;
     private Control _mapButton = null!;
     private readonly EggGesture _gesture = new();
     private ButtonId _pressed;
@@ -60,6 +61,10 @@ public partial class NestView : CanvasLayer
         _mapButton = _hud.GetNode<Control>("Map");
         _readiness = Life.Readiness;
         SyncGrowth();
+        _change = GD.Load<PackedScene>("res://change/Change.tscn").Instantiate<ChangeDirector>();
+        AddChild(_change);
+        _change.Bind(world,session,_tree,_saves,OnCue);
+        if (_change.Active) { BeginChange(); return; }
         if (Life.Egg == null && Life.Phase != LifePhase.Naming) return;
         world.Pet.Visible = Life.Egg == null;
         if (Life.Egg != null)
@@ -138,6 +143,24 @@ public partial class NestView : CanvasLayer
         _ui.Matches = matches;
     }
 
+    private void OnCue(string cue)
+    {
+        if (cue.StartsWith('M'))
+        {
+            Music = cue.Length>1 && Life.Music.Gain>0 && _session.State.Audio.Master.Gain>0;
+            if (Music) EmitSignal(SignalName.Cue,cue);
+            CurrentCue = "";
+        }
+        else Speak(cue,cue is "N13" or "N15" or "N17" or "N18");
+    }
+
+    private void BeginChange()
+    {
+        Freeze();
+        _ui.Hide();
+        _change.Begin();
+    }
+
     private void Freeze()
     {
         _frozen = true;
@@ -204,7 +227,7 @@ public partial class NestView : CanvasLayer
         Music = false;
         _ui.Confirming = false;
         _gesture.Cancel();
-        _session.ChangeBirth(Birth.EndIntro);
+        _session.ChangeLife(Birth.EndIntro);
         Speak("N03",true);
     }
 
@@ -232,7 +255,7 @@ public partial class NestView : CanvasLayer
         if (previous < 7 && _elapsed >= 7) _player.Play("GreetingWave",.15);
         Pose(_elapsed);
         if (_elapsed < 10 || _saves.Writing) return;
-        _session.ChangeBirth(s => Birth.Hatch(s,StoryStore.BirthKey(s.Life!)));
+        _session.ChangeLife(s => Birth.Hatch(s,StoryStore.BirthKey(s.Life!)));
         _ui.Spark = 1;
         _player.Play("Idle",.15);
         RemoveShell();
@@ -244,7 +267,8 @@ public partial class NestView : CanvasLayer
         bool free = _world.Pointer.CanProcess() && !_world.Map.Opened && !_world.Travel.Moving &&
             !_world.Travel.InTransit && _world.Active == _world.Layout.Resolve(Location.Grove) &&
             _world.Pointer.PageFree && _world.Pointer.CapturedId == 0;
-        _ui.Card = free;
+        _change.InGarden(free && _readiness.Ready);
+        _ui.Card = free && !_change.Previewing;
         var arrow = _hud.GetNode<Control>("Previous");
         _ui.Morning = free && FirstMorning && arrow.IsVisibleInTree();
         if (_ui.Morning)
@@ -259,6 +283,11 @@ public partial class NestView : CanvasLayer
     public override void _Process(double delta)
     {
         if (_saves.Blocked) return;
+        if (_change.Active)
+        {
+            _change.Tick((float)delta);
+            return;
+        }
         SyncGrowth();
         float dt = (float)delta;
         _ui.Size = GetViewport().GetVisibleRect().Size;
@@ -301,7 +330,7 @@ public partial class NestView : CanvasLayer
             case ButtonId.Resume: _ui.Confirming = false; break;
             case ButtonId.Accept: EndIntro(); break;
             case ButtonId.Card when !_saves.Writing:
-                _session.ChangeBirth(Birth.OpenNames);
+                _session.ChangeLife(Birth.OpenNames);
                 if (Life.Phase == LifePhase.Naming) Freeze();
                 break;
             case ButtonId.Daisy or ButtonId.Tulip or ButtonId.Bell:
@@ -312,7 +341,7 @@ public partial class NestView : CanvasLayer
                 Speak($"N0{5+(int)id}");
                 break;
             case ButtonId.Confirm or ButtonId.Later when !_saves.Writing:
-                _session.ChangeBirth(s => Birth.FinishNaming(s,id == ButtonId.Confirm ? _ui.Candidate : null));
+                _session.ChangeLife(s => Birth.FinishNaming(s,id == ButtonId.Confirm ? _ui.Candidate : null));
                 _ui.Candidate = PetName.None;
                 CurrentCue = "";
                 Thaw();
@@ -326,6 +355,7 @@ public partial class NestView : CanvasLayer
         if (what == NotificationPaused || what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut)
         {
             _gesture.Cancel();
+            _change?.CancelPress();
             _pressed = ButtonId.None;
         }
     }
@@ -339,13 +369,26 @@ public partial class NestView : CanvasLayer
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (_change.Back(input))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (input is not InputEventMouse mouse) return;
         if (_intro != null) _controls = 3;
         if (_clock.IsVisibleInTree() && _clock.GetGlobalRect().HasPoint(mouse.Position))
         {
             _gesture.Cancel();
             _pressed = ButtonId.None;
+            _change.CancelPress();
             if (_ui.Confirming || (_intro != null && _ui.SkipAlpha < .2f)) GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (_change.Handle(mouse))
+        {
+            GetViewport().SetInputAsHandled();
+            if (_change.Active && !_frozen) BeginChange();
+            else if (Life.Phase==LifePhase.Naming && !_frozen) Freeze();
             return;
         }
         var hit = _ui.Hit(mouse.Position);
@@ -356,7 +399,7 @@ public partial class NestView : CanvasLayer
         {
             if (PointerRouter.StrokeEgg(mouse,_lens,_shell!.Egg,_gesture,ref _origin,out bool tapped) && !_saves.Writing)
             {
-                _session.ChangeBirth(Birth.Stroke);
+                _session.ChangeLife(Birth.Stroke);
                 _idle = 0;
                 _wobble = _ui.Spark = 1;
             }

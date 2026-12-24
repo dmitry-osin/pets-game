@@ -1,0 +1,232 @@
+extends "BirthChecks.gd"
+
+# Ignore real desktop hover while injecting the deterministic path, including focus changes.
+class FlightInput extends Node:
+    var scripted := false
+    func _input(e: InputEvent) -> void:
+        if e is InputEventMouseMotion and !scripted:
+            get_viewport().set_input_as_handled()
+
+var guard: FlightInput
+var scene: Node
+var flower_tree: Node
+var selected := 1
+var split := false
+var stop_at := 6
+var clock_day: float
+var cut := false
+
+func exercise(previous: Dictionary) -> void:
+    scene = nest.get_node("Change")
+    flower_tree = world.get_node("Layout/Grove/Scenery/WonderTree")
+    selected = 2 if folder.contains("-dew") else 3 if folder.contains("-star") else 1
+    split = folder.contains("-shell03-") or folder.contains("cut03-")
+    var entry := int(previous.Life.Phase)
+    if entry==4:
+        await frames(90)
+        check(flower_tree.Lit,"ready")
+        await shot("garden")
+        if folder.contains("picture03-"):
+            await finish_drawing(previous.Draft.Id)
+            return
+        if folder.contains("branch03-"):
+            await try_branches()
+            return
+        click(scene.Point(selected))
+        await flush()
+        check(nest.Phase==4 and scene.Selected==selected,"preview")
+        await shot("preview")
+        # Simulate delayed delivery of the successful write result.
+        saves.set_process(false)
+        click(scene.Point(4))
+        await frames(15)
+        check(saves.Writing and scene.Seconds==0 and !nest.Music,"wait for publication before cocoon")
+        saves.set_process(true)
+        await flush()
+        check(nest.Phase==6,"confirmed")
+        if nest.Phase!=6: return
+    else:
+        stop_at = entry+1
+        check(nest.Phase==entry and scene.Selected==selected,"restored phase")
+        if entry!=12: check(scene.Seconds<3,"resume current segment only")
+    var state := read_save()
+    clock_day=state.ActiveSeconds
+    var decision: String=state.Life.Change.Decision
+    check(state.Life.Color==previous.Life.Color and state.Life.Change.Branch==selected,"branch preserves color")
+    for phase in range(maxi(6,entry),13):
+        if nest.Phase!=phase:
+            check(false,"expected phase "+str(phase)+" got "+str(nest.Phase))
+            return
+        await flush()
+        state=read_save()
+        check(state.Life.Phase==phase and state.Life.Change.Decision==decision,"durable boundary "+str(phase))
+        check(state.ActiveSeconds==clock_day and state.Pet.Day==15,"ordinary day frozen")
+        if phase==12:
+            await flying(entry==12)
+            return
+        if phase in [8,10]:
+            await wait_touch(phase)
+        else:
+            await sequence(phase)
+        if cut: return
+
+func finish_drawing(id: String) -> void:
+    click(scene.Point(1))
+    await flush()
+    click(scene.Point(5))
+    await flush()
+    check(read_save().Draft.Id==id and scene.Selected==0,"cancel keeps drawing")
+    click(scene.Point(2))
+    await flush()
+    await shot("draft")
+    click(scene.Point(6))
+    for i in 400:
+        await process_frame
+        OS.delay_msec(6)
+        if !saves.Blocked and !saves.Writing and read_save().Draft==null: break
+    var saved:=read_save()
+    check(saved.Draft==null and saved.Catalog.Originals.has(id) and nest.Phase==4,"drawing in old album")
+    click(scene.Point(4))
+    await flush()
+    check(nest.Phase==6 and read_save().Catalog.Originals.count(id)==1,"single original")
+
+func try_branches() -> void:
+    var tip: Vector2 = scene.Point(1)
+    mouse(tip,true)
+    drag(tip+Vector2(70,0))
+    mouse(tip,false)
+    await flush()
+    check(nest.Phase==4 and scene.Selected==0,"drag is not confirmation")
+    click(tip)
+    await flush()
+    check(nest.Phase==3,"unnamed pet offered flowers before confirmation")
+    click(nest.Point(5))
+    await frames(8)
+    await flush()
+    for i in [3,2,1]:
+        click(scene.Point(i))
+        await flush()
+        click(scene.Point(i))
+        await flush()
+        check(nest.Phase==4 and scene.Selected==i,"change without committing")
+    click(scene.Point(5))
+    await flush()
+    check(scene.Selected==0 and flower_tree.Lit and pet.visible,"cancel")
+    click(scene.Point(3))
+    await flush()
+    check(nest.Phase==4 and scene.Selected==3 and read_save().Life.Change.NameOffered,"offered once")
+    await shot("hint-return")
+    var back := current_scene.get_node("WorldHud/Return") as Control
+    check(back.is_visible_in_tree() and !back.get_global_rect().grow(69*minf(scene.size.x/1100,scene.size.y/740)).has_point(scene.Point(5)),"separate cancel and travel")
+    var button: Vector2 = scene.Point(4)
+    mouse(button,true)
+    cancel_at(button)
+    mouse(button,false)
+    await flush()
+    check(nest.Phase==4 and scene.Selected==0,"right button cancels held check")
+    if nest.Phase!=4: return
+    click(scene.Point(3))
+    await flush()
+    click(scene.Point(4))
+    await flush()
+    check(nest.Phase==6 and read_save().Life.Change.Branch==3,"separate confirmation")
+
+func cancel_at(at: Vector2) -> void:
+    for down in [true,false]:
+        var event := InputEventMouseButton.new()
+        event.position=at
+        event.button_index=MOUSE_BUTTON_RIGHT
+        event.pressed=down
+        root.push_input(event,true)
+
+func sequence(phase: int) -> void:
+    var duration := 7 if phase==11 else 10
+    var paused_once := false
+    for i in 800:
+        if nest.Phase!=phase: break
+        if i==12: click(Vector2(170,340))
+        if i in [90,290,540]: await shot("phase-"+str(phase)+"-"+str(i))
+        if scene.Seconds>=3 and !paused_once:
+            paused_once=true
+            space()
+            await frames(4)
+            var held: float=scene.Seconds
+            check(paused and nest.Music,"paused with music event")
+            await frames(15)
+            check(scene.Seconds==held,"time frozen")
+            await flush()
+            space()
+            await frames(3)
+            check(!paused,"resume")
+            if split and phase==stop_at:
+                cut=true
+                return
+        if scene.Seconds>=duration-.04: check(nest.Phase==phase,"full duration")
+        await process_frame
+    print("segment ",phase," elapsed ",scene.Seconds)
+    check(nest.Phase==phase+1,"timed exit "+str(phase))
+    check(scene.Seconds>=duration-.03 or scene.Seconds<.05,"duration "+str(phase))
+    await flush()
+
+func wait_touch(phase: int) -> void:
+    check(!nest.Music,"wait silent")
+    mouse(Vector2(50,300),true)
+    mouse(scene.Point(8),false)
+    click(Vector2(140,310))
+    await frames(3610 if DisplayServer.get_name()=="headless" else 210)
+    check(nest.Phase==phase and !nest.Music,"wait without timeout")
+    await shot("wait-"+str(phase))
+    if split and phase==stop_at:
+        cut=true
+        return
+    var at: Vector2=scene.Point(8)
+    mouse(at,true)
+    cancel_at(at)
+    mouse(at,false)
+    await flush()
+    check(nest.Phase==phase,"right button cancels pending touch")
+    click(scene.Point(8))
+    await flush()
+    check(nest.Phase==phase+1,"tap "+str(phase))
+
+func move_cursor(at: Vector2) -> void:
+    var motion := InputEventMouseMotion.new()
+    motion.position=at
+    guard.scripted=true
+    root.push_input(motion,true)
+    guard.scripted=false
+
+func flying(resumed: bool) -> void:
+    await frames(30)
+    check(!scene.get_node("Metamorphosis/Chrysalis").visible,"no shell after flight or reload")
+    check(!nest.Music and flower_tree.Memories==1 and !flower_tree.Lit,"one permanent flower")
+    await shot("orbit-end")
+    if split and !resumed: return
+    guard=FlightInput.new()
+    current_scene.add_child(guard)
+    move_cursor(Vector2(-90,230))
+    await frames(60)
+    for i in 40:
+        move_cursor(Vector2(640,350)+Vector2.RIGHT.rotated(i*.14)*255)
+        await process_frame
+    move_cursor(Vector2(205,288))
+    await frames(8)
+    check(scene.TrailLength>0,"rapid movement trail")
+    await shot("follow")
+    move_cursor(scene.Point(10))
+    await frames(96)
+    check(scene.Landed,"flower landing")
+    await shot("landing")
+    click(scene.Point(8))
+    await frames(4)
+    check(scene.Waving and !scene.Boxes,"flap")
+    await frames(3600 if DisplayServer.get_name()=="headless" else 145)
+    check(!scene.Landed and nest.Phase==12 and !nest.Music,"independent flight")
+    click(scene.Point(9))
+    await frames(4)
+    check(scene.Boxes and !scene.Waving,"gift preview")
+    await shot("boxes")
+    click(scene.Point(5))
+    await flush()
+    guard.queue_free()
+    check(!scene.Boxes and nest.Phase==12 and read_save().ActiveSeconds==clock_day,"return to flight")

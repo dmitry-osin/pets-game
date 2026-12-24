@@ -29,11 +29,18 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         return new(LoadStatus.Denied);
     }
 
-    private bool AtNest => _state.Life is { Egg: not null } or { Phase: LifePhase.Naming };
+    private bool InStoryScene => _state.Life is { Egg: not null } or
+        { Phase: LifePhase.Naming or >= LifePhase.Cocoon and <= LifePhase.FreeFlight };
 
-    internal void ChangeBirth(Func<WorldSnapshot,WorldSnapshot> change)
+    internal void SaveBeforeChange()
     {
-        var before = AtNest ? _state : Sample();
+        if (_state.Life?.Phase==LifePhase.Living && _current?.Easel.CaptureDraft()!=null)
+            PublishRequested?.Invoke(FinishChoice.Book);
+    }
+
+    internal void ChangeLife(Func<WorldSnapshot,WorldSnapshot> change)
+    {
+        var before = InStoryScene ? _state : Sample();
         var next = change(before);
         if (next == before) return;
         _state = next;
@@ -50,7 +57,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     // One step per running frame. Presentation and storage keep their own clocks.
     internal void Advance(double seconds)
     {
-        if (Launch.Mode != EntryMode.Play || AtNest || _current is not { } world) return;
+        if (Launch.Mode != EntryMode.Play || InStoryScene || _current is not { } world) return;
         if (world.Bed.State.Covered)
         {
             AdvanceNight(world, seconds);
@@ -160,7 +167,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private WorldSnapshot Sample()
     {
         var world = _current ?? throw new InvalidOperationException("No stage is attached.");
-        if (AtNest) return _state;
+        if (InStoryScene) return _state;
         // The travelling pose is relative to the moving camera, never a saved landing.
         var link = world.Easel.Link;
         var cup = new CupSnapshot(world.Water.Remaining, null, world.KitchenFood.Cup.Sink!.Docked);

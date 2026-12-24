@@ -43,6 +43,40 @@ func exercise(previous: Dictionary) -> void:
     if mode=="bud03":
         await buds()
         return
+    if mode=="postpone03":
+        suite = "03-05/"+mode
+        var change:=nest_view.get_node("Change")
+        await frames(90)
+        click(change.Point(2))
+        await frames(6)
+        var picked:=await stable()
+        check(change.Selected==2 and picked.Life.Phase==4,"preview remains playable")
+        click(change.Point(5))
+        await frames(8)
+        await stable()
+        check(change.Selected==0 and tree_view.Lit,"cancel keeps readiness")
+        await map_to(0)
+        await walk()
+        await show_tray()
+        await bite()
+        await sip()
+        await pull()
+        await until_time(8)
+        await frames(60)
+        check(pet.AgeDay==16 and tree_view.Lit and !nest_view.Music,"ordinary morning after cancellation")
+        await map_to(6)
+        await frames(36)
+        var saves:=current_scene.get_node("Saves")
+        for i in 200:
+            if !saves.Writing: break
+            OS.delay_msec(4)
+            await process_frame
+        check(!saves.Writing and !saves.Blocked,"garden transition published")
+        click(change.Point(3))
+        await frames(8)
+        await stable()
+        check(change.Selected==3 and nest_view.Phase==4 and hints.Prompt!="Change","fresh preview after return")
+        return
     if mode=="later03":
         check(tree_view.Lit and !previous.Ate and !previous.Drank and day==15,"ready before breakfast")
         await map_to(0)

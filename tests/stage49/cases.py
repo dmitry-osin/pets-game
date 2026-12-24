@@ -163,6 +163,11 @@ register('Birth', 'intro03 morning03', fixture='birth03')
 register('Birth', 'greet03', 2)
 for name in ('age03','six03','nine03','body03','ready03','cancel03','before03','bud03','later03','spring03','field03'):
     register('Growth',name,2 if name in ('age03','ready03','cancel03','field03') else 1,fixture=name)
+for name in ('branch03', 'picture03', 'flight03', 'dew03', 'star03', 'shell03', 'dewcut03', 'starcut03',
+             'mint03', 'amber03', 'dewmint03', 'dewamber03', 'starmint03', 'staramber03'):
+    runs = 8 if name in ('shell03', 'dewcut03', 'starcut03') else 2 if name == 'flight03' else 1
+    register('Change', name, runs, fixture=name)
+register('Growth', 'postpone03', fixture='flight03')
 register('Birth', 'quiet03', fixture='quiet03')
 register('Picnic03', 'leaf03', fixture='carry03')
 register('Picnic03', 'picnicfull03', fixture='picnicfull03')

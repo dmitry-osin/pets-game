@@ -8,6 +8,36 @@ from fixtures import corrupt, read_world, orchard, overflow
 
 
 class RunnerTests(unittest.TestCase):
+    def test_change_palettes_keep_birth_page_consistent(self):
+        import hashlib
+        import json
+        from fixtures import load, prepare
+        with tempfile.TemporaryDirectory() as location:
+            src = new_world('morning03', location)
+            (src / '.pets-v23').touch()
+            pages = src / 'world/stories'
+            pages.mkdir(parents=True)
+            data = b'{"Birth":{"Color":0}}'
+            original = hashlib.sha256(data).hexdigest().upper()
+            (pages / (original + '.page')).write_bytes(data)
+            state = {'Version': 23, 'Pet': {'Day': 1}, 'Prompts': {},
+                     'Route': {'Origin': {'Place': 5}, 'Target': {'Place': 5}},
+                     'Life': {'Phase': 4, 'Readiness': {}, 'FirstPage': original, 'Color': 0}}
+            (src / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
+            for name in ('flight03', 'dewmint03', 'staramber03'):
+                dst = new_world(name, location)
+                prepare(dst, CASES[name].fixture, lambda _: src, None)
+                saved = load(dst / 'world/world.json')
+                life = saved['Life']
+                self.assertEqual(saved['Route']['Origin']['Place'], 6)
+                self.assertEqual(life['Color'], ('flight03', 'dewmint03', 'staramber03').index(name))
+                for ext in ('.page', '.reserve'):
+                    page = dst / 'world/stories' / (life['FirstPage'] + ext)
+                    self.assertEqual(hashlib.sha256(page.read_bytes()).hexdigest().upper(), life['FirstPage'])
+                    self.assertEqual(load(page)['Birth']['Color'], life['Color'])
+            self.assertEqual(load(src / 'world/world.json'), state)
+            self.assertEqual((pages / (original + '.page')).read_bytes(), data)
+
     def test_growth_uses_a_copy_of_first_morning(self):
         import json
         from fixtures import GROWTH_DAYS, load, prepare

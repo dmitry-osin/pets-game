@@ -129,7 +129,48 @@ def growth_copy(root, source, name):
     (root / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
 
 
+def change_copy(root, source, name):
+    growth_copy(root, source, 'later03')
+    path = root / 'world/world.json'
+    state = load(path)
+    state['Route']['Origin']['Place'] = state['Route']['Target']['Place'] = 6
+    state['Trail'] = None
+    if name not in ('branch03', 'picture03'):
+        # Keep the synthetic birth page consistent with the chosen test palette.
+        color = 1 if 'mint' in name else 2 if 'amber' in name else 0
+        life = state['Life']
+        pages = root / 'world/stories'
+        birth = load(pages / (life['FirstPage'] + '.page'))
+        birth['Birth']['Color'] = life['Color'] = color
+        data = json.dumps(birth, separators=(',', ':')).encode()
+        key = hashlib.sha256(data).hexdigest().upper()
+        for suffix in ('.page', '.reserve'):
+            (pages / (key + suffix)).write_bytes(data)
+        life['FirstPage'] = key
+        if 'amber' in name:
+            state['ActiveSeconds'] = 670
+    if name == 'branch03':
+        state['Life']['Name'] = 0
+        state['Route']['ReturnPath'] = [dict(Place=5, Spring=False)]
+    path.write_text(json.dumps(state), encoding='utf-8')
+
+
 def prepare(root, fixture, seed, rehearsal):
+    if fixture in ('branch03', 'picture03', 'flight03', 'dew03', 'star03', 'shell03', 'dewcut03', 'starcut03',
+                   'mint03', 'amber03', 'dewmint03', 'dewamber03', 'starmint03', 'staramber03'):
+        change_copy(root, seed('morning03'), fixture)
+        if fixture == 'picture03':
+            art = seed('art37')
+            draft = read_world(art)['Draft']
+            path = root / 'world/world.json'
+            state = load(path)
+            state['Draft'] = dict(draft, AtEasel=False)
+            (root / 'world/art').mkdir(exist_ok=True)
+            for ext in ('.draft', '.backup'):
+                filename = uuid.UUID(draft['Id']).hex + ext
+                shutil.copyfile(art / 'world/art' / filename, root / 'world/art' / filename)
+            path.write_text(json.dumps(state), encoding='utf-8')
+        return
     if fixture in GROWTH_DAYS:
         growth_copy(root, seed('morning03'), fixture)
         return
