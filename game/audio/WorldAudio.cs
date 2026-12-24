@@ -33,6 +33,7 @@ public partial class WorldAudio : Node
         or WorldMode.Close or WorldMode.Basket or WorldMode.Easel or WorldMode.Spring;
     private float _dawn;
     private bool _dawnSong;
+    internal bool Narrating { get; set; }
     internal float Detail => _mix.Background*_duck;
     internal float Outdoors => _mix.Place==Location.Meadow ? Detail*TravelGain : 0;
     internal float Insects => _mix.Insects;
@@ -208,7 +209,7 @@ public partial class WorldAudio : Node
         if (!paused)
         {
             _time += delta;
-            _duck = Mathf.MoveToward(_duck,_voice.Speaking ? .58f : 1,dt*3);
+            _duck = Mathf.MoveToward(_duck,Narrating ? .42f : _voice.Speaking ? .58f : 1,dt*3);
             var mode = TitlePhase.HasValue ? WorldMode.Start : _world.CurrentMode;
             if (mode==WorldMode.Location && _world.Active.Food?.Serving==true) mode = WorldMode.Care;
             Apply(SoundContext.Mix(_world.Travel.Current,TitlePhase ?? WorldClock.PhaseAt(_world.ActiveSeconds),mode));

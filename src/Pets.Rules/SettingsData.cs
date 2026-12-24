@@ -6,6 +6,8 @@ namespace Pets.Rules;
 
 public sealed record SettingsData(AudioLevels Audio)
 {
+    // Stored in the world. Device settings and legacy profiles never gain these fields.
+    [JsonIgnore] public EventLevels? Events { get; init; }
     public DisplayChoice Display { get; init; } = DisplayChoice.Desktop;
     public GraphicsOptions Graphics { get; init; } = GraphicsOptions.Defaults;
 

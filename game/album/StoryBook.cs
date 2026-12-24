@@ -46,6 +46,10 @@ public partial class StoryBook : Control
     public int Mode {get; private set;}
     public int Action=>Photo?.Action ?? -1;
     public bool Playing=>_player?.Playing==true;
+    internal void HoldGreeting(float seconds)
+    {
+        if(Action==0) _player?.HoldForVoice(seconds);
+    }
     public bool Loading=>_loading!=null || _pictures!=null;
     public long Generation=>_volume?.Story.Generation ?? 0;
     internal Texture2D? Treat { get; private set; }

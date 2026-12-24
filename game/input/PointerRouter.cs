@@ -75,9 +75,12 @@ public partial class PointerRouter : Node
         {
             origin = input.Position;
             gesture.Press(hit);
-            tapped = hit;
         }
-        else if (input.IsActionReleased("primary") || input.IsCanceled()) gesture.Cancel();
+        else if (input.IsActionReleased("primary") || input.IsCanceled())
+        {
+            tapped=hit && gesture.Pressed && !input.IsCanceled();
+            gesture.Cancel();
+        }
         else if (input is InputEventMouseMotion motion && motion.ButtonMask.HasFlag(MouseButtonMask.Left))
         {
             var size = lens.GetViewport().GetVisibleRect().Size;
@@ -434,6 +437,8 @@ public partial class PointerRouter : Node
             Cup?.Sink is { Running: true } sink && sink.AtDock(point))
             sink.Splash();
         bool carrying = _gesture.Carrying;
+        if(released && WideView && owner.Kind==TargetKind.Leaf && !Choosing && !Bed.Busy && _gesture.ShortLift(now))
+            _spring.World.MissedLesson?.Invoke("H07");
         CurrentIntent = _gesture.Advance(now, _press.DistanceTo(point) * _scale, released);
         if (Flies.Held)
         {
@@ -748,6 +753,7 @@ public partial class PointerRouter : Node
             _feeding?.BeforeLift();
             CancelChoice();
             _carry.Lift();
+            _spring.World.Learned?.Invoke("H07",InputMethod.Drag);
             Bed.Leave(lift: true);
         }
 

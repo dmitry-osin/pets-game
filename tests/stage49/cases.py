@@ -57,6 +57,7 @@ register('Story', 'cloudbook03', fixture='replay03')
 register('Story', 'finalbook03', fixture='finalbook03')
 register('Story', 'replay03', fixture='replay03')
 register('Story', 'legacybook03', 2, fixture='import03')
+register('Story', 'legacybook03-voice', 2, fixture='spokenbook03')
 register('Succession', 'next03', 4, fixture='next03')
 register('Succession', 'visit03', 2, fixture='visit03')
 for name in ('crown03','buds8','buds9','buds16','buds17'):
@@ -187,6 +188,9 @@ for name in ('rainbow03','floral03','stars03'):
     register('Growth', name, fixture=name)
 for name in ('place03', 'limit03'):
     register('Decor', name, 2, fixture=name)
+register('Audio03', 'speech03', 2, fixture='birth03')
+register('Audio03', 'music03', fixture='birth03')
+register('Growth', 'invite03', fixture='cancel03')
 register('Birth', 'quiet03', fixture='quiet03')
 register('Picnic03', 'leaf03', fixture='carry03')
 register('Picnic03', 'picnicfull03', fixture='picnicfull03')

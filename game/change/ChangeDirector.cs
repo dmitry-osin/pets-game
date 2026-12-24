@@ -18,7 +18,8 @@ public partial class ChangeDirector : Control
     private LifePhase _shown;
     private BranchChoice Branch => Life.Change?.Branch ?? BranchChoice.None;
     private Guid? _keep;
-    private bool _canPick,_hinted;
+    private bool _canPick,_hinted,_adviseBranch;
+    internal bool Steered=>_stage?.Flight.Steered==true;
     private RewardView? _rewards;
     private CollectionView _collection=null!;
     private DecorEditor _garden=null!;
@@ -76,6 +77,11 @@ public partial class ChangeDirector : Control
         Visible=Previewing;
         if (Visible)
         {
+            if(_adviseBranch)
+            {
+                _adviseBranch=false;
+                _cue("N13");
+            }
             if (Draft && _picture==null && _world.Easel.Actions>0)
                 _picture=_world.Easel.GetNode<CanvasView>("Canvas").Preview();
             if (!Draft) _picture=null;
@@ -135,9 +141,9 @@ public partial class ChangeDirector : Control
         {
             string key=_shown switch
             {
-                LifePhase.Cocoon when Seconds>7=>"N14",
+                LifePhase.Cocoon when Seconds>6.8=>"N14",
                 LifePhase.WaitShell when Seconds>3=>"N15",
-                LifePhase.Reveal when Seconds>8=>"N16",
+                LifePhase.Reveal when Seconds>7.3=>"N16",
                 LifePhase.WaitFlight when Seconds>3=>"N17",
                 _=>""
             };
@@ -268,7 +274,7 @@ public partial class ChangeDirector : Control
         var branch=id==BackButton ? BranchChoice.None : (BranchChoice)id;
         bool first=Life.Change==null;
         _session.ChangeLife(s=>Transformation.Preview(s,story,branch));
-        if (first && Life.Phase==LifePhase.Living) _cue("N13");
+        if (first && Life.Change!=null) _adviseBranch=true;
         if (Life.Phase==LifePhase.Naming) { _canPick=false; Hide(); }
     }
 

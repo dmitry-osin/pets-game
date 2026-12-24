@@ -48,6 +48,7 @@ func next_egg(old: Dictionary) -> void:
         if !phase(19): return
         check(read_save().Life.Story.Generation == 2 and !pet.visible, "next egg committed before dust")
         await frames(125)
+        check(nest.MusicCue=="M09","egg dust music")
         await shot("dust")
         return
     var state := read_save()
@@ -90,6 +91,7 @@ func next_egg(old: Dictionary) -> void:
         await flush()
         await rebind()
         if !phase(3): return
+        check(nest.CurrentCue=="N05","naming help after generation refresh")
         var born := read_save()
         check(born.Can.Site==0 and born.Garden.First.Kind==0 and born.Orchard.Apples[0]==0
             and born.Basket.Counts[0]=="0" and born.Basket.Counts[12]=="3","new supplies only on birth")

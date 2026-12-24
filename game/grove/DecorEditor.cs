@@ -27,6 +27,8 @@ internal sealed class DecorEditor
     private Vector3 _offset;
     private float _remaining;
     internal bool Editing { get; private set; }
+    internal Action<string,InputMethod>? Learned;
+    internal bool Replacing => HasSelection && _from<0 && GardenLayout.Full(_book,_kind);
     internal bool HasSelection => _kind!=default;
     internal int Hover => _hover;
 
@@ -185,6 +187,7 @@ internal sealed class DecorEditor
         {
             int spot=Target(at);
             if(spot>=0) g=GardenLayout.Put(g,_kind,_from,spot);
+            if(g!=_book) Learned?.Invoke(Replacing ? "H13" : "H12",_drag ? InputMethod.Drag : InputMethod.Click);
             Clear();
         }
         else if(id==down && id==41 && _from>=0) { g=GardenLayout.Remove(g,_from); Clear(); }

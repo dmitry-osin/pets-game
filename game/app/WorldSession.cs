@@ -135,10 +135,20 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         director.Present();
     }
 
-    internal void ChangeAudio(AudioLevels audio)
+    internal void RememberHelp(Guidance value)
+    {
+        if(_state.Life is not {} life || value==life.Guidance || !Launch.CanSave) return;
+        _state=_state with { Life=life with { Guidance=value } };
+        SaveRequested?.Invoke(SaveReason.Burst);
+    }
+
+    internal void ChangeAudio(SettingsData settings)
     {
         if (Launch.Mode is EntryMode.Replay or EntryMode.Error) return;
-        _state = _state with { Audio = audio };
+        var life=_state.Life;
+        if(life!=null && settings.Events is {} events)
+            life=life with { Speech=events.Speech,Music=events.Music,Narration=events.Mode };
+        _state = _state with { Audio = settings.Audio, Life=life };
         AudioPending = true;
         SaveRequested?.Invoke(SaveReason.Burst);
     }

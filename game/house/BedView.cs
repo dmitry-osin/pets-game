@@ -163,7 +163,7 @@ public partial class BedView : Node3D
             var edge = _world.Camera.UnprojectPosition(ToGlobal(new(.72f,1,0)));
             var to = _world.Camera.UnprojectPosition(Nest + Vector3.Up*.6f);
             _pull = Mathf.Clamp((point-edge).Dot(to-edge)/(to-edge).LengthSquared(),0,1);
-            if (released) Cover(onPet || (_pull >= .5f && OnBed(point)));
+            if (released) Cover(onPet || (_pull >= .5f && OnBed(point)),InputMethod.Drag);
             return;
         }
         if (!released || moved || Pick(point) != owner) return;
@@ -184,8 +184,9 @@ public partial class BedView : Node3D
         Changed?.Invoke();
     }
 
-    internal void Cover(bool onPet)
+    internal void Cover(bool onPet,InputMethod method=InputMethod.Click)
     {
+        if(!onPet && _pull>.15f && Care.Ate && Care.Drank) _world.MissedLesson?.Invoke("H10");
         _pull = 0;
         var result = _bed.Release(onPet, Care.Ate, Care.Drank);
         if (result != BedResult.None) _world.Audio.PlayAt("bedroom/quilt",Nest);
@@ -197,6 +198,7 @@ public partial class BedView : Node3D
         }
         if (result == BedResult.SleepRequested)
         {
+            _world.Learned?.Invoke("H10",method);
             Table.Close();
             StopWatching();
             Director.Resume(_world, State.Stage);

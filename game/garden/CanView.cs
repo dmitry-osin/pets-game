@@ -222,8 +222,10 @@ public partial class CanView : Node3D
 
     internal void Drop(Vector2 at)
     {
-        if (_spring.AtDock(at)) { _spring.Install(); return; }
+        if (_spring.AtDock(at)) { _spring.Install(InputMethod.Drag); return; }
         var camera = World.Camera;
+        if(_spring.Open && at.DistanceTo(camera.UnprojectPosition(_spring.Dock))<GetViewport().GetVisibleRect().Size.Y*.18f)
+            World.MissedLesson?.Invoke("H05");
         var hit = new Plane(Vector3.Up, 0).IntersectsRay(camera.ProjectRayOrigin(at), camera.ProjectRayNormal(at));
         if (hit is { } point) Place(point);
         else Select(false);

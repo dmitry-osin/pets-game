@@ -49,6 +49,7 @@ public static class LifeFlow
 public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Phase, int NightsAtImport,
     LeafColor Color, Preferences Preferences, string FirstPage, NarrationMode Narration, Volume Speech, Volume Music)
 {
+    public Guidance Guidance { get; init; }=new();
     public BookShelf? Shelf { get; init; }
     public StoryJournal? Journal { get; init; }
     public VisitorsBook? Visitors { get; init; }
@@ -113,6 +114,7 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
         if (Story.ProfileId!=world.ProfileId || Story.Generation is <1 or >=long.MaxValue ||
             NextGeneration!=Story.Generation+1 || !Enum.IsDefined(Phase) ||
             (Rewards==null ? Story.Generation!=1 || Phase>=LifePhase.Boxes : !Rewards.Valid(this))) return false;
+        if (Guidance==null || !Guidance.Valid()) return false;
         if (Shelf!=null && !Shelf.Valid(Story.Generation)) return false;
         if (Journal!=null && (Egg!=null || !Journal.Valid(Story,Color,world.Catalog))) return false;
         if (Visitors != null && !Visitors.Valid(this)) return false;

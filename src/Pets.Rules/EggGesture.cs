@@ -4,6 +4,7 @@ public sealed class EggGesture
 {
     private enum Phase { Free, Pressed, Consumed }
     private Phase _phase;
+    public bool Pressed=>_phase==Phase.Pressed;
     public void Press(bool inside)
     {
         if (_phase == Phase.Free) _phase = inside ? Phase.Pressed : Phase.Consumed;

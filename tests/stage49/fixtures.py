@@ -77,6 +77,9 @@ def generation_copy(root, source, name):
                      Peeled=False, Position=dict(X=x, Z=1.6))
                 for kind, left, x in [(12, 3, -2.7), (0, 3, 2.7)]]
         (root / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
+    if name == 'spokenbook03':
+        state['Audio']['Master']['Muted'] = False
+        (root / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
     if name == 'guard03':
         state['Version'] = 24
         (root / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
@@ -310,7 +313,7 @@ def prepare(root, fixture, seed, rehearsal):
             legacy(root)
         (root / '.pets-v23').touch()
         return
-    if fixture in ('base03', 'import03', 'store03', 'guard03') + GROVE_FIXTURES:
+    if fixture in ('base03', 'import03', 'store03', 'guard03', 'spokenbook03') + GROVE_FIXTURES:
         generation_copy(root, seed('trip49'), fixture)
         return
     if not fixture:

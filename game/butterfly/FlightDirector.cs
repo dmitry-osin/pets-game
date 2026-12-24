@@ -13,6 +13,7 @@ internal sealed class FlightDirector
     private float _idle, _flap;
     private int _flower=-1;
     internal bool Landed { get; private set; }
+    internal bool Steered { get; private set; }
     internal float Speed { get; private set; }
     internal float Wave => _flap;
     internal Vector3 Home => _center + new Vector3(0,1.58f,3.8f);
@@ -44,6 +45,7 @@ internal sealed class FlightDirector
     {
         if (!new Rect2(Vector2.Zero,size).HasPoint(cursor)) { Leave(); return; }
         if (_cursor.DistanceSquaredTo(cursor)<1) return;
+        Steered=true;
         _cursor=cursor;
         _idle=0;
         _flower=-1;

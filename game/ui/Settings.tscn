@@ -129,6 +129,46 @@ offset_top = 357.0
 offset_right = 759.0
 offset_bottom = 435.0
 
+[node name="Speech" parent="." instance=ExtResource("row")]
+visible = false
+
+[node name="Music" parent="." instance=ExtResource("row")]
+visible = false
+
+[node name="Modes" type="HBoxContainer" parent="."]
+visible = false
+offset_left = 83.0
+offset_top = 402.0
+offset_right = 745.0
+offset_bottom = 446.0
+theme = SubResource("Choices")
+theme_override_constants/separation = 7
+
+[node name="Off" type="Button" parent="Modes"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.24
+focus_mode = 0
+toggle_mode = true
+text = "Без сопровождения"
+theme_override_font_sizes/font_size = 20
+
+[node name="Minimal" type="Button" parent="Modes"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "Минимальный"
+theme_override_font_sizes/font_size = 20
+
+[node name="Moderate" type="Button" parent="Modes"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "Умеренный"
+theme_override_font_sizes/font_size = 20
+
 [node name="Reset" type="Button" parent="."]
 offset_left = 490.0
 offset_top = 454.0

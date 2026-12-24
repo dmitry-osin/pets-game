@@ -49,6 +49,7 @@ func exercise(previous: Dictionary) -> void:
         await flush()
         await frames(45)
         if !phase(14): return
+        check(nest.MusicCue=="M08","music after grant")
         state=read_save()
         check(state.Life.Rewards.Grants.size()==count+1 and state.Life.Rewards.Grants[-1].Box==2,"one choice")
         if direct or count==8: check(state.Life.Rewards.Grants[-1].Item==9,"fairy flower")

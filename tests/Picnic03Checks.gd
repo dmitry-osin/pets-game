@@ -106,6 +106,14 @@ func exercise(previous: Dictionary) -> void:
     check(!expected.Preferences.FoodDiscovered and discovery!=expected.Discoveries.Food and discovery.length()==36,"first favorite bite")
     expected.Preferences.FoodDiscovered = true
     expected.Discoveries.Food = discovery
+    var journal: Dictionary=result.Life.Journal
+    check(expected.Journal==null and journal.Story==expected.Story and journal.Works.is_empty(),"picnic journal owner")
+    check(journal.Frames.size()==3 and snack.Life.Journal.Frames==journal.Frames.slice(0,1),"first bite retained")
+    check(journal.Frames[0].Id==discovery and (int(journal.Frames[0].Marks)&(1<<24))!=0,"discovery recorded with apple")
+    for i in journal.Frames.size():
+        var frame: Dictionary=journal.Frames[i]
+        check(i<3 and frame.Action==[18,6,20][i] and frame.Place.Place==6 and frame.Day==7 and frame.Number==i+1,"picnic memory "+str(i))
+    expected.Journal=journal
     check(result.Life==expected and result.Can==previous.Can and result.Ball==previous.Ball,"identity and local toys")
 
 func carry_leaf(grove: Node) -> void:

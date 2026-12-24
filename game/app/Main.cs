@@ -46,6 +46,7 @@ public partial class Main : Node3D
         var root = _root;
 
         var display = new Windows.DisplayController(GetWindow(), _settings);
+        _settings.BindEvents(opened.State?.Life);
         Sound.Bind(_settings, display);
         _session = new WorldSession(Hand, display) { Art = opened.Store?.Art, Stories = opened.Store?.Stories };
         var mode = _session.Launch.Select(opened.Status, opened.State?.Mode == MeadowMode.Greeting);
@@ -59,6 +60,7 @@ public partial class Main : Node3D
         _session.Initialize(opened.State, _settings.Data);
         if (mode == EntryMode.New) world.PrepareOverviews(_session.State);
         _settings.AudioChanged += _session.ChangeAudio;
+        _settings.AudioChanged += ApplyEventAudio;
         if (root != null) _saves.Bind(_session, opened);
         if (_saves.LoadFailed) return;
         if (GetTree().CurrentScene != this)
@@ -152,6 +154,8 @@ public partial class Main : Node3D
         }
     }
 
+    private void ApplyEventAudio(SettingsData settings)=>_nest?.ApplyEventAudio(settings);
+
     internal void RefreshGeneration(NestView source)
     {
         if (source != _nest || !IsInsideTree() || _session.Launch.Mode != EntryMode.Play) return;
@@ -159,6 +163,7 @@ public partial class Main : Node3D
         RemoveChild(source);
         source.QueueFree();
         BindNest(_session.Replace(generation:true),creating:false);
+        if(_session.State.Life?.Phase==LifePhase.Naming) _nest!.NewbornNames();
     }
 
     private void ReturnToStart()
@@ -178,6 +183,7 @@ public partial class Main : Node3D
     {
         if (_session == null) return;
         _settings.AudioChanged -= _session.ChangeAudio;
+        _settings.AudioChanged -= ApplyEventAudio;
         _start.Chosen -= Choose;
         _saves.StartReady -= ReturnToStart;
         _session.Finish();

@@ -141,7 +141,7 @@ func exercise(previous: Dictionary) -> void:
     if fed.is_empty(): return
     check(fed.Life.Readiness.Day==(10 if day>=10 else 0) and !fed.Life.Readiness.Invited,"care transaction")
     check(tree_view.Lit==(day>=10) and hints.Prompt!="Change","no bedside interruption")
-    if mode=="cancel03":
+    if mode in ["cancel03","invite03"]:
         click(camera.unproject_position(Vector3(2,0,1.3)))
         await frames(45)
         await change_invitation(day)
@@ -162,6 +162,7 @@ func exercise(previous: Dictionary) -> void:
     await until_time(6.39)
     var magic := day in [2,5,8]
     check(night.Magic==magic and nest_view.Music==magic and pet.AgeDay==day+1,"wake type")
+    check(nest_view.MusicCue==("M03" if magic else ""),"only magic wake scored")
     if magic: check(nest_view.CurrentCue=={2:"N09",5:"N10",8:"N11"}[day],"growth narration")
     await shot("stretch")
     key(KEY_SPACE)
@@ -175,6 +176,8 @@ func exercise(previous: Dictionary) -> void:
     if mode in ["age03","ready03"]: return
     key(KEY_SPACE)
     await until_time(8)
+    if magic:
+        check(nest_view.CurrentCue=={2:"N09",5:"N10",8:"N11"}[day],"do not cut off the last word on wake")
     await frames(35)
     check(!nest_view.Music and !night.Magic and !tree_view.Lit and pet.position.y<.03,"normal morning")
     if magic: check(pet.BodySize>held,"smooth reveal")
@@ -211,6 +214,14 @@ func change_invitation(day: int) -> void:
     await shot("invite")
     var saved := await stable()
     check(saved.Life.Readiness.Invited and saved.Life.Readiness.Day==10,"one receipt")
+    if mode=="invite03":
+        check(nest_view.CurrentCue=="N12","tree narration starts")
+        for i in 310:
+            if hints.Prompt!="Change": break
+            await process_frame
+        await frames(3)
+        check(hints.Prompt!="Change" and nest_view.CurrentCue=="N12","speech allowed past invitation timeout")
+        return
     click(cloud.get_global_rect().get_center())
     await travel(6)
     check(route.Current==6 and tree_view.Lit and hints.Prompt!="Change","garden without transformation")

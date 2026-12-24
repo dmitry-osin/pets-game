@@ -103,6 +103,7 @@ func try_branches() -> void:
     click(nest.Point(5))
     await frames(8)
     await flush()
+    check(nest.CurrentCue=="N13","branch advice after declining name")
     for i in [3,2,1]:
         click(scene.Point(i))
         await flush()
@@ -142,8 +143,13 @@ func cancel_at(at: Vector2) -> void:
 func sequence(phase: int) -> void:
     var duration := 7 if phase==11 else 10
     var paused_once := false
+    var voiced := false
     for i in 800:
         if nest.Phase!=phase: break
+        if phase in [6,9] and !voiced and nest.CurrentCue==("N14" if phase==6 else "N16"):
+            voiced=true
+            var line:=load("res://audio/narration/"+nest.CurrentCue+".wav") as AudioStream
+            check(scene.Seconds+line.get_length()+.1<duration,"narration fits phase "+str(phase))
         if i==12: click(Vector2(170,340))
         if i in [90,290,540]: await shot("phase-"+str(phase)+"-"+str(i))
         if scene.Seconds>=3 and !paused_once:
@@ -152,6 +158,7 @@ func sequence(phase: int) -> void:
             await frames(4)
             var held: float=scene.Seconds
             check(paused and nest.Music,"paused with music event")
+            check(nest.MusicCue=={6:"M04",7:"M05",9:"M06",11:"M07"}[phase],"score for phase "+str(phase))
             await frames(15)
             check(scene.Seconds==held,"time frozen")
             await flush()
@@ -164,6 +171,7 @@ func sequence(phase: int) -> void:
         if scene.Seconds>=duration-.04: check(nest.Phase==phase,"full duration")
         await process_frame
     print("segment ",phase," elapsed ",scene.Seconds)
+    if phase in [6,9]: check(voiced,"narrated phase "+str(phase))
     check(nest.Phase==phase+1,"timed exit "+str(phase))
     check(scene.Seconds>=duration-.03 or scene.Seconds<.05,"duration "+str(phase))
     await flush()
@@ -205,13 +213,17 @@ func flying(resumed: bool) -> void:
     guard=FlightInput.new()
     current_scene.add_child(guard)
     move_cursor(Vector2(-90,230))
-    await frames(60)
+    if !resumed and folder.contains("-flight03-") and DisplayServer.get_name()=="headless":
+        await frames(222)
+        check(nest.CurrentCue=="H11","autopilot does not teach manual flight")
+    else: await frames(60)
     for i in 40:
         move_cursor(Vector2(640,350)+Vector2.RIGHT.rotated(i*.14)*255)
         await process_frame
     move_cursor(Vector2(205,288))
     await frames(8)
     check(scene.TrailLength>0,"rapid movement trail")
+    check(nest.CurrentCue!="H11","manual movement dismisses flight advice")
     await shot("follow")
     move_cursor(scene.Point(10))
     await frames(96)

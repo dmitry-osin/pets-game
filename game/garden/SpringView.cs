@@ -132,14 +132,16 @@ public partial class SpringView : Node3D
         _arrival.Position = new(point.Place == Location.Pots ? -3.64f : 3.64f, .83f, 3.8f);
     }
 
-    internal void Install()
+    internal void Install(InputMethod method=InputMethod.Click)
     {
         if (!Open || !Can.Visible) return;
         Can.Home.Dock(true);
+        World.Learned?.Invoke("H05",method);
         if (_diverted)
         {
             _diverted = false;
             _fill.Start(Vessel.WateringCan, Can.Portions);
+            if(Running) World.Learned?.Invoke("H06",InputMethod.Click);
         }
         Can.Arrive(World.Travel.State.Origin);
         World.Audio.PlayAt("land", Dock);
@@ -171,7 +173,11 @@ public partial class SpringView : Node3D
         {
             Can.Select(false);
             _fill.Start(Vessel.WateringCan, Can.Portions);
-            if (Running) World.Audio.PlayAt("fill", _leaf.GlobalPosition);
+            if (Running)
+            {
+                World.Learned?.Invoke("H06",InputMethod.Click);
+                World.Audio.PlayAt("fill", _leaf.GlobalPosition);
+            }
         }
     }
 

@@ -67,6 +67,9 @@ public partial class WorldStage : Node3D
             return Bed.State.InBed && current == Occupation.Normal ? Occupation.Rest : current;
         }
     }
+    internal HintView Hints => _hints;
+    internal System.Action<string,InputMethod>? Learned;
+    internal System.Action<string>? MissedLesson;
     internal SkillMemory Skills => _hints.Memory;
     private HintView _hints = null!;
     internal Album Album { get; private set; } = null!;

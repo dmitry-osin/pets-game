@@ -2,6 +2,10 @@ using Pets.Checks;
 
 var checks = new (string Group, Action Run)[]
 {
+    ("03-09", NarrationTests.Modes),
+    ("03-09", NarrationTests.Queue),
+    ("03-09", NarrationTests.Music),
+    ("03-09", NarrationTests.Progress),
     ("03-08", StoryTests.InvalidPlant),
     ("03-08", StoryTests.ImportedOrder),
     ("03-08", StoryTests.Pages),

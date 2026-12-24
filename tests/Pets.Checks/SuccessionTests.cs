@@ -18,12 +18,16 @@ internal static class SuccessionTests
     {
         using var box = new Sandbox();
         var end = End() with { Revision=1 };
+        var help=new Guidance { SleepDay=5 }.Learn("H05",InputMethod.Drag,false);
+        end=end with { Life=end.Life! with { Guidance=help,Speech=new(33,false),Music=new(71,true),Narration=NarrationMode.Minimal } };
         var pages = StoryStore.ForTest(box.Root)!;
         pages.PrepareBirth(end.Life!,null);
         File.WriteAllBytes(box.Main,WorldCodec.Encode(end));
         var state = Succession.Offer(end,LeafColor.Autumn,FruitKind.Pear,BallId.Stars,FavoriteActivity.Petting)
             with { Revision=2 };
         Check(state.DaysLived==end.DaysLived,"Total nights belong to the profile");
+        Check(EventLevels.From(state.Life!)==EventLevels.From(end.Life!) &&
+            state.Life!.Guidance==help with { SleepDay=0 },"generation carries mixer and learning, resets sleep hint");
         Check(state.IsValid() && state.Cup.Portions==1 && state.Life!.Story.Generation==2,"Garden before birth");
         Check(Succession.Offer(end,LeafColor.Summer,FruitKind.Pear,BallId.Flowers,FavoriteActivity.Ball)==end,
             "No unknown ball");

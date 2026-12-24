@@ -57,6 +57,28 @@ public partial class HintView : Control
 
     public string Stage => (_assistance==HintStage.None ? _state.Stage : _assistance).ToString();
     internal SkillMemory Memory => _state.Memory;
+    private bool _appleAvailable;
+    internal string SpokenHint(out InputMethod method,out bool difficulty)
+    {
+        difficulty=_assistance!=HintStage.None;
+        method=difficulty ? Memory.Method : _state.Method;
+        if(difficulty)
+        {
+            if(Memory.Target==HelpAction.Drink && _world.Water.Available) return "H03";
+            return Memory.Target==HelpAction.Feed && _source is FruitView {Kind:FruitKind.Apple} ? "H02" : "";
+        }
+        if(_shown==WishKind.Can) return "H04";
+        if(_shown==WishKind.Sleep) return "H09";
+        if(!LocalTarget || _state.Stage is HintStage.None or HintStage.Invitation) return "";
+        return _shown switch
+        {
+            WishKind.Food when _appleAvailable=>"H02",
+            WishKind.Water when _world.Water.Available=>"H03",
+            WishKind.Ball=>"H08",
+            _=>""
+        };
+    }
+
     public string WishName => _state.Wish.ToString();
     public int LearnedCount => _state.LearnedCount;
 
@@ -342,6 +364,7 @@ public partial class HintView : Control
         {
             var path = FoodPath.Find(_world.Snapshot());
             FruitKind? fruit = path.Length>0 ? path[^1].Kind : null;
+            _appleAvailable=fruit==FruitKind.Apple;
             _mealPoint = path.Length==1 ? _basket?.Locate(path[0]) : null;
             _picture.Texture = fruit switch
             {

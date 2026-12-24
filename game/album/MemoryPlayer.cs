@@ -22,9 +22,10 @@ internal sealed class MemoryPlayer
     private Node3D? _can;
     private Node3D[] _drops=[];
     private readonly bool _full;
-    private readonly float _length;
+    private float _length;
     private float _time;
     internal bool Playing=>_time<_length;
+    internal void HoldForVoice(float seconds)=>_length=Mathf.Max(_length,_time+seconds+.18f);
     internal Texture2D Texture=>_view.GetTexture();
 
     internal MemoryPlayer(Node parent,MemoryFrame frame,bool full,bool still=false)

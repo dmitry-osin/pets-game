@@ -117,6 +117,10 @@ public sealed class Gesture
         _intent = Intent.Drag;
     }
 
+    // A stationary near-hold is distinct from a moving caress or a short tap.
+    public bool ShortLift(long ms) => !Moved && _intent==Intent.Pending &&
+        _view.Allows(Intent.Held) && ms-_start is >=180 and <LiftMs;
+
     public Intent Advance(long ms, float distance, bool released)
     {
         if (!Active)

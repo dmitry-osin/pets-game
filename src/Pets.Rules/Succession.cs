@@ -39,7 +39,7 @@ public static class Succession
         archive[^1] = archive[^1] with { Ending=StoryEnding.From(world).Key() };
         var life = new LifeState(story, story.Generation + 1, LifePhase.EggGift, world.DaysLived, color,
             new(food,toy,activity), "", old.Narration, old.Speech, old.Music)
-            { Native = true, Shelf=old.Shelf, Egg = new(story,0), Rewards = book with { Grants=archive },
+            { Native = true, Shelf=old.Shelf, Guidance=old.Guidance with { SleepDay=0 }, Egg = new(story,0), Rewards = book with { Grants=archive },
                 Visitors = VisitorsBook.For(old).Completed(old.Story.Generation) };
         // Keep the old supplies and draft until the child completes the three strokes.
         return world with

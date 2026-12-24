@@ -48,6 +48,9 @@ func exercise(previous: Dictionary) -> void:
     await tap(38)
     await tap(50)
     check(spot(0).get("Kind",{}).get("Item")==8,"placed mushroom")
+    var expected := "H13" if full else "H12"
+    var lessons: Array=read_save().Life.Guidance.Lessons
+    check(lessons.any(func(l): return l.Key==expected),"placement lesson "+expected)
     if full:
         check(change.get_node("Metamorphosis").find_children("GardenGuest*","Node3D",true,false).size()==8,"eight guests and current butterfly")
         check(placed().size()==24,"decor replaced in full row")

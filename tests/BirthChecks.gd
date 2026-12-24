@@ -239,6 +239,8 @@ func exercise(previous: Dictionary) -> void:
     check(read_save().Life.Name==2 and nest.Phase==4,"keep name")
     click(nest.Point(6))
     await flush()
+    var choices: Array=read_save().Life.Guidance.Lessons.filter(func(l): return l.Key=="N05")
+    check(choices.size()==1 and choices[0].Skill.Count==1,"cancelled rename is not a new success")
     click(nest.Point(3))
     click(nest.Point(4))
     await flush()

@@ -8,7 +8,7 @@ namespace Pets;
 internal sealed class SettingsStore
 {
     private string? _path;
-    internal event Action<AudioLevels>? AudioChanged;
+    internal event Action<SettingsData>? AudioChanged;
     private bool _dirty;
     private bool _unreadable;
     internal SettingsData Data { get; private set; } = new(AudioLevels.Defaults);
@@ -63,12 +63,18 @@ internal sealed class SettingsStore
         Notice = "Настройки экрана недоступны. Изменения действуют до выхода.";
     }
 
-    internal void SetAudio(AudioLevels levels)
+    internal void BindEvents(LifeState? life)
     {
-        if (levels == Data.Audio) return;
-        Data = Data with { Audio = levels };
+        Data=Data with { Events=life==null ? null : EventLevels.From(life) };
         Apply();
-        AudioChanged?.Invoke(levels);
+    }
+
+    internal void SetAudio(AudioLevels levels,EventLevels? events)
+    {
+        if (levels == Data.Audio && events==Data.Events) return;
+        Data = Data with { Audio = levels, Events=events };
+        Apply();
+        AudioChanged?.Invoke(Data);
     }
 
     internal void SetDisplay(DisplayChoice display, GraphicsOptions graphics)
@@ -81,10 +87,15 @@ internal sealed class SettingsStore
 
     private void Apply()
     {
-        foreach (var channel in Enum.GetValues<Channel>())
+        foreach (var channel in Enum.GetValues<Channel>()) Level(channel.ToString(),Data.Audio[channel]);
+        if(Data.Events is {} events)
         {
-            int bus = AudioServer.GetBusIndex(channel.ToString());
-            var level = Data.Audio[channel];
+            Level("Speech",events.Speech);
+            Level("Music",events.Music);
+        }
+        static void Level(string name,Volume level)
+        {
+            int bus=AudioServer.GetBusIndex(name);
             // Child buses already feed Master. Applying its gain twice would square it.
             if (level.Percent > 0) AudioServer.SetBusVolumeLinear(bus, level.Percent / 100f);
             AudioServer.SetBusMute(bus, level.Gain == 0);

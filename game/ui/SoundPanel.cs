@@ -15,7 +15,9 @@ public partial class SoundPanel : Control
     private BaseButton _reset = null!, _screen = null!;
     private DisplayPanel _display = null!;
     private double _wait;
-    private Channel _sample;
+    private string _sample="";
+    private static readonly string[] Mix=["Master","Leaf","Speech","Ambience","Effects","Music"];
+    private bool Expanded=>_store.Data.Events!=null;
     private bool _savePending;
 
     public override void _Ready()
@@ -33,7 +35,7 @@ public partial class SoundPanel : Control
             Interrupt();
             ShowDisplay(true);
         };
-        _reset.Pressed += () => Change(AudioLevels.Defaults, Channel.Master);
+        _reset.Pressed += () => Change(AudioLevels.Defaults, Expanded ? EventLevels.Defaults : null,"Master");
         foreach (var channel in Channels)
         {
             var row = GetNode(channel.ToString());
@@ -48,9 +50,20 @@ public partial class SoundPanel : Control
             };
             var slider = row.GetNode<HSlider>("Slider");
             var mute = row.GetNode<BaseButton>("Mute");
-            slider.ValueChanged += _ => Edit(channel, slider, mute);
-            mute.Toggled += _ => Edit(channel, slider, mute);
+            slider.ValueChanged += _ => Edit(channel.ToString(), slider, mute);
+            mute.Toggled += _ => Edit(channel.ToString(), slider, mute);
         }
+        foreach(var name in new[]{"Speech","Music"})
+        {
+            var row=GetNode(name);
+            row.GetNode<Label>("Title").Text=name=="Speech" ? "Рассказчица" : "Музыка";
+            var slider=row.GetNode<HSlider>("Slider");
+            var mute=row.GetNode<BaseButton>("Mute");
+            slider.ValueChanged+=_=>Edit(name,slider,mute);
+            mute.Toggled+=_=>Edit(name,slider,mute);
+        }
+        foreach(var mode in Enum.GetValues<NarrationMode>())
+            GetNode<Button>("Modes/"+mode).Pressed+=()=>Change(_store.Data.Audio,_store.Data.Events! with { Mode=mode },"");
         VisibilityChanged += PageChanged;
         SetProcess(false);
     }
@@ -59,18 +72,47 @@ public partial class SoundPanel : Control
     {
         _store = store;
         _display.Bind(display, ShowNotice);
+        if(Expanded)
+        {
+            GetNode<Control>("Modes").Show();
+            for(int i=0;i<Mix.Length;i++)
+            {
+                var row=GetNode<Control>(Mix[i]);
+                row.Show();
+                row.Position=new(69,105+i*49);
+                row.Size=new(690,49);
+                foreach(var child in row.GetChildren())
+                {
+                    if(child is not Control c) continue;
+                    if(c is Label label)
+                    {
+                        label.AddThemeFontSizeOverride("font_size",22);
+                        label.Size=new(label.Size.X,49);
+                    }
+                    else
+                    {
+                        c.Scale=Vector2.One*.69f;
+                        if(c is HSlider) c.Size=new(375,c.Size.Y);
+                    }
+                    c.Position=new(c is TextureButton ? 20 : c.Position.X,(49-c.Size.Y*c.Scale.Y)/2);
+                }
+            }
+        }
         Refresh();
     }
 
-    private void Edit(Channel channel, HSlider slider, BaseButton mute)
+    private void Edit(string channel,HSlider slider,BaseButton mute)
     {
-        var levels = _store.Data.Audio.With(channel, new((int)slider.Value, mute.ButtonPressed));
-        Change(levels, channel);
+        var mix=_store.Data;
+        Volume value=new((int)slider.Value,mute.ButtonPressed);
+        if(channel=="Speech") Change(mix.Audio,mix.Events! with { Speech=value },channel);
+        else if(channel=="Music") Change(mix.Audio,mix.Events! with { Music=value },channel);
+        else Change(mix.Audio.With(Enum.Parse<Channel>(channel),value),mix.Events,channel);
     }
 
-    private void Change(AudioLevels levels, Channel channel)
+    private void Change(AudioLevels levels,EventLevels? events,string channel)
     {
-        _store.SetAudio(levels);
+        _store.SetAudio(levels,events);
         Refresh();
         _preview.Stop();
         _sample = channel;
@@ -81,10 +123,20 @@ public partial class SoundPanel : Control
 
     private void Refresh()
     {
-        foreach (var channel in Channels)
+        var mix=_store.Data;
+        if(mix.Events is {} events)
+            foreach(var mode in Enum.GetValues<NarrationMode>())
+                GetNode<Button>("Modes/"+mode).SetPressedNoSignal(events.Mode==mode);
+        foreach (var channel in Mix)
         {
-            var row = GetNode(channel.ToString());
-            var level = _store.Data.Audio[channel];
+            var row = GetNode(channel);
+            var level=channel switch
+            {
+                "Speech"=>mix.Events?.Speech,
+                "Music"=>mix.Events?.Music,
+                _=>mix.Audio[Enum.Parse<Channel>(channel)]
+            };
+            if(level==null) continue;
             var slider = row.GetNode<HSlider>("Slider");
             slider.SetValueNoSignal(level.Percent);
             slider.Modulate = level.Muted ? new Color(0.7f, 0.7f, 0.7f) : Colors.White;
@@ -103,9 +155,19 @@ public partial class SoundPanel : Control
         Flush();
         if (!IsVisibleInTree()) return;
         var mix = _store.Data.Audio;
+        if(_sample is "Speech" or "Music")
+        {
+            bool speech=_sample=="Speech";
+            if(mix.Master.Gain==0 || (speech ? _store.Data.Events!.Speech : _store.Data.Events!.Music).Gain==0) return;
+            if(EventClips.Load(speech ? "N06" : "M02") is not {} clip) return;
+            _preview.Bus=_sample;
+            _preview.Stream=clip;
+            _preview.Play();
+            return;
+        }
         foreach (var source in Sources)
         {
-            if (_sample != Channel.Master && _sample != source) continue;
+            if (_sample != "Master" && _sample != source.ToString()) continue;
             if (mix.Effective(source) == 0) continue;
             _preview.Bus = source.ToString();
             _preview.Stream = _clips[(int)source];
@@ -131,6 +193,7 @@ public partial class SoundPanel : Control
     private void ShowDisplay(bool open)
     {
         foreach (var channel in Channels) GetNode<Control>(channel.ToString()).Visible = !open;
+        foreach(var item in new[]{"Speech","Music","Modes"}) GetNode<Control>(item).Visible=Expanded && !open;
         GetNode<Control>("Note").Visible = _reset.Visible = _screen.Visible = !open;
         GetNode<Label>("Title").Text = open ? "Экран" : "Звук";
         _display.Visible = open;
@@ -164,9 +227,15 @@ public partial class SoundPanel : Control
         _screen.Disabled = false;
         _reset.Disabled = true;
         _reset.Disabled = false;
-        foreach (var channel in Channels)
+        foreach(var mode in Enum.GetValues<NarrationMode>())
         {
-            var row = GetNode(channel.ToString());
+            var choice=GetNode<Button>("Modes/"+mode);
+            choice.Disabled=true;
+            choice.Disabled=false;
+        }
+        foreach (var channel in Mix)
+        {
+            var row = GetNode(channel);
             // Godot otherwise keeps dragging when release occurs outside the window.
             var slider = row.GetNode<HSlider>("Slider");
             slider.Editable = false;

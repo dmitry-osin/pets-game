@@ -43,14 +43,16 @@ public partial class NestView : CanvasLayer
     public float IntroTime => _intro?.Time ?? 0;
     public int Candidate => (int)_ui.Candidate;
     public bool Morning => _ui.Morning;
-    public string CurrentCue { get; private set; } = "";
+    public string CurrentCue => _narrator.Current;
     public bool Music { get; private set; }
+    public string MusicCue=>Music ? _musicKey : "";
 
     internal void Bind(WorldStage world, WorldSession session, SaveCoordinator saves, bool creating)
     {
         _world = world;
         _session = session;
         _saves = saves;
+        BindAudio();
         _hud = GetNode<WorldHud>("../WorldHud");
         _clock = GetNode<Control>("../Pause/Clock");
         _ui = GetNode<NameFlowers>("Flowers");
@@ -68,6 +70,7 @@ public partial class NestView : CanvasLayer
         _change = GD.Load<PackedScene>("res://change/Change.tscn").Instantiate<ChangeDirector>();
         AddChild(_change);
         _change.Bind(world,session,_tree,_saves,OnCue);
+        _change.Garden.Learned=Learn;
         var library=new CanvasLayer { Name="Library",Layer=world.Album.Layer+1 };
         GetNode<CanvasLayer>("../Pause").Layer=library.Layer+1;
         AddChild(library);
@@ -106,8 +109,7 @@ public partial class NestView : CanvasLayer
             _intro = new(world.Map,flight,Life.Color);
             _ui.Preview = flight.Texture;
             _controls = 3;
-            Music = Life.Music.Gain > 0 && _session.State.Audio.Master.Gain > 0;
-            if (Music) EmitSignal(SignalName.Cue,"M01");
+            Window("M01");
             Speak("N01");
         }
     }
@@ -132,31 +134,16 @@ public partial class NestView : CanvasLayer
         _tree.Evening = _mapTree.Evening = WorldClock.PhaseAt(_world.ActiveSeconds) == DayPhase.Evening;
         if (magic && !_magic)
         {
-            Music = Life.Music.Gain>0 && _session.State.Audio.Master.Gain>0;
-            if (Music) EmitSignal(SignalName.Cue,"M03");
+            Window("M03");
             Speak(age switch { 3=>"N09", 6=>"N10", _=>"N11" });
         }
-        if (!magic && _magic)
-        {
-            Music = false;
-            CurrentCue = "";
-        }
+        if (!magic && _magic) Window("");
         _magic = magic;
         if (_readiness.Invited)
         {
             bool inviting = _world.Prompts.Showing == WishKind.Change;
             _mapButton.SelfModulate = inviting ? new Color(1.45f,1.35f,.86f) : Colors.White;
-            if (!inviting && CurrentCue=="N12") CurrentCue = "";
         }
-    }
-
-    private void Speak(string key, bool help = false)
-    {
-        CurrentCue = "";
-        if (_session.State.Audio.Master.Gain == 0 || Life.Speech.Gain == 0 ||
-            (Life.Narration == NarrationMode.Off && key is not ("N06" or "N07" or "N08")) || (help && Life.Narration != NarrationMode.Moderate)) return;
-        CurrentCue = key;
-        EmitSignal(SignalName.Cue,key);
     }
 
     private bool FirstMorning => Life.Native && _session.State.Pet.Day == 1 &&
@@ -172,11 +159,10 @@ public partial class NestView : CanvasLayer
     {
         if (cue.StartsWith('M'))
         {
-            Music = cue.Length>1 && Life.Music.Gain>0 && _session.State.Audio.Master.Gain>0;
-            if (Music) EmitSignal(SignalName.Cue,cue);
-            CurrentCue = "";
+            Window(cue.Length==1 ? "" : cue);
+            _narrator.Cancel();
         }
-        else Speak(cue,cue is "N13" or "N15" or "N17" or "N18" or "N19");
+        else Speak(cue);
     }
 
     private void BeginChange()
@@ -228,6 +214,7 @@ public partial class NestView : CanvasLayer
         _intro?.Close();
         _clock.Modulate = Colors.White;
         _mapButton.SelfModulate = Colors.White;
+        UnbindAudio();
         _world.Celebrate = null;
         Thaw();
         RemoveShell();
@@ -250,11 +237,12 @@ public partial class NestView : CanvasLayer
         _intro = null;
         _ui.Preview = null;
         _clock.Modulate = Colors.White;
-        Music = false;
+        Window("");
         _ui.Confirming = false;
         _gesture.Cancel();
         _session.ChangeLife(Birth.EndIntro);
-        Speak("N03",true);
+        _narrator.Cancel();
+        Speak("N03");
     }
 
     private void Pose(float seconds)
@@ -286,8 +274,10 @@ public partial class NestView : CanvasLayer
         _ui.Spark = 1;
         _player.Play("Idle",.15);
         RemoveShell();
-        Speak("N05",true);
+        if(!_refresh) NewbornNames();
     }
+
+    internal void NewbornNames()=>Speak("N05");
 
     private void Living()
     {
@@ -301,13 +291,20 @@ public partial class NestView : CanvasLayer
         if (_ui.Morning)
         {
             _ui.Arrow = arrow.GetGlobalRect().GetCenter();
-            if (!_morningOffered) Speak("N22",true);
+            if (!_morningOffered) Speak("N22");
             _morningOffered = true;
         }
-        else if (CurrentCue == "N22") CurrentCue = "";
+        else if (CurrentCue == "N22") _narrator.Cancel();
     }
 
     public override void _Process(double delta)
+    {
+        AdvanceScene(delta);
+        if(!_refresh) UpdateSound((float)delta);
+        else StopEvents();
+    }
+
+    private void AdvanceScene(double delta)
     {
         if (_saves.Blocked || _books.Mode!=0) return;
         if (_refresh)
@@ -391,8 +388,10 @@ public partial class NestView : CanvasLayer
                 break;
             case ButtonId.Confirm or ButtonId.Later when !_saves.Writing:
                 _session.ChangeLife(s => Birth.FinishNaming(s,id == ButtonId.Confirm ? _ui.Candidate : null));
+                if(id==ButtonId.Confirm && Life.Phase==LifePhase.Living && Life.Name==_ui.Candidate)
+                    Learn("N05",InputMethod.Click);
                 _ui.Candidate = PetName.None;
-                CurrentCue = "";
+                _narrator.Cancel();
                 Thaw();
                 break;
         }
@@ -456,11 +455,17 @@ public partial class NestView : CanvasLayer
         {
             if (PointerRouter.StrokeEgg(mouse,_lens,_shell!.Egg,_gesture,ref _origin,out bool tapped) && !_saves.Writing)
             {
+                if(Steps==0) Learn("N03",InputMethod.Drag);
+                Learn("H01",InputMethod.Drag);
                 _session.ChangeLife(Birth.Stroke);
                 _idle = 0;
                 _wobble = _ui.Spark = 1;
             }
-            if (tapped) _wobble = .65f;
+            if (tapped && !_saves.Writing)
+            {
+                _wobble=.65f;
+                Miss("H01");
+            }
             return;
         }
         if (input.IsActionPressed("primary")) _pressed = hit;
