@@ -151,7 +151,7 @@ public partial class NestView : CanvasLayer
             if (Music) EmitSignal(SignalName.Cue,cue);
             CurrentCue = "";
         }
-        else Speak(cue,cue is "N13" or "N15" or "N17" or "N18");
+        else Speak(cue,cue is "N13" or "N15" or "N17" or "N18" or "N19");
     }
 
     private void BeginChange()
@@ -355,7 +355,7 @@ public partial class NestView : CanvasLayer
         if (what == NotificationPaused || what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut)
         {
             _gesture.Cancel();
-            _change?.CancelPress();
+            _change?.Interrupt();
             _pressed = ButtonId.None;
         }
     }
@@ -380,7 +380,8 @@ public partial class NestView : CanvasLayer
         {
             _gesture.Cancel();
             _pressed = ButtonId.None;
-            _change.CancelPress();
+            if(mouse is InputEventMouseButton) _change.Interrupt();
+            else _change.CancelPress();
             if (_ui.Confirming || (_intro != null && _ui.SkipAlpha < .2f)) GetViewport().SetInputAsHandled();
             return;
         }

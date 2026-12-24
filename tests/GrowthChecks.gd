@@ -43,6 +43,35 @@ func exercise(previous: Dictionary) -> void:
     if mode=="bud03":
         await buds()
         return
+    if mode in ["rainbow03","floral03","stars03"]:
+        suite="03-06/"+mode
+        await map_to(5)
+        var toy:Node3D=world.get_node("Meadow/Ball")
+        var home:=toy.global_position
+        check(toy.Style==life.Rewards.Wear.Ball and toy.get_node("RedBall/StarBall").material_override!=null,"equipped ball")
+        await shot("meadow")
+        click(camera.unproject_position(home))
+        await frames(25)
+        check(toy.global_position.distance_to(home)>.55,"rolls")
+        await frames(190)
+        await map_to(0)
+        check(lamp.get_node("Moon").visible and bed.get_node("../LeafRug").visible,"room equipped")
+        await switch_light()
+        check(lamp.get_node("Stars").visible,"moon switch")
+        await shot("lamp")
+        await walk()
+        await show_tray()
+        await bite()
+        await sip()
+        await pull()
+        await until_time(1.6)
+        check(quilt.get_blend_shape_value(0)>.99 and quilt.get_active_material(1) is ShaderMaterial and quilt.get_active_material(1).shader.resource_path=="res://gifts/Pattern.gdshader","flower quilt covers")
+        await shot("tucked")
+        await until_time(8)
+        await frames(50)
+        var wake:=await stable()
+        check(wake.Pet.Day==16 and wake.Life.Rewards.Wear==life.Rewards.Wear,"kept on waking")
+        return
     if mode=="postpone03":
         suite = "03-05/"+mode
         var change:=nest_view.get_node("Change")

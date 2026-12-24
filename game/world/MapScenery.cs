@@ -95,6 +95,7 @@ internal sealed class MapScenery
 
     internal void Refresh(WorldPreview preview)
     {
+        CollectionView.Pattern(_ball.GetNode<MeshInstance3D>("StarBall"),(int)preview.Wear.Ball);
         _ball.Position = new(-2.65f+preview.Ball.X*.58f,1.52f,.58f+preview.Ball.Z*.88f);
         preview.Furnish(_house);
         for (int i=0; i<4; i++) _pots[i].Render(preview.Garden.At(i));

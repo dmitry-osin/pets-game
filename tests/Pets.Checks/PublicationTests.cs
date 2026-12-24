@@ -273,6 +273,7 @@ internal static class PublicationTests
             {
                 LifePhase.Living => to is LifePhase.Waking or LifePhase.Naming or LifePhase.Cocoon,
                 LifePhase.Waking => to == LifePhase.Living,
+                LifePhase.Boxes => to is LifePhase.FreeFlight or LifePhase.Gift,
                 LifePhase.EggGift => to == LifePhase.Nest,
                 _ => (int)to == (int)from + 1
             };

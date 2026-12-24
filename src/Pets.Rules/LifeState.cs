@@ -35,7 +35,7 @@ public static class LifeFlow
         LifePhase.WaitFlight => to == LifePhase.Orbit,
         LifePhase.Orbit => to == LifePhase.FreeFlight,
         LifePhase.FreeFlight => to == LifePhase.Boxes,
-        LifePhase.Boxes => to == LifePhase.Gift,
+        LifePhase.Boxes => to is LifePhase.FreeFlight or LifePhase.Gift,
         LifePhase.Gift => to == LifePhase.Seed,
         LifePhase.Seed => to == LifePhase.PersonalFlower,
         LifePhase.PersonalFlower => to == LifePhase.Portrait,
@@ -49,6 +49,7 @@ public static class LifeFlow
 public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Phase, int NightsAtImport,
     LeafColor Color, Preferences Preferences, string FirstPage, NarrationMode Narration, Volume Speech, Volume Music)
 {
+    public RewardLedger? Rewards { get; init; }
     public ChangeState? Change { get; init; }
     public ChangeReadiness Readiness { get; init; }
     public bool Native { get; init; }
@@ -76,7 +77,7 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
     public bool CanFollow(LifeState prior)
     {
         if (prior.Phase != Phase && !LifeFlow.Allows(prior.Phase,Phase)) return false;
-        if (!ChangeState.Follows(prior.Change,Change) || !Readiness.Follows(prior.Readiness)) return false;
+        if (!RewardLedger.Follows(prior,this) || !ChangeState.Follows(prior.Change,Change) || !Readiness.Follows(prior.Readiness)) return false;
         if (Native != prior.Native || Story != prior.Story || Color != prior.Color ||
             NightsAtImport != prior.NightsAtImport || Preferences.Activity != prior.Preferences.Activity ||
             Preferences.Food != prior.Preferences.Food || Preferences.Toy != prior.Preferences.Toy) return false;
@@ -104,8 +105,11 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
 
     internal bool Valid(WorldSnapshot world)
     {
+        if (Story.ProfileId!=world.ProfileId || Story.Generation is <1 or >=long.MaxValue ||
+            NextGeneration!=Story.Generation+1 || !Enum.IsDefined(Phase) ||
+            (Rewards==null ? Story.Generation!=1 || Phase>=LifePhase.Boxes : !Rewards.Valid(this))) return false;
         if (Change != null && !Change.Valid(world,this)) return false;
-        if (!Readiness.Valid(world) || Story != new StoryId(world.ProfileId,1) || NextGeneration != 2 || !Enum.IsDefined(Name) ||
+        if (!Readiness.Valid(world) || !Enum.IsDefined(Name) ||
             !Enum.IsDefined(Color) || !Enum.IsDefined(Narration) || Speech.Percent is < 0 or > 100 ||
             Music.Percent is < 0 or > 100 || Preferences is not { Toy: BallId.Original } p ||
             !Enum.IsDefined(p.Food) || !Enum.IsDefined(p.Activity) ||
@@ -135,7 +139,7 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
         if (FirstPage is not { Length: 64 } || FirstPage.AsSpan().ContainsAnyExcept("0123456789ABCDEF".AsSpan()) ||
             world.Pet.Day != (Native ? 1L : 7L) + world.DaysLived - NightsAtImport ||
             world.Pet != SessionStart.AtAge(world.Pet.Day)) return false;
-        if (Phase is >= LifePhase.Cocoon and <= LifePhase.FreeFlight) return Change != null;
+        if (Phase is >= LifePhase.Cocoon and <= LifePhase.StoryEnd) return Change != null;
         if (Phase == LifePhase.Naming) return !world.Route.InTransit && !world.Bed.InBed &&
             !world.Album.Open && world.Mode == MeadowMode.Explore && world.Draft?.AtEasel != true;
         return Phase == (world.Bed.Stage == NightStage.Waking ? LifePhase.Waking : LifePhase.Living);

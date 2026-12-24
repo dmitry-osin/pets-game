@@ -15,6 +15,8 @@ internal sealed class ChangeStage
     private readonly float _initialFov;
     internal Camera3D Lens { get; } = new() { Fov=36 };
     internal FlightDirector Flight { get; }
+    internal ButterflyView Pet => _pet;
+    internal Node3D Daisies { get; }=new();
     internal Vector2 Point => Lens.UnprojectPosition(_pet.Actor.GlobalPosition);
     internal float Night { get; private set; }
 
@@ -39,16 +41,17 @@ internal sealed class ChangeStage
         _wide=world.Camera.GlobalPosition;
         _wideRotation=world.Camera.GlobalBasis.GetRotationQuaternion();
         Flight=new(tree,Lens);
+        scene.AddChild(Daisies);
         for (int i=0;i<2;i++)
         {
             var seat=tree.GetNode<Node3D>(i==0 ? "../LandingLeft" : "../LandingRight");
             for (int j=0;j<6;j++)
             {
                 float a=j*Mathf.Tau/6;
-                var petal=toys.Orb(scene,"fff5c3",seat.GlobalPosition+new Vector3(.28f*Mathf.Cos(a),.12f,.28f*Mathf.Sin(a)),new(.43f,.14f,.29f));
+                var petal=toys.Orb(Daisies,"fff5c3",seat.GlobalPosition+new Vector3(.28f*Mathf.Cos(a),.12f,.28f*Mathf.Sin(a)),new(.43f,.14f,.29f));
                 petal.Rotation=new(0,-a,0);
             }
-            toys.Orb(scene,"ffbc28",seat.GlobalPosition+Vector3.Up*.19f,new(.42f,.18f,.42f));
+            toys.Orb(Daisies,"ffbc28",seat.GlobalPosition+Vector3.Up*.19f,new(.42f,.18f,.42f));
         }
         Lens.MakeCurrent();
     }

@@ -18,7 +18,14 @@ public partial class ChangeDirector : Control
     private LifePhase _shown;
     private BranchChoice Branch => Life.Change?.Branch ?? BranchChoice.None;
     private Guid? _keep;
-    private bool _canPick,_boxes,_hinted;
+    private bool _canPick,_hinted;
+    private RewardView? _rewards;
+    private CollectionView _collection=null!;
+    private DecorEditor _garden=null!;
+    internal float ScaleUnit=>Unit;
+    public long Visitor=>_rewards?.Visitor ?? 0;
+    public int Hover=>_rewards?.Hover ?? -1;
+    public int OutfitCode=>_rewards?.OutfitCode ?? 0;
     private int _down;
     private Vector2 _press;
     private float _age;
@@ -28,11 +35,11 @@ public partial class ChangeDirector : Control
     private Texture2D _hand=null!;
     private float Unit => Mathf.Min(Size.X/1100,Size.Y/740);
     private bool Draft => _session.State.Draft is { } d && _keep!=d.Id;
-    internal bool Active => Life.Phase is >= LifePhase.Cocoon and <= LifePhase.FreeFlight;
+    internal bool Active => Life.Phase is >= LifePhase.Cocoon and <= LifePhase.StoryEnd;
     internal bool Previewing => _canPick && Branch!=BranchChoice.None;
     public double Seconds { get; private set; }
     public bool Landed => _stage?.Flight.Landed==true;
-    public bool Boxes => _boxes;
+    public bool Boxes => _shown==LifePhase.Boxes;
     public bool Waving => _stage?.Flight.Wave>0;
     public int TrailLength => _length;
     public int Selected => (int)Branch;
@@ -46,6 +53,10 @@ public partial class ChangeDirector : Control
         _saves=saves;
         _cue=cue;
         _picker=new(tree);
+        _garden=new(tree);
+        _collection=new(world);
+        _collection.Apply(Life.Rewards?.Wear ?? default);
+        _garden.Update(Life.Rewards ?? RewardLedger.Empty,tree.Evening,0);
         _hand=new AtlasTexture { Atlas=GD.Load<Texture2D>("res://ui/hand.svg"),Region=HandView.Tile(HandView.Shape.Stroke) };
         Size=GetViewport().GetVisibleRect().Size;
         Hide();
@@ -54,6 +65,7 @@ public partial class ChangeDirector : Control
     internal void InGarden(bool enabled)
     {
         _canPick=enabled;
+        if(Life.Rewards!=null) _garden.Update(Life.Rewards,_tree.Evening,0);
         Size=GetViewport().GetVisibleRect().Size;
         Visible=Previewing;
         if (Visible)
@@ -83,6 +95,7 @@ public partial class ChangeDirector : Control
         {
             _world.Pet.Hide();
             _stage=new ChangeStage(this,_world,_tree,_picker.Tip(Branch),Life);
+            _rewards=new(this,_session,_world,_stage,_tree,_garden,_collection,_cue);
             Show();
         }
         _stage.Enter(_shown);
@@ -92,7 +105,8 @@ public partial class ChangeDirector : Control
             LifePhase.Cocoon=>"M04", LifePhase.MagicNight=>"M05", LifePhase.Reveal=>"M06",
             LifePhase.Orbit=>"M07", _=>"M"
         });
-        if (_shown==LifePhase.FreeFlight)
+        _rewards!.Enter(_shown);
+        if (_shown>=LifePhase.FreeFlight)
         {
             var id=Life.Story;
             _tree.Present(id.ProfileId.ToString(),id.Generation,_session.State.Pet.Day,(int)Life.Color,true,true);
@@ -104,11 +118,13 @@ public partial class ChangeDirector : Control
     internal void Tick(float dt)
     {
         Size=GetViewport().GetVisibleRect().Size;
-        if (_boxes || _saves.Writing && _shown!=Life.Phase) return;
+        if (_saves.Writing && (_shown!=Life.Phase || _shown>=LifePhase.Boxes)) return;
         if (_shown!=Life.Phase) Enter();
         _age+=dt;
         Seconds+=dt;
         _stage!.Pose(_shown,(float)Seconds,_age,dt);
+        if (_shown>=LifePhase.FreeFlight) _rewards!.Tick(dt);
+        if (_shown>=LifePhase.Boxes) { QueueRedraw(); return; }
         if (!_hinted)
         {
             string key=_shown switch
@@ -150,6 +166,7 @@ public partial class ChangeDirector : Control
         BackButton=>new Vector2(Size.X*.5f-238*Unit,Size.Y-113*Unit),
         Save or Keep=>new Vector2(Size.X*.5f+(id==Save ? -100 : 100)*Unit,Size.Y-120*Unit),
         Touch=>_stage!.Point,
+        >=20=>_rewards!.Point(id),
         10 or 11=>_stage!.Flight.Seat(id-10),
         _=>Vector2.Zero
     };
@@ -157,7 +174,6 @@ public partial class ChangeDirector : Control
     private int Hit(Vector2 at)
     {
         bool Near(int id,float r=69) => at.DistanceTo(Point(id))<r*Unit;
-        if (_boxes) return Near(BackButton) ? BackButton : 0;
         if (Active)
         {
             if (Offering && Near(Gift)) return Gift;
@@ -178,12 +194,14 @@ public partial class ChangeDirector : Control
     }
 
     internal void CancelPress() => _down=0;
+    internal void Interrupt() { CancelPress(); _rewards?.Interrupt(); }
     internal bool Back(InputEvent input)
     {
         if (!input.IsActionPressed("back") && !input.IsActionPressed("cancel")) return false;
         bool held=_down!=0;
         CancelPress();
-        if (!_boxes && !Previewing) return held;
+        if(_shown>=LifePhase.Boxes) return _saves.Writing || _rewards!.Back();
+        if (!Previewing) return held;
         if (!_saves.Writing) Select(BackButton);
         return true;
     }
@@ -191,11 +209,20 @@ public partial class ChangeDirector : Control
     internal bool Handle(InputEventMouse mouse)
     {
         if (Life.Phase!=LifePhase.Living && !Active) return false;
+        // A hover while publishing editor entry must not discard the selected gift.
+        if(Active && _saves.Writing)
+        {
+            if(mouse is InputEventMouseMotion) return false;
+            CancelPress();
+            _rewards?.Release();
+            return true;
+        }
+        if(_shown>=LifePhase.Boxes) return _rewards!.Handle(mouse);
         var at=mouse.Position;
         if (mouse is InputEventMouseMotion)
         {
             if (_down!=0 && at.DistanceTo(_press)>22*Unit) _down=-1;
-            if (_shown==LifePhase.FreeFlight && !_boxes) _stage!.Flight.Follow(at,Size);
+            if (_shown==LifePhase.FreeFlight) _stage!.Flight.Follow(at,Size);
             return false;
         }
         int hit=Hit(at);
@@ -222,13 +249,7 @@ public partial class ChangeDirector : Control
             else Step(_shown==LifePhase.WaitShell ? ChangeTrigger.Shell : ChangeTrigger.Butterfly);
             return;
         }
-        if (id==Gift || _boxes)
-        {
-            _boxes=!_boxes;
-            if (_boxes) _cue("N18");
-            QueueRedraw();
-            return;
-        }
+        if (id==Gift) { _session.ChangeLife(RewardLedger.Open); return; }
         if (id==Save) { _session.SaveBeforeChange(); return; }
         if (id==Keep) { _keep=_session.State.Draft?.Id; return; }
         if (id==Confirm)
@@ -277,6 +298,7 @@ public partial class ChangeDirector : Control
             return;
         }
         if (_stage==null) return;
+        if (_shown>=LifePhase.Boxes) { _rewards!.Draw(); return; }
         if (_stage.Night>0) DrawRect(new Rect2(Vector2.Zero,Size),new Color(.12f,.1f,.45f,.37f*_stage.Night));
         if (_shown<LifePhase.Orbit)
         {
@@ -289,16 +311,7 @@ public partial class ChangeDirector : Control
         }
         for (int i=0;i<_length;i++)
             DrawCircle(_trail[i],Unit*(8-i*.44f),new Color(1,.92f,.48f,.8f-i*.05f),true,-1,true);
-        if (!Offering) return;
-        if (!_boxes) DrawGift(Point(Gift),Unit*.91f,new("e85867"));
-        else
-        {
-            DrawRect(new Rect2(Vector2.Zero,Size),new Color("31224b77"));
-            for (int i=0;i<3;i++)
-                DrawGift(Size*.5f+Vector2.Right*(i-1)*232*Unit,Unit*1.48f,
-                    i==0 ? new("ef7884") : i==1 ? new("5eafed") : new("91ce52"));
-            Badge(BackButton,FinishIcon.Return);
-        }
+        if (Offering) DrawGift(Point(Gift),Unit*.91f,new("e85867"));
     }
 
     private void DrawGift(Vector2 p,float u,Color color)

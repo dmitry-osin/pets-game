@@ -10,6 +10,7 @@ internal sealed class WorldPreview(WorldStage stage)
 {
     private bool _lampOn, _covered;
     internal RoutePoint Here { get; private set; }
+    internal Outfit Wear { get; private set; }
     internal MeadowPoint Ball { get; private set; }
     internal bool KitchenSeen { get; private set; }
     internal bool CupAtHome { get; private set; }
@@ -69,6 +70,7 @@ internal sealed class WorldPreview(WorldStage stage)
         Here = state.Route.Origin;
         _lampOn = state.Bed.LampOn;
         _covered = state.Bed.Covered;
+        Wear=state.Life?.Rewards?.Wear ?? default;
         Ball = state.Ball;
         KitchenSeen = state.Route.Visited(new(Location.Kitchen));
         Cup = state.Cup;
@@ -119,6 +121,7 @@ internal sealed class WorldPreview(WorldStage stage)
             MapScenery.Model(lamp,"house/nightlight",Vector3.Zero,1).Name = "Model";
             room.AddChild(lamp);
         }
+        CollectionView.Bedroom(room,bed.GetNode<MeshInstance3D>("Quilt"),Wear);
         bed.GetNode<MeshInstance3D>("Quilt").SetBlendShapeValue(0,_covered ? 1 : 0);
         room.GetNode<NightLight>("Lantern").Display(_lampOn,_covered,1);
     }

@@ -155,7 +155,70 @@ def change_copy(root, source, name):
     path.write_text(json.dumps(state), encoding='utf-8')
 
 
+def reward_copy(root, source, name):
+    """Produce a coherent past in a marked copy, never alter the source profile."""
+    change_copy(root, source, 'amber03' if name == 'place03' else 'flight03')
+    path = root / 'world/world.json'
+    state = load(path)
+    life = state['Life']
+    toy = {'rainbow03': 1, 'floral03': 2, 'stars03': 3}.get(name)
+    count = 9 if toy else dict(roomgift03=5, ballgift03=2, boxes03=8, direct03=9, use03=9, place03=10, limit03=24).get(name, 0)
+    life['Story']['Generation'] = count+1
+    life['NextGeneration'] = count+2
+    pages = root / 'world/stories'
+    birth = load(pages / (life['FirstPage'] + '.page'))
+    birth['Story'] = life['Story']
+    data = json.dumps(birth, separators=(',', ':')).encode()
+    key = hashlib.sha256(data).hexdigest().upper()
+    for ext in ('.page', '.reserve'):
+        (pages / (key + ext)).write_bytes(data)
+    life['FirstPage'] = key
+
+    def uid():
+        return str(uuid.uuid4())
+
+    life['Phase'] = 12
+    life['Change'] = dict(Branch=1, NameOffered=True, Decision=uid(), Emergence=uid(), FirstFlight=uid())
+    grants, places = [], []
+    for i in range(count):
+        direct = i >= 9
+        layout = (7, 8, 9) if direct else (min(2, i//3), max(1, i//3), 2)
+        boxes = dict(Direct=direct, Left=layout[0], Middle=layout[1], Right=layout[2])
+        story = dict(life['Story'], Generation=i+1)
+        offer = dict(Story=story, Id=uid(), Boxes=boxes)
+        grants.append(dict(Offer=offer, Box=0, Item=7 if direct else i+1, Color=i % 3,
+                           Flower=uid(), Photo=dict(Id=uid(), Spot=-1)))
+    if name == 'limit03':
+        for spot in [*range(16), *range(20, 28)]:
+            kind = dict(Item=7, Owner=0) if spot < 20 else dict(Item=0, Owner=spot-19)
+            places.append(dict(Spot=spot, Kind=kind, Switched=False))
+    life['Rewards'] = dict(Offer=None, Grants=grants, Places=places, Editing=False,
+                           Wear=dict(Ball=1 if count else 0, Quilt=count>=4, Rug=False, Lamp=False))
+    if toy:
+        life.update(Phase=4, Change=None)
+        life['Rewards']['Wear'] = dict(Ball=toy, Quilt=True, Rug=True, Lamp=True)
+        state['Ball'] = dict(X=2.2, Z=1.2)
+    path.write_text(json.dumps(state), encoding='utf-8')
+
+
 def prepare(root, fixture, seed, rehearsal):
+    if fixture in ('roomgift03','ballgift03'):
+        reward_copy(root, seed('morning03'), fixture)
+        original = seed('picture03')
+        path = root / 'world/world.json'
+        state = load(path)
+        state['Catalog'] = load(original / 'world/world.json')['Catalog']
+        art = state['Catalog']['Originals'][0]
+        state['Pictures'].update(Bedroom=art, Kitchen=art, Studio=art)
+        (root / 'world/art').mkdir(exist_ok=True)
+        for ext in ('.original', '.reserve'):
+            filename = uuid.UUID(art).hex + ext
+            shutil.copyfile(original / 'world/art' / filename, root / 'world/art' / filename)
+        path.write_text(json.dumps(state), encoding='utf-8')
+        return
+    if fixture in ('rainbow03', 'floral03', 'stars03', 'boxes03', 'grant03', 'direct03', 'use03', 'portrait03', 'keep03', 'place03', 'limit03'):
+        reward_copy(root, seed('morning03'), fixture)
+        return
     if fixture in ('branch03', 'picture03', 'flight03', 'dew03', 'star03', 'shell03', 'dewcut03', 'starcut03',
                    'mint03', 'amber03', 'dewmint03', 'dewamber03', 'starmint03', 'staramber03'):
         change_copy(root, seed('morning03'), fixture)

@@ -8,6 +8,34 @@ from fixtures import corrupt, read_world, orchard, overflow
 
 
 class RunnerTests(unittest.TestCase):
+    def test_previous_gifts_and_birth_belong_to_same_profile(self):
+        import json
+        from fixtures import load, reward_copy
+        with tempfile.TemporaryDirectory() as location:
+            src = new_world('morning03', location)
+            (src / '.pets-v23').touch()
+            pages = src / 'world/stories'
+            pages.mkdir(parents=True)
+            (pages / 'first.page').write_text('{"Birth":{"Color":0}}', encoding='utf-8')
+            state = {'Version': 23, 'Pet': {'Day': 1}, 'Prompts': {},
+                     'Route': {'Origin': {'Place': 5}, 'Target': {'Place': 5}},
+                     'Life': {'Phase': 4, 'Readiness': {}, 'FirstPage': 'first', 'Color': 0,
+                              'Story': {'ProfileId': 'example', 'Generation': 1}}}
+            (src / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
+            for name, count in [('ballgift03', 2), ('roomgift03', 5), ('direct03', 9), ('limit03', 24)]:
+                dst = new_world(name, location)
+                reward_copy(dst, src, name)
+                life = load(dst / 'world/world.json')['Life']
+                page = load(dst / 'world/stories' / (life['FirstPage'] + '.page'))
+                self.assertEqual(page['Story'], life['Story'])
+                self.assertEqual(page['Story']['Generation'], count+1)
+                history = life['Rewards']['Grants']
+                self.assertEqual(len(history), count)
+                self.assertEqual(life['Rewards']['Wear']['Quilt'], any(g['Item'] == 4 for g in history))
+                self.assertTrue(all(g['Offer']['Story']['ProfileId']=='example' for g in history))
+                self.assertEqual(len(life['Rewards']['Places']), 24 if name == 'limit03' else 0)
+            self.assertEqual(load(src / 'world/world.json'), state)
+
     def test_change_palettes_keep_birth_page_consistent(self):
         import hashlib
         import json

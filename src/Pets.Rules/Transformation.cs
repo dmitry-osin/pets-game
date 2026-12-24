@@ -17,11 +17,11 @@ public sealed record ChangeState(BranchChoice Branch, bool NameOffered,
         var phase = life.Phase;
         if (phase is LifePhase.Living or LifePhase.Naming or LifePhase.Waking)
             return Decision==Guid.Empty && Emergence==Guid.Empty && FirstFlight==Guid.Empty;
-        if (phase is < LifePhase.Cocoon or > LifePhase.FreeFlight || !Transformation.InGrove(state) ||
+        if (phase is < LifePhase.Cocoon or > LifePhase.StoryEnd || !Transformation.InGrove(state) ||
             Branch==BranchChoice.None || Decision==Guid.Empty || life.Name==PetName.None && !NameOffered)
             return false;
         return (Emergence!=Guid.Empty)==(phase>=LifePhase.WaitFlight) &&
-            (FirstFlight!=Guid.Empty)==(phase==LifePhase.FreeFlight) && Decision!=Emergence &&
+            (FirstFlight!=Guid.Empty)==(phase>=LifePhase.FreeFlight) && Decision!=Emergence &&
             (FirstFlight==Guid.Empty || FirstFlight!=Decision && FirstFlight!=Emergence);
     }
 

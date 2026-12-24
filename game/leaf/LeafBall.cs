@@ -299,7 +299,11 @@ public partial class LeafBall : Node
 
     private void ReportPlay()
     {
-        if (!_inviting) _pointer.GetParent<WorldStage>().ReportResult?.Invoke(null,BallId.Original,FavoriteActivity.Ball);
+        if (!_inviting)
+        {
+            var stage=_pointer.GetParent<WorldStage>();
+            stage.ReportResult?.Invoke(null,(BallId)(stage.Active.Ball?.Style ?? 0),FavoriteActivity.Ball);
+        }
     }
 
     private void Strike()

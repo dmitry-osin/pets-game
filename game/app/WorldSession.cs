@@ -30,7 +30,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     }
 
     private bool InStoryScene => _state.Life is { Egg: not null } or
-        { Phase: LifePhase.Naming or >= LifePhase.Cocoon and <= LifePhase.FreeFlight };
+        { Phase: LifePhase.Naming or >= LifePhase.Cocoon and <= LifePhase.StoryEnd };
 
     internal void SaveBeforeChange()
     {

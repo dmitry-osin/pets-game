@@ -65,10 +65,39 @@ public partial class NightLight : Node3D
         return mesh;
     }
 
+    private Node3D? _moon;
+    private StandardMaterial3D? _ivory;
+
+    internal void Moon(bool enabled)
+    {
+        if (enabled && _moon==null)
+        {
+            _moon=new() { Name="Moon",Position=new(0,1.93f,.52f) };
+            AddChild(_moon);
+            var baseParts=new ToySets(_moon);
+            baseParts.Disc(_moon,"b97845",new(0,-1.36f,-.5f),new(1.38f,1.05f,1.21f));
+            baseParts.Disc(_moon,"edb759",new(0,-.76f,-.5f),new(1.67f,.18f,1.5f));
+            baseParts.Disc(_moon,"579d78",new(0,-.63f,-.37f),new(.91f,.13f,.78f));
+            baseParts.Orb(_moon,"ffd258",new(0,-1.27f,.115f),Vector3.One*.215f);
+            _ivory=new() { AlbedoColor=new("fff186"),EmissionEnabled=true,Emission=new("ffbc50") };
+            var t=new ToySets(_moon);
+            for (int i=0;i<25;i++)
+            {
+                float u=i/24f, a=Mathf.Lerp(1.15f,5.13f,u);
+                var at=new Vector3(.43f*Mathf.Cos(a),.43f*Mathf.Sin(a),0);
+                t.Orb(_moon,"fff186",at,Vector3.One*(.065f+.39f*Mathf.Sin(Mathf.Pi*u))).MaterialOverride=_ivory;
+            }
+            t.Orb(_moon,"ffc635",new(.19f,.04f,0),Vector3.One*.21f);
+        }
+        GetNode<Node3D>("Model/Toadstool").Visible=!enabled;
+        if (_moon!=null) _moon.Visible=enabled;
+    }
+
     internal void Display(bool on, bool dim, float dt)
     {
         _level = Mathf.MoveToward(_level, on ? dim ? .28f : 1 : 0, 3*dt);
         _bulb.LightEnergy = 2.4f * _level * GlobalBasis.X.Length();
+        if (_ivory!=null) _ivory.EmissionEnergyMultiplier=1.6f*_level;
         _spots.EmissionEnergyMultiplier = 2.2f * _level;
         _stars.Visible = _level > 0;
         if (!_stars.Visible) return;

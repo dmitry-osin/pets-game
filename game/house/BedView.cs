@@ -81,6 +81,8 @@ public partial class BedView : Node3D
         world.Light.EveningStarted += Evening;
     }
 
+    internal void DressRoom(Outfit wear) => CollectionView.Bedroom(GetParent<Node3D>(),_quilt,wear);
+
     private static StandardMaterial3D Overlay(Color color) => new()
     {
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,

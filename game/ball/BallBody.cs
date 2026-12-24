@@ -44,6 +44,13 @@ public partial class BallBody : CharacterBody3D
         DrawBall(0);
     }
 
+    public int Style { get; private set; }
+    internal void Dress(BallId id)
+    {
+        Style=(int)id;
+        CollectionView.Pattern(_mesh,Style);
+    }
+
     internal MeadowPoint Capture()
     {
         // Pausing releases the hand before physics can consume the placement.

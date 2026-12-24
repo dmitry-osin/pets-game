@@ -168,6 +168,14 @@ for name in ('branch03', 'picture03', 'flight03', 'dew03', 'star03', 'shell03', 
     runs = 8 if name in ('shell03', 'dewcut03', 'starcut03') else 2 if name == 'flight03' else 1
     register('Change', name, runs, fixture=name)
 register('Growth', 'postpone03', fixture='flight03')
+for name in ('roomgift03','ballgift03'):
+    register('Reward', name, 2, fixture=name)
+for name in ('boxes03', 'grant03', 'direct03', 'use03', 'portrait03', 'keep03'):
+    register('Reward', name, {'grant03': 3, 'portrait03': 3, 'keep03': 2}.get(name, 1), fixture=name)
+for name in ('rainbow03','floral03','stars03'):
+    register('Growth', name, fixture=name)
+for name in ('place03', 'limit03'):
+    register('Decor', name, 2, fixture=name)
 register('Birth', 'quiet03', fixture='quiet03')
 register('Picnic03', 'leaf03', fixture='carry03')
 register('Picnic03', 'picnicfull03', fixture='picnicfull03')
