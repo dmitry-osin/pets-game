@@ -22,6 +22,7 @@ public partial class LeafGaze : Node
     internal Vector3? Firefly { get; set; }
     internal int Perched { get; set; } = -1;
     internal Vector3? GardenTarget { get; set; }
+    internal float? FrogRise { get; set; }
     public bool WatchingGarden => GardenTarget.HasValue;
     internal Vector3? BallTarget { get; set; }
     internal Vector2? FruitAim { get; set; }
@@ -113,6 +114,8 @@ public partial class LeafGaze : Node
     {
         float dt = (float)delta;
         _still += dt;
+        // Discard hover during the jump so it cannot pull the eyes back after landing.
+        if (FrogRise.HasValue) _pointer = null;
         var offset = Offset();
         float distance = offset?.Length() ?? float.PositiveInfinity;
         float interest = (1 - Mathf.SmoothStep(1.35f, 2.45f, distance))
@@ -170,7 +173,9 @@ public partial class LeafGaze : Node
         _pose.Alert = _face.Interest + 1.8f * twitch;
         float follow = 1 - Mathf.Exp(-5 * dt);
         float lead = Firefly.HasValue || ArtAim.HasValue ? 1 : Mathf.SmoothStep(0.08f, 0.23f, _attending);
-        _pose.Aim = _pose.Aim.Lerp(aim * Mathf.Lerp(1, lead, interest), follow);
+        var headAim = aim * Mathf.Lerp(1, lead, interest);
+        headAim.Y += 1.5f * (FrogRise ?? 0);
+        _pose.Aim = _pose.Aim.Lerp(headAim, follow);
         _pose.Lift = Mathf.Lerp(_pose.Lift, interest * lead, follow);
         _pose.Sniff = _face.Sniff;
         _pose.Shake = Shake + _face.TartShake;

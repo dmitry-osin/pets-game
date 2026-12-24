@@ -8,6 +8,13 @@ var pillow: MeshInstance3D
 var pet: Node3D
 var events: Array[int] = []
 
+# A synthetic press does not hold the OS mouse button. Ignore desktop hover
+# during the scripted drag, but deliver all held motion and button events.
+class DragGuard extends Node:
+    func _input(event: InputEvent) -> void:
+        if event is InputEventMouseMotion and event.button_mask==0:
+            get_viewport().set_input_as_handled()
+
 func at_bed(offset: Vector3) -> Vector2:
     return camera.unproject_position(bed.to_global(offset))
 
@@ -131,6 +138,7 @@ func exercise(previous: Dictionary) -> void:
     click(camera.unproject_position(Vector3(2,0,1.3)))
     await frames(18)
     check(pillow.position.y==0 and pet.position.y==0,"floor exit")
+    await cancel_carry()
     await carry(at_bed(Vector3(0,.8,0)))
     check(pillow.position.y<-.09,"carry in")
     await carry(camera.unproject_position(Vector3(2,0,1.3)))
@@ -162,16 +170,49 @@ func walk() -> void:
     await frames(6)
     await shot("rest")
 
-func carry(dest: Vector2) -> void:
+func lift_pet() -> DragGuard:
+    var guard := DragGuard.new()
+    current_scene.add_child(guard)
     button(point(head),true)
     OS.delay_msec(535)
     await frames(6)
+    check(world.get_node("PointerRouter").CapturedId==pet.get_instance_id(),"pet owns drag")
+    return guard
+
+func cancel_carry() -> void:
+    var mattress := bed.get_node("Model/Mattress") as MeshInstance3D
+    var centre := at_bed(Vector3(0,.8,0))
+    var floor_point := camera.unproject_position(Vector3(2,0,1.3))
+    var guard := await lift_pet()
+    move(centre,true)
+    check(mattress.material_overlay!=null,"highlight on entry before the next physics tick")
+    await frames(4)
+    move(floor_point,true)
+    check(mattress.material_overlay==null,"clear on exit before the next physics tick")
+    move(centre,true)
+    await frames(4)
+    check(mattress.material_overlay!=null,"highlight on return")
+    key(KEY_SPACE)
+    await frames(3)
+    check(paused and mattress.material_overlay==null,"cancel clears highlight while paused")
+    key(KEY_SPACE)
+    button(centre,false)
+    guard.queue_free()
+    await frames(110)
+    check(pillow.position.y==0 and pet.position.y==0,"no placement after cancellation")
+
+func carry(dest: Vector2) -> void:
+    var guard := await lift_pet()
     move(dest,true)
     await frames(34)
     if dest==at_bed(Vector3(0,.8,0)):
         check(bed.get_node("Model/Mattress").material_overlay!=null,"green mattress")
+    else:
+        check(bed.get_node("Model/Mattress").material_overlay==null,"no highlight over floor")
     if !captures.has("lift"): await shot("lift")
     button(dest,false)
+    guard.queue_free()
+    check(bed.get_node("Model/Mattress").material_overlay==null,"clear on release")
     await frames(110)
 
 func pull() -> void:

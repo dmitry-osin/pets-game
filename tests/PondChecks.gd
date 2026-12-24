@@ -161,9 +161,8 @@ func residents() -> void:
         if name=="Frog":
             await frames(14)
             check(actor.position.y>1.0,"frog jumps")
-            var eye := pet.find_child("SoftFaceL",true,false) as MeshInstance3D
-            check(eye.get_blend_shape_value(eye.find_blend_shape_by_name("LookUp"))>.12,"eyes follow frog above face on screen")
-            await shot("jump")
+            await follow_jump(actor,at)
+            continue
         if name=="Dragonfly":
             await frames(50)
             check(actor.global_position.distance_to(head.global_position)<1.8,"visit")
@@ -179,3 +178,35 @@ func residents() -> void:
     check(!pond.Watching and !gaze.WatchingGarden,"clear gaze after leaving")
     check(pond.find_children("Fish*","Node3D",false,false).size()==3,"three fish")
     await dock(true)
+
+func follow_jump(frog: Node3D, pad: Vector2) -> void:
+    var left := pet.find_child("SoftFaceL",true,false) as MeshInstance3D
+    var right := pet.find_child("SoftFaceR",true,false) as MeshInstance3D
+    var nose := pet.find_child("Nose",true,false) as Node3D
+    var left_up := left.find_blend_shape_by_name("LookUp")
+    var right_up := right.find_blend_shape_by_name("LookUp")
+    var down := left.find_blend_shape_by_name("LookDown")
+    check(left.get_blend_shape_value(left_up)>.12,"eyes follow frog above face on screen")
+    var high := 0
+    var peak := 0.0
+    var followed_pointer := false
+    # Start 18 frames after the click. Both eyes should follow the arc, then relax.
+    for i in 69:
+        var up := minf(left.get_blend_shape_value(left_up),right.get_blend_shape_value(right_up))
+        if i<24 and frog.position.y>1.0:
+            peak = maxf(peak,up)
+            if up>.65: high += 1
+        if i==2: move(pad+Vector2(4,3))
+        if i==10: await shot("jump")
+        if i==18:
+            var facing := (nose.global_position-head.global_position).normalized()
+            check(facing.y>.1,"head lifts with the jump")
+        if i==48:
+            check(frog.position.y<.85 and up<peak-.12,"eyes lower after landing")
+            await shot("landed")
+            move(point(head)+Vector2.DOWN*90)
+        if i>48 and left.get_blend_shape_value(down)>.15:
+            followed_pointer = true
+        await process_frame
+    check(high>=14,"sustained upward gaze with both eyes, frames="+str(high))
+    check(followed_pointer,"pointer after landing")

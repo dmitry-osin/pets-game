@@ -1,0 +1,140 @@
+"""Build version 22 fixtures from successful isolated runs of this same build."""
+import hashlib
+import json
+import shutil
+import uuid
+
+
+def load(path):
+    return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def read_world(root):
+    if not (root / '.pets-test').is_file():
+        raise ValueError('Missing test marker')
+    world = load(root / 'world/world.json')
+    if world['Version'] != 22:
+        raise ValueError('Review fixtures for this save version')
+    return world
+
+
+def saves(root):
+    world = root / 'world'
+    return [world / 'world.json', *world.rglob('previous-*.json'), *world.rglob('daily-*.json')]
+
+
+def fingerprints(root):
+    return {p.relative_to(root): hashlib.sha256(p.read_bytes()).digest() for p in saves(root)}
+
+
+def corrupt(source, target, all_copies=False, daily=False):
+    read_world(source)
+    if not (target / '.pets-test').is_file():
+        raise ValueError('Missing destination marker')
+    shutil.copytree(source / 'world', target / 'world')
+    intact = []
+    for path in saves(target):
+        if all_copies or path.name == 'world.json' or (daily and path.name.startswith('daily-')):
+            path.write_bytes(b'{damaged')
+        else:
+            intact.append(load(path)['Revision'])
+    if not all_copies:
+        (target / 'expected.txt').write_text(str(max(intact)), encoding='ascii')
+
+
+def legacy(root):
+    audio = {name: dict(Percent=level, Muted=name == 'Master')
+             for name, level in zip(('Master', 'Leaf', 'Effects', 'Ambience'), (68, 75, 56, 15))}
+    settings = dict(Display=dict(Mode=1, Width=1280, Height=800),
+                    Graphics=dict(Fps=60, VSync=False, Shadows=1, Blur=False), Audio=audio)
+    (root / 'settings.cfg').write_text(json.dumps(settings), encoding='utf-8')
+
+
+def prepare(root, fixture, seed, rehearsal):
+    if not fixture:
+        return
+    if fixture == 'legacy':
+        legacy(root)
+        return
+    if fixture == 'brokenart49':
+        if not rehearsal or not (rehearsal / '.pets-test').is_file():
+            raise ValueError('Supply --rehearsal with a completed T39 test root')
+        summary = load(rehearsal / 'summary.json')
+        if not summary['completed'] or summary['mode'] not in ('rehearse', 'full'):
+            raise ValueError('Incomplete T39 world')
+        corrupt(rehearsal, root, daily=True)
+        return
+    if fixture in ('bad49', 'rescue49', 'replay49'):
+        source = seed('trip49')
+        if fixture == 'replay49':
+            shutil.copytree(source / 'world', root / 'world')
+        else:
+            corrupt(source, root, all_copies=fixture == 'bad49')
+        return
+    if fixture in ('seed33', 'invite42', 'art'):
+        source = seed('artseed' if fixture == 'art' else fixture)
+        shutil.copyfile(source / 'world/world.json', root / 'seed.json')
+        if fixture == 'art':
+            shutil.copytree(source / 'world/art', root / 'world/art')
+        return
+    world = synthetic(fixture, seed)
+    (root / 'world').mkdir()
+    (root / 'world/world.json').write_text(json.dumps(world), encoding='utf-8')
+
+
+def synthetic(kind, seed):
+    if kind.startswith('stream'):
+        data = read_world(seed('spring23'))
+        data['Can'].update(Portions=int(kind[-1]), Selected=False, Docked=False, Position=None)
+        data['Choice'] = 0
+        return data
+    base = 'carry24' if kind.startswith('plant') else 'orchard21' if kind == 'treat' else 'pick26'
+    data = read_world(seed(base))
+    data.update(Choice=0, Transfer=0, Mode=1)
+    data['Basket']['Outside'] = []
+    data['Prompts'].update(QuietUntil=0, Showing=None, Until=0)
+    data['Orchard'] = dict(Apples=[0]*8, Pears=[0]*6)
+    if kind == 'treat':
+        meadow = dict(Place=5, Spring=False)
+        data['Route'].update(Origin=meadow, Target=meadow, Visits=32, InTransit=False, ReturnPath=[])
+        data['Can'] = dict(Site=0, Portions=0, Docked=False, Selected=False, Invite=False,
+                           Introduced=False, Position=None)
+        data['Position'] = dict(X=0, Z=0)
+        data['Basket']['Counts'] = '3 1 2 5 9 6 100000 2 3 1 4 3 3 5'.split()
+    elif kind.startswith('plant'):
+        index = int(kind[5:])
+        slots = [3, 5, 4, 4, 5, 4, 3, 3, 3, 2, 1, 4][index]
+        data['Can'].update(Selected=False, Portions=4, Position=None)
+        data['Garden'] = {k: dict(Kind=index, Slots=[3]*slots)
+                          for k in ('First', 'Second', 'Third', 'Fourth')}
+    else:
+        orchard(data, kind)
+    return data
+
+
+def orchard(data, kind):
+    basket = data['Basket']
+    basket['Counts'][12] = '3'
+    if kind == 'emptycan':
+        data['Can'].update(Site=3, Portions=0, Invite=True, Introduced=False,
+                           Selected=False, Docked=False, Position=None)
+    elif kind == 'stages':
+        data['Orchard'].update(Apples=[59,47,37,12,0,0,0,0], Pears=[89,71,55,18,0,0])
+    elif kind.startswith('stock'):
+        basket['Counts'][12] = kind[5:]
+    elif kind == 'noapples':
+        basket['Counts'] = ['0']*14
+    elif kind in ('pile', 'full'):
+        basket['Counts'][12] = '1'
+        if kind == 'full':
+            data['Choice'] = 5
+        else:
+            data['Can'].update(Site=3, Portions=0, Introduced=True, Invite=False,
+                               Selected=False, Position=None)
+        for i in range(14):
+            pos = dict(X=-3+i%7, Z=1.5+(i//7)*.66) if kind == 'full' else dict(
+                X=round(-3.3+i%5*.62, 2), Z=round(-.5+i//5*.53, 2))
+            basket['Outside'].append(dict(Id=str(uuid.uuid4()), Kind=12, Place=4, Use=0,
+                                          Remaining=4, Peeled=False, Position=pos))
+    else:
+        raise ValueError('Unknown fixture ' + kind)

@@ -198,6 +198,23 @@ affected properties and their dependents. Do not rebuild an unrelated model.
   without approval. Use permitted local tools if MCP is unavailable. Report
   which route was used and any unverified result.
 
+## Reproducible tests
+
+- Keep reusable checks, scenario drivers, fixture builders and report scripts
+  under `tests/` alongside the change. Update [tests/README.md](tests/README.md)
+  or a linked guide so a fresh checkout can reproduce the work without chat
+  history, a local profile or scripts stored only in a temporary directory.
+- Document prerequisites, exact commands, isolated starting state, actions,
+  repeat launches, expected results, failure signals and log locations.
+  Distinguish automated assertions from observations that need a person.
+- For long measurements record build identity, machine, renderer, settings,
+  focus and idle-PC confirmation, route, timing method, duration, interruption
+  rules and acceptance thresholds. Keep the analysis reproducible from logs.
+  Retain anonymized conclusions in the project protocol. Keep raw logs, saves,
+  captures, binaries, secrets and machine-specific paths out of Git.
+- Check that new sources are visible to Git. The existing permission rules
+  for staging, committing and publishing still apply.
+
 ## Verification and review
 
 1. Define a repeatable check before changing behavior. For testable logic,

@@ -153,6 +153,7 @@ public partial class LeafActivity : Node
         if (_pond==null) return;
         _pond.StopWatching();
         _pond = null;
+        _gaze.FrogRise = null;
         _gaze.GardenTarget = null;
         _travel.WatchPoint(null);
         _current = Activity.Idle;
@@ -227,6 +228,7 @@ public partial class LeafActivity : Node
             else
             {
                 _gaze.GardenTarget = _pond.EyeTarget;
+                _gaze.FrogRise = _pond.FrogRise;
                 _travel.WatchPoint(_pond.Target);
                 return;
             }

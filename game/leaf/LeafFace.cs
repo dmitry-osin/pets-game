@@ -100,6 +100,12 @@ public partial class LeafFace : Node
         _Process(0);
     }
 
+    internal void DeferBlink(float seconds)
+    {
+        // Let an active blink finish, and keep explicit splash reactions immediate.
+        if (_blinkIn > 0) _blinkIn = Mathf.Max(_blinkIn, seconds);
+    }
+
     public void React(string cue)
     {
         switch (cue)

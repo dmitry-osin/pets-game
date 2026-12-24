@@ -17,7 +17,8 @@ public partial class PondLife : Node3D
     private LeafActivity _activity = null!;
     private float _mirror, _blinkDelay;
     private Vector2 _lastSplash;
-    private float _time, _jump = 2, _visit = 3, _watch, _cooldown;
+    private const float JumpDelay = .1f, Flight = .72f, Landing = JumpDelay + Flight;
+    private float _time, _jump = 2, _jumpArc, _visit = 3, _watch, _cooldown;
     private Vector3 _approach, _target;
     private Node3D? _actor, _pressed;
     private Vector3? _stream;
@@ -25,6 +26,7 @@ public partial class PondLife : Node3D
     public bool WatchingFish => Watching && _actor!=null && System.Array.IndexOf(_fish,_actor)>=0;
     public string Focus { get; private set; } = "";
     internal Vector3 Target => _actor?.GlobalPosition ?? ToGlobal(_target);
+    internal float? FrogRise => _actor == _frog && _jump < Landing ? _jumpArc : null;
 
     // The pond lies behind the pet. From the raised bank camera a fish can be
     // above the face on screen even when its height in the world is lower.
@@ -36,7 +38,9 @@ public partial class PondLife : Node3D
             var nose = _gaze.Nose;
             var point = Target;
             var projected = camera.ProjectPosition(camera.UnprojectPosition(point),-camera.ToLocal(nose).Z);
-            return point with { Y=Mathf.Lerp(nose.Y,projected.Y,.62f) };
+            // Follow the full screen-space rise, then ease back to the pad.
+            float follow = Mathf.Lerp(.62f, 1, FrogRise ?? 0);
+            return point with { Y=Mathf.Lerp(nose.Y,projected.Y,follow) };
         }
     }
 
@@ -148,8 +152,9 @@ public partial class PondLife : Node3D
         else if (_pressed==_frog)
         {
             _actor = _frog;
-            _jump = 0;
+            _jump = _jumpArc = 0;
             point = _pad.Position;
+            _face.DeferBlink(Landing);
             _face.React("Surprise");
         }
         else if (_pressed==_fly)
@@ -248,14 +253,15 @@ public partial class PondLife : Node3D
     private void Jump(float dt)
     {
         _jump += dt;
-        float t = Mathf.Clamp((_jump-.1f)/.72f,0,1);
+        float t = Mathf.Clamp((_jump-JumpDelay)/Flight,0,1);
         float arc = 4*t*(1-t);
+        _jumpArc = arc;
         float squash = Mathf.Max(0,1-Mathf.Abs(_jump-.09f)*10)+Mathf.Max(0,1-Mathf.Abs(_jump-.83f)*9);
         _frog.Position = _pad.Position+new Vector3(.42f*arc,.234f+.97f*arc-.048f*squash,.23f*arc);
         _frog.Scale = new Vector3(1+.1f*squash,1-.21f*squash+.03f*Mathf.Sin(4*_time),1)*.94f;
         _frog.Rotation = new(-.27f*Mathf.Sin(t*Mathf.Tau),.2f+.17f*Mathf.Sin(_time),0);
         _legL.Rotation = _legR.Rotation = new(-1.22f*arc,0,0);
-        if (_jump>=.82f && _jump-dt<.82f)
+        if (_jump>=Landing && _jump-dt<Landing)
         {
             _water.Splash(_pad.Position);
             World.Audio.PlayAt("spring/frog",_frog.GlobalPosition);

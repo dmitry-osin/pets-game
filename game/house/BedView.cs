@@ -34,14 +34,25 @@ public partial class BedView : Node3D
     private float _restHeight;
     private MeshInstance3D _quilt = null!, _pillow = null!, _mattress = null!;
     private StandardMaterial3D _gold = null!, _green = null!;
-    private bool _approach, _climbing, _watching;
+    private bool _approach, _climbing, _watching, _highlight;
     private float _climb, _press, _pull, _fold, _peek, _guide;
     private Vector3 _start, _top;
     private Func<Vector3,float> _support = null!;
 
     internal bool Occupied => _climbing || State.InBed;
     internal bool Busy => Occupied || _approach;
-    internal bool Highlight { get; set; }
+    internal bool Highlight
+    {
+        get => _highlight;
+        set
+        {
+            if (_highlight == value && _guide <= 0) return;
+            _guide = 0;
+            _highlight = value;
+            // Drag and pause events can both arrive before the next physics tick.
+            _mattress.MaterialOverlay = value ? _green : null;
+        }
+    }
     internal Vector3 Foot => ToGlobal(new(1.06f,0,2.95f));
     internal Vector3 Nest => ToGlobal(new(-.22f,.77f,.18f));
     private bool Here => _world.Travel.Current == Location.Bedroom && !_world.Travel.InTransit;
@@ -112,6 +123,7 @@ public partial class BedView : Node3D
     internal void Guide()
     {
         if (!Here) _world.House.OpenRoom(Location.Bedroom, TravelSource.Hint);
+        _mattress.MaterialOverlay = _green;
         _guide = 4;
     }
 
@@ -162,7 +174,7 @@ public partial class BedView : Node3D
         else
         {
             if (Occupied) return;
-            _guide = 0;
+            Highlight = false;
             _travel.GoTo(Foot);
             _approach = _travel.Walking;
             return;
@@ -265,7 +277,7 @@ public partial class BedView : Node3D
     {
         StopApproach();
         StopWatching();
-        Highlight = false;
+        if (lift || _highlight) Highlight = false;
         if (!Occupied) return;
         if (_climbing) _travel.Relax(1);
         _climbing = false;
@@ -310,13 +322,12 @@ public partial class BedView : Node3D
 
     private void Dress(float dt)
     {
-        _guide = Mathf.Max(0,_guide-dt);
+        if (_guide > 0 && (_guide -= dt) <= 0) _mattress.MaterialOverlay = null;
         _peek = Mathf.Max(0,_peek-dt);
         float wake = Director.WakeTime;
         _press = Mathf.MoveToward(_press, State.InBed && wake < 1.12f ? 1 : 0,dt*3);
         _mattress.Position = Vector3.Down*(.045f*_press);
         _pillow.Position = Vector3.Down*(.114f*_press);
-        _mattress.MaterialOverlay = Highlight || _guide > 0 ? _green : null;
         _quilt.MaterialOverlay = State.Selected ? _gold : null;
         float goal = State.Covered ? 1 - Mathf.SmoothStep(.06f,.64f,wake) : _peek > .59f ? .82f : _pull;
         _fold = Mathf.MoveToward(_fold,goal,dt*2.35f);
