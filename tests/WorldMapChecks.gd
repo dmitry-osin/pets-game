@@ -72,26 +72,28 @@ func show_map() -> void:
     check(atlas.Here==route.Current,"pet location")
 
 func hover_here() -> void:
+    await verify_lift(self, atlas, route.Current)
+
+static func verify_lift(driver: SceneTree, atlas: Node, here: int) -> void:
     var leaf := atlas.get_node("Diorama/Leaf") as Node3D
-    var here: int = route.Current
     var path: String = ["House/Interior/BedroomSet","House/Interior/KitchenSet",
-        "House/Interior/StudioSet","Pots","Orchard","Meadow"][here]
+        "House/Interior/StudioSet","Pots","Orchard","Meadow","Grove"][here]
     var floor_node := atlas.get_node("Diorama/"+path) as Node3D
     var base := floor_node.global_position.y
     var feet := Vector3(0,.16,1.65) if here<3 else Vector3(0,.27,3.8)
     var hover := InputEventMouseMotion.new()
     hover.position = atlas.Point(here)
-    root.push_input(hover,true)
-    await frames(18)
-    check(atlas.Hovered==here and floor_node.global_position.y>base,"raised current place "+str(here))
+    driver.root.push_input(hover,true)
+    await driver.frames(18)
+    driver.check(atlas.Hovered==here and floor_node.global_position.y>base,"raised current place "+str(here))
     for i in 38:
-        check(leaf.global_position.distance_to(floor_node.to_global(feet))<.125,"feet follow "+str(here))
-        if i==22: await shot("here-"+str(here))
-        await process_frame
+        driver.check(leaf.global_position.distance_to(floor_node.to_global(feet))<.125,"feet follow "+str(here))
+        if i==22: await driver.shot("here-"+str(here))
+        await driver.process_frame
     hover.position = Vector2(4,4)
-    root.push_input(hover,true)
-    await frames(15)
-    check(is_equal_approx(floor_node.global_position.y,base) and leaf.global_position.distance_to(floor_node.to_global(feet))<.125,"settle after hover")
+    driver.root.push_input(hover,true)
+    await driver.frames(15)
+    driver.check(is_equal_approx(floor_node.global_position.y,base) and leaf.global_position.distance_to(floor_node.to_global(feet))<.125,"settle after hover")
 
 func exercise() -> void:
     await show_map()

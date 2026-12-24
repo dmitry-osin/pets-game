@@ -69,7 +69,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
                 case NightStage.Moon:
                     foreach (var fruit in before.Basket.Outside)
                         world.Stock.Return(fruit.Id);
-                    foreach (var location in Enum.GetValues<Location>())
+                    foreach (var location in world.Layout.Addresses)
                         world.Layout.Resolve(location).Food!.Basket.Reconcile();
                     world.SyncBaskets();
                     break;
@@ -365,7 +365,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         var cupPlace = snapshot.Cup.Position.HasValue ? snapshot.Route.Origin.Place : world.Transfer.CupHome;
         if (world.KitchenSeen) place.Area.Retire("Basket");
         if (world.KitchenSeen || !world.Water.Available) place.Area.Retire("Cup");
-        foreach (var location in Enum.GetValues<Location>())
+        foreach (var location in world.Layout.Addresses)
         {
             var food = world.Layout.Resolve(location).Food!;
             var choice = location == snapshot.Route.Origin.Place ? snapshot.Choice : MeadowChoice.None;
@@ -391,6 +391,8 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         var parent = old.GetParent();
         int index = old.GetIndex();
         var fresh = GD.Load<PackedScene>(old.SceneFilePath).Instantiate<WorldStage>();
+
+        if (old.Layout.HasGrove) fresh.GetNode<WorldLayout>("Layout").IncludeGrove();
 
         // RemoveChild emits TreeExiting synchronously, before the next binding.
         parent.RemoveChild(old);

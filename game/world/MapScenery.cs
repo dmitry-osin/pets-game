@@ -8,6 +8,7 @@ namespace Pets;
 // Only visual props live in the diorama. Use the same toy geometry as the playable sets.
 internal sealed class MapScenery
 {
+    internal static readonly Vector2 GroveRadius = new(7.65f, 8);
     private readonly OrchardView _orchard = null!;
     private readonly PotView[] _pots = new PotView[4];
     private readonly ToySets _toys;
@@ -22,7 +23,17 @@ internal sealed class MapScenery
         _house = stage.GetNode<Node3D>("House");
         _land = stage.GetNode<Node3D>("Ground");
         _toys = new ToySets(_house.GetNode<Node3D>("Interior"));
-        Garden();
+        var grove = stage.GetNodeOrNull<Node3D>("Grove");
+        Garden(grove != null);
+        if (grove != null)
+        {
+            Island(grove, GroveRadius.X, GroveRadius.Y);
+            var tree = new Node3D { Position = new(0, .2f, -2.35f), Scale = Vector3.One * 1.65f };
+            grove.AddChild(tree);
+            GroveView.Tree(tree, _toys);
+            Path(new(16,-11), new(11,-10), new(8,-5));
+            Path(new(16,-10), new(19,-4), new(16,5));
+        }
         _waterfall = Model(_land,"garden/spring",new(1,.17f,16.3f),1.85f);
         _waterfall.GetNode<Node3D>("LeftPath").Hide();
         _waterfall.GetNode<Node3D>("RightPath").Hide();
@@ -130,7 +141,7 @@ internal sealed class MapScenery
         }
     }
 
-    private void Garden()
+    private void Garden(bool hasGrove)
     {
         _toys.Disc(_land,"7ca834",new(0,-0.51f,0),new(245,0.9f,245));
         _toys.Orb(_land,"ffdb8d",new(0,-0.09f,-1),new(22,0.49f,16));
@@ -151,7 +162,8 @@ internal sealed class MapScenery
             Prop(_land,"bush",new(i*4.4f,0,25.9f+Mathf.Cos(i)*2),3.7f+Mathf.Sin(i));
             Prop(_land,"flower",new(i*4.4f+0.6f,0,22.2f+Mathf.Cos(i)*2),1.85f);
         }
-        for (int i = 0; i < 3; i++) Tree(13+i*3.9f,-16+i%2*4,1.56f-i*0.16f);
+        if (!hasGrove)
+            for (int i = 0; i < 3; i++) Tree(13+i*3.9f,-16+i%2*4,1.56f-i*0.16f);
         for (int i = 0; i < 4; i++)
             _toys.Orb(_land,"ffe0ab",new(0,0.24f,1.12f+1.29f*i),new(3.2f-i*0.32f,0.29f,1.18f));
         for (int i = 0; i < 10; i++)

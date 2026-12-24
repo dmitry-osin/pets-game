@@ -72,7 +72,7 @@ internal static class PantryTests
     public static void SixLimits()
     {
         var p = new Pantry();
-        int[] limits = [3,6,3,8,14,6];
+        int[] limits = [3,6,3,8,14,6,6];
         foreach (var place in Enum.GetValues<Location>())
         {
             int limit = limits[(int)place];
@@ -85,7 +85,7 @@ internal static class PantryTests
             Check(!p.Return(oldest) && p.Outside.Count(f => f.Place == place) == limit,
                 $"Oldest bitten fruit returns first in {place}.");
         }
-        Check(p.Outside.Count == 40 && p.Count(FruitKind.Banana) == 6, "Independent limits.");
+        Check(p.Outside.Count == 46 && p.Count(FruitKind.Banana) == 7, "Independent limits.");
     }
 
     public static void AllBusy()

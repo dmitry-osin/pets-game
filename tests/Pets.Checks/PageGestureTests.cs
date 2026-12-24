@@ -65,7 +65,7 @@ internal static class PageGestureTests
             page.CheckAxis(dx, 0);
             int direction = page.Update(dx, 0, true).Direction;
             Check(direction != 0, "No step.");
-            var next = WorldRoute.Step(route.State.Target.Place, direction);
+            var next = WorldRoute.Step(route.State.Target.Place, direction, grove: false);
             Check(route.Confirm(new(next), TravelSource.Manual), "Redirect refused.");
         }
         Check(route.Arrive(out bool first) && first && route.State.Origin.Place == Location.Bedroom &&

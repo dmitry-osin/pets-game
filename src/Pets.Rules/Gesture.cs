@@ -102,6 +102,14 @@ public sealed class Gesture
         Moved = false;
     }
 
+    public void ResumeCarry(ulong petId, long ms)
+    {
+        if (Active) return;
+        Begin(new(TargetKind.Leaf, petId), ms);
+        Moved = true;
+        _intent = Intent.Held;
+    }
+
     public void ResumeDrag(Target target, long ms)
     {
         Begin(target, ms);

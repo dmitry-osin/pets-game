@@ -14,10 +14,23 @@ public partial class WorldLayout : Node3D
     internal bool Direct { get; set; }
     private const float GateX = 4;
     private const float FlatPart = 0.13f;
-    private const float Lap = 6 * Pitch;
-    private readonly LocationView[] _places = new LocationView[6];
-    private readonly Vector3[] _centres = new Vector3[6];
-    private readonly Node3D[] _links = new Node3D[6];
+    internal bool HasGrove { get; private set; }
+    internal int Count => WorldRoute.AddressCount(HasGrove);
+    internal int KitchenSlot => HasGrove ? 3 : 2;
+    private float Lap => Count * Pitch;
+    private LocationView[] _places = [];
+    private Vector3[] _centres = [];
+    private Node3D[] _links = [];
+    internal IEnumerable<Location> Addresses
+    {
+        get { for (int i = 0; i < Count; i++) yield return (Location)i; }
+    }
+
+    internal void IncludeGrove()
+    {
+        HasGrove = true;
+        AddChild(GD.Load<PackedScene>("res://grove/Grove.tscn").Instantiate<GroveView>());
+    }
     private Node3D _spring = null!;
     private Atmosphere _air = null!;
     private readonly List<(Node3D Node, float X, float Height)> _wings = [];
@@ -26,19 +39,22 @@ public partial class WorldLayout : Node3D
     internal float InteriorBlend { get; private set; }
 
     public LocationView Resolve(Location place) => _places[(int)place];
-    internal static Location Place(int index) => (Location)Mathf.PosMod(index + 5, 6);
+    private Location Place(int index) => (Location)Mathf.PosMod(index + (int)Location.Meadow, Count);
     internal Vector3 Centre(Location place) => _centres[(int)place];
 
     public override void _Ready()
     {
-        foreach (Location place in Enum.GetValues<Location>())
+        _places = new LocationView[Count];
+        _centres = new Vector3[Count];
+        _links = new Node3D[Count];
+        foreach (Location place in Addresses)
         {
             var view = place == Location.Meadow ? GetNode<LocationView>("../Meadow") : GetNode<LocationView>(place.ToString());
             _places[(int)place] = view;
             // The meadow's near daisies project farther into the lawn than the garden trim.
             if (MeadowPoint.HasGrass(place))
                 view.Area.OpenGrassX = place == Location.Meadow ? 2.0f : 3.1f;
-            _centres[(int)place] = view.Position;
+            _centres[(int)place] = view.Position + (HasGrove && place != Location.Meadow ? Vector3.Right * Pitch : Vector3.Zero);
         }
         var meadow = Resolve(Location.Meadow);
         _air = meadow.GetNode<Atmosphere>("Atmosphere");
@@ -52,10 +68,11 @@ public partial class WorldLayout : Node3D
         var interior = meadow.GetNode<Node3D>("House/Cottage/Interior");
         interior.Hide();
         var sets = new ToySets(interior);
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < Count; i++)
         {
             var place = Place(i);
-            if (i > 0) sets.Furnish(place, Resolve(place).GetNode<Node3D>("Scenery"));
+            if (place == Location.Grove) GroveView.Furnish(Resolve(place).GetNode<Node3D>("Scenery"), sets);
+            else if (i > 0) sets.Furnish(place, Resolve(place).GetNode<Node3D>("Scenery"));
             var link = new Node3D { Name = place + "Path" };
             AddChild(link);
             _links[i] = link;
@@ -76,7 +93,7 @@ public partial class WorldLayout : Node3D
     {
         bool uphill = from == Location.Pots && to == Location.Studio;
         bool direct = from == Location.Meadow && to == Location.Kitchen;
-        if (from == Location.Kitchen && to == Location.Meadow || !uphill && WorldRoute.Step(to, 1) == from)
+        if (from == Location.Kitchen && to == Location.Meadow || !uphill && WorldRoute.Step(to, 1, HasGrove) == from)
         {
             var reversed = Path(to, from);
             Array.Reverse(reversed);
@@ -89,7 +106,7 @@ public partial class WorldLayout : Node3D
             for (int i = 0; i < steps.Length; i++) steps[i].Z *= -1;
             return steps;
         }
-        if (!direct && WorldRoute.Step(from, 1) != to) return [];
+        if (!direct && WorldRoute.Step(from, 1, HasGrove) != to) return [];
         var a = Centre(from) + Resolve(from).Area.Gate(1);
         var b = Centre(to) + Resolve(to).Area.Gate(-1);
         if (to == Location.Meadow) b.X += Lap;
@@ -132,7 +149,7 @@ public partial class WorldLayout : Node3D
     internal float Floor(float x)
     {
         int i = Direct ? 0 : Mathf.FloorToInt(x / Pitch);
-        int j = Direct ? 2 : i + 1;
+        int j = Direct ? KitchenSlot : i + 1;
         float t = Mathf.InverseLerp(i * Pitch + GateX, j * Pitch - GateX, x);
         float blend = Mathf.SmoothStep(FlatPart, 1 - FlatPart, t);
         return Mathf.Lerp(Centre(Place(i)).Y, Centre(Place(j)).Y, blend);
@@ -167,7 +184,7 @@ public partial class WorldLayout : Node3D
     {
         var result = new List<Vector3>(40);
         var destination = Place(to);
-        int step = Direct ? 2 : 1;
+        int step = Direct ? KitchenSlot : 1;
         var start = Place(to - direction * step);
         float endX = to * Pitch;
         float startX = endX - direction * Pitch * step;
@@ -207,7 +224,7 @@ public partial class WorldLayout : Node3D
         }
     }
 
-    internal const float BankX = Pitch * 4.5f;
+    internal float BankX => Pitch * (Count - 1.5f);
     private Node3D? _shifted;
 
     internal void Settle(Location location, bool spring = false)
@@ -215,7 +232,7 @@ public partial class WorldLayout : Node3D
         Direct = false;
         Frame(spring ? BankX : Centre(location).X);
         // Keep the side's local play surface at the origin while the background
-        // follows the camera. The bank does not create a seventh inventory.
+        // follows the camera. The bank does not create a separate inventory.
         if (spring)
         {
             var active = Resolve(location);
@@ -235,22 +252,22 @@ public partial class WorldLayout : Node3D
         }
         Origin = new(x, Floor(x), 0);
         // Keep the framing continuous through the ring seam and on reversed swipes.
-        float slot = Mathf.PosMod(x,Lap)/Pitch;
+        float slot = Mathf.PosMod(x,Lap)/Pitch - (HasGrove ? 1 : 0);
         InteriorBlend = Mathf.SmoothStep(.25f,.9f,slot)*(1-Mathf.SmoothStep(3.1f,3.75f,slot));
         float Offset(float at) => Mathf.PosMod(at - x + Lap / 2, Lap) - Lap / 2;
         _shortcut.Visible = Direct;
         _shortcut.Position = -Origin;
-        float recess = Direct ? Mathf.SmoothStep(0, 7, Mathf.Min(x, Pitch * 2 - x)) * 8 : 0;
-        for (int i = 0; i < 6; i++)
+        float recess = Direct ? Mathf.SmoothStep(0, 7, Mathf.Min(x, Pitch * KitchenSlot - x)) * 8 : 0;
+        for (int i = 0; i < Count; i++)
         {
             var site = Place(i);
             var view = Resolve(site);
             var centre = Centre(site);
             float dx = Offset(centre.X);
-            view.Position = new(dx, centre.Y - Origin.Y, site == Location.Bedroom ? -recess : 0);
+            view.Position = new(dx, centre.Y - Origin.Y, site is Location.Bedroom or Location.Grove ? -recess : 0);
             Residency.Position(site,Mathf.Abs(dx));
             float bridge = Offset(centre.X + Pitch / 2);
-            _links[i].Position = new(bridge - centre.X - Pitch / 2, -Origin.Y, i < 2 ? -recess : 0);
+            _links[i].Position = new(bridge - centre.X - Pitch / 2, -Origin.Y, i < KitchenSlot ? -recess : 0);
             _links[i].Visible = Mathf.Abs(bridge) < 20;
         }
         _air.GlobalPosition = Vector3.Down * Origin.Y;

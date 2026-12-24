@@ -16,15 +16,28 @@ public partial class Main : Node3D
     private StartScreen _start = null!;
     private PauseController _pause = null!;
 
+    private OpenResult _opened = new(LoadStatus.Empty);
+    private string? _root;
+
+    public override void _EnterTree()
+    {
+        // Choose the rail from the validated world, never from a command-line flag alone.
+        var live = DisplayServer.GetName() == "headless" ? null : ProjectSettings.GlobalizePath("user://");
+        _root = GetTree().CurrentScene == this
+            ? StorageRoot.Resolve(live, OS.GetCmdlineArgs(), OS.GetCmdlineUserArgs()) : null;
+        if (_root != null) _opened = WorldStore.Open(Path.Combine(_root, "world"));
+        if (_opened.State?.Version == WorldSnapshot.GenerationVersion)
+            GetNode<WorldLayout>("World/Layout").IncludeGrove();
+    }
+
     public override void _Ready()
     {
         _saves = GetNode<SaveCoordinator>("Saves");
         _start = GetNode<StartScreen>("Start");
         _pause = GetNode<PauseController>("Pause");
-        var live = DisplayServer.GetName() == "headless" ? null : ProjectSettings.GlobalizePath("user://");
-        var root = GetTree().CurrentScene == this
-            ? StorageRoot.Resolve(live, OS.GetCmdlineArgs(), OS.GetCmdlineUserArgs()) : null;
-        var opened = root == null ? new OpenResult(LoadStatus.Empty) : WorldStore.Open(Path.Combine(root, "world"));
+        var opened = _opened;
+        _opened = new(LoadStatus.Empty);
+        var root = _root;
         if (opened.Store != null) _settings.Load(root!, opened.State);
 
         var display = new Windows.DisplayController(GetWindow(), _settings);

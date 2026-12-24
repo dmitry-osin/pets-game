@@ -1,7 +1,7 @@
 # Godot .NET --fixed-fps 60. Embedded world, no personal save.
 extends SceneTree
 
-const PLACES := ["Bedroom", "Kitchen", "Studio", "Pots", "Orchard", "Meadow"]
+var addresses := ["Bedroom", "Kitchen", "Studio", "Pots", "Orchard", "Meadow"]
 var failures := 0
 var world: Node
 var layout: Node
@@ -92,12 +92,12 @@ func run() -> void:
 
 func check_paths() -> void:
     var places := []
-    for i in 6:
+    for i in addresses.size():
         var place: Node = layout.Resolve(i)
-        check(place.name == PLACES[i] and !places.has(place), "distinct location " + str(i))
+        check(place.name == addresses[i] and !places.has(place), "distinct location " + str(i))
         places.append(place)
         for side in [-1,1]:
-            var j := wrapi(i+side,0,6)
+            var j := wrapi(i+side,0,addresses.size())
             var path: PackedVector3Array = layout.Path(i,j)
             check(path.size()>3 and layout.Reachable(i,j), "reachable " + str([i,j]))
             var back: PackedVector3Array = layout.Path(j,i)
@@ -140,7 +140,7 @@ func exercise() -> void:
         for i in 14:
             var spring: bool = !travel.AtSpring and current==(3 if direction==1 else 4)
             var expected := current if spring else wrapi(current + direction,0,6)
-            var label: String = "Spring" if spring else PLACES[expected]
+            var label: String = "Spring" if spring else addresses[expected]
             var prior := stops.size()
             key(direction)
             check(travel.InTransit and travel.Target == expected, "page accepted " + str(expected))
@@ -179,7 +179,7 @@ func exercise() -> void:
         for destination in [1,5]:
             var previous := stops.size()
             check(travel.Shortcut()>0, "direct trip")
-            await follow("direct-" + PLACES[destination], 210)
+            await follow("direct-" + addresses[destination], 210)
             check(stops.size()==previous+1 and travel.Current==destination,"kitchen without bedroom stop")
     else:
         check(false, "direct kitchen journey unavailable")
@@ -194,7 +194,7 @@ func exercise() -> void:
 # confirmed destination is identical to the starting location.
 func track_wrap() -> void:
     var x: float = layout.Resolve(5).position.x
-    if absf(x-previous_x)>48: laps += signi(int(x-previous_x))
+    if absf(x-previous_x)>addresses.size()*8: laps += signi(int(x-previous_x))
     if travel.Moving and travel.Progress>0.01 and travel.Progress<0.99 and absf(x-previous_x)<0.0001:
         still += 1
         longest_hold = maxi(longest_hold,still)
@@ -217,9 +217,10 @@ func follow(label: String, limit := 150) -> void:
         check(spring.scale.is_equal_approx(Vector3.ONE),"spring keeps its size throughout travel")
         if not shots.is_empty():
             var rail: Vector2 = grass.get_instance_shader_parameter("rail")
-            var x := wrapf(rail.x + orchard.global_position.x - 80.0,-48.0,48.0)
-            check(is_equal_approx(rail.y,96.) and absf(x)<.001,"lawn stays anchored to orchard")
-        for point in 6:
+            var length := addresses.size()*16.0
+            var x := wrapf(rail.x + orchard.global_position.x - (length-16),-length/2,length/2)
+            check(is_equal_approx(rail.y,length) and absf(x)<.001,"lawn stays anchored to orchard")
+        for point in addresses.size():
             var site := layout.Resolve(point) as Node3D
             if absf(site.position.x)<10:
                 check(site.get_node("Scenery").is_visible_in_tree(),"no missing scenery while steering")

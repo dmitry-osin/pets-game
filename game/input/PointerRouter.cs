@@ -65,6 +65,21 @@ public partial class PointerRouter : Node
         }
     }
 
+    internal void ResumeLeaf(Vector2 point)
+    {
+        if (_gesture.Active) return;
+        _press = _lastPoint = point;
+        long now = (long)Time.GetTicksMsec();
+        _speed.Reset(now);
+        _gesture.ResumeCarry(_spring.World.Pet.GetInstanceId(), now);
+        CurrentIntent = Intent.Held;
+        _camera.SetInteraction(true);
+        _pickup = _spring.World.Pet.GlobalPosition;
+        _reach = 1;
+        _carry.Lift(resumed: true);
+        SetProcess(true);
+    }
+
     internal void ResumeItem(Vector2 point, bool fromPanel = false)
     {
         var owner = Selected;
@@ -726,6 +741,7 @@ public partial class PointerRouter : Node
             _reach = Mathf.Max(_reach, reach);
             _carry.Follow(_pickup.Lerp(hit.Value, _reach));
         }
+        if (!released && WideView && _spring.World.Layout.HasGrove && Pages?.TrackLeaf(point) == true) return;
         Bed.Highlight = Bed.OnBed(point);
         if (!released) return;
         _carry.Land(Bed.Highlight ? Bed : null);

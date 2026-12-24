@@ -3,13 +3,13 @@ using System.Collections.Immutable;
 
 namespace Pets.Rules;
 
-public enum Location { Bedroom, Kitchen, Studio, Pots, Orchard, Meadow }
+public enum Location { Bedroom, Kitchen, Studio, Pots, Orchard, Meadow, Grove }
 public enum TravelSource { Manual, Map, Hint, Return }
 
 public readonly record struct RoutePoint(Location Place, bool Spring = false)
 {
     internal bool Valid => Enum.IsDefined(Place) && (!Spring || Place is Location.Pots or Location.Orchard);
-    internal int VisitBit => Spring ? 1 << 6 : 1 << (int)Place;
+    internal int VisitBit => Spring ? 1 << 6 : Place == Location.Grove ? 1 << 7 : 1 << (int)Place;
 }
 
 public sealed record RouteSnapshot(RoutePoint Origin, RoutePoint Target, bool InTransit, int Visits,
@@ -24,7 +24,7 @@ public sealed record RouteSnapshot(RoutePoint Origin, RoutePoint Target, bool In
     {
         get
         {
-            if ((Visits & ~0x7f) != 0 || !Visited(new(Location.Meadow)) || !Visited(Origin) ||
+            if ((Visits & ~0xff) != 0 || !Visited(new(Location.Meadow)) || !Visited(Origin) ||
                 !Target.Valid || (!InTransit && Origin != Target) || ReturnPath.IsDefault) return false;
             // Each return must actually move, including the first one after a reload.
             var next = Target;
@@ -52,18 +52,20 @@ public sealed class WorldRoute
 
     public WorldRoute(RouteSnapshot? saved = null) => State = saved ?? RouteSnapshot.Initial;
 
-    public static Location Step(Location from, int direction)
+    public static int AddressCount(bool grove) => (int)(grove ? Location.Grove : Location.Meadow) + 1;
+
+    public static Location Step(Location from, int direction, bool grove = true)
     {
-        if (!Enum.IsDefined(from)) throw new ArgumentOutOfRangeException(nameof(from));
+        int count = AddressCount(grove);
+        if ((uint)from >= count) throw new ArgumentOutOfRangeException(nameof(from));
         if (direction is not (-1 or 1)) throw new ArgumentOutOfRangeException(nameof(direction));
-        const int count = (int)Location.Meadow + 1;
         return (Location)(((int)from + direction + count) % count);
     }
 
     // Both approaches share one spring visit, but keep the inventory of the arrival side.
-    public static RoutePoint Page(RoutePoint from, int direction)
+    public static RoutePoint Page(RoutePoint from, int direction, bool grove = true)
     {
-        var next = Step(from.Place, direction);
+        var next = Step(from.Place, direction, grove);
         if (from.Spring) return new(direction < 0 ? Location.Pots : Location.Orchard);
         if ((from.Place, next) is (Location.Pots, Location.Orchard) or (Location.Orchard, Location.Pots))
             return new(from.Place, true);

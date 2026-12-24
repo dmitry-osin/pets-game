@@ -87,7 +87,7 @@ public partial class WorldStage : Node3D
 
     internal void SyncBaskets(BasketView? except = null)
     {
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < Layout.Count; i++)
         {
             var place = (Location)i;
             if (!PileView.AvailableAt(place, KitchenSeen)) continue;

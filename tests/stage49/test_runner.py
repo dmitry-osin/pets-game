@@ -27,6 +27,29 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual((src / 'world/world.json').read_bytes(), data)
             self.assertFalse((src / '.pets-v23').exists())
 
+    def test_grove_fixtures_use_separate_v22_inputs(self):
+        import json
+        from fixtures import prepare
+        with tempfile.TemporaryDirectory() as location:
+            src = new_world('trip49', location)
+            (src / 'world').mkdir()
+            state = dict(Version=22, Can=dict(Portions=3), Cup=dict(Portions=3),
+                         Route=dict(Origin=dict(Place=0), Target=dict(Place=0), InTransit=False),
+                         Basket=dict(Counts=['3']*14, Outside=[]))
+            (src / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
+            for name in ('ring03', 'dry03', 'map03', 'oldtrip03', 'carry03', 'leaf03', 'picnicfull03'):
+                dst = new_world(name, location)
+                prepare(dst, CASES[name].fixture, lambda case: src, None)
+                self.assertTrue((dst / '.pets-v23').is_file())
+                data = read_world(dst)
+                self.assertEqual(data['Can']['Portions'], 0 if name == 'dry03' else 4)
+                self.assertEqual(data['Route']['InTransit'], name == 'oldtrip03')
+                self.assertEqual(data['Basket']['Counts'][12], '7' if name == 'picnicfull03' else '3')
+                if name in ('leaf03', 'carry03'):
+                    self.assertEqual(data['Cup']['Portions'], 1)
+                    self.assertEqual(len({f['Id'] for f in data['Basket']['Outside']}), 2)
+            self.assertEqual(read_world(src), state)
+
     def test_import_must_keep_its_page_and_original_file(self):
         import fixtures
         with tempfile.TemporaryDirectory() as location:

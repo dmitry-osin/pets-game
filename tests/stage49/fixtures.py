@@ -50,6 +50,9 @@ def legacy(root):
     (root / 'settings.cfg').write_text(json.dumps(settings), encoding='utf-8')
 
 
+GROVE_FIXTURES = ('ring03', 'dry03', 'map03', 'oldtrip03', 'carry03', 'picnicfull03')
+
+
 def generation_copy(root, source, name):
     """Use a real v22 world and its images, never a migration as the oracle."""
     state = read_world(source)
@@ -59,6 +62,21 @@ def generation_copy(root, source, name):
     shutil.copyfile(source / 'world/world.json', root / 'reference.json')
     if name != 'base03':
         (root / '.pets-v23').touch()
+    if name in GROVE_FIXTURES:
+        state['Can'].update(Portions=0 if name == 'dry03' else 4, Introduced=True)
+        if name == 'oldtrip03':
+            state['Route']['Origin']['Place'] = 5
+            state['Route']['InTransit'] = True
+        if name == 'picnicfull03':
+            state['Basket']['Counts'][12] = '7'
+        if name == 'carry03':
+            state['Route']['Origin']['Place'] = state['Route']['Target']['Place'] = 5
+            state['Cup']['Portions'] = 1
+            state['Basket']['Outside'] = [
+                dict(Id=str(uuid.uuid4()), Kind=kind, Place=5, Use=0, Remaining=left,
+                     Peeled=False, Position=dict(X=x, Z=1.6))
+                for kind, left, x in [(12, 3, -2.7), (0, 3, 2.7)]]
+        (root / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
     if name == 'guard03':
         state['Version'] = 24
         (root / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
@@ -88,7 +106,7 @@ def verify_import(root):
 
 
 def prepare(root, fixture, seed, rehearsal):
-    if fixture in ('base03', 'import03', 'store03', 'guard03'):
+    if fixture in ('base03', 'import03', 'store03', 'guard03') + GROVE_FIXTURES:
         generation_copy(root, seed('trip49'), fixture)
         return
     if not fixture:

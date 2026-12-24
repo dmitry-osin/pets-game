@@ -18,9 +18,10 @@ public partial class WorldMap : CanvasLayer
     private MeadowChoice _choice;
     private AnimationPlayer _wave = null!;
     private MapScenery? _garden;
-    private readonly Node3D[] _sets = new Node3D[6];
-    private readonly Vector3[] _bases = new Vector3[6];
-    private readonly OmniLight3D[] _lights = new OmniLight3D[6];
+    private Node3D[] _sets = [];
+    private Vector3[] _bases = [];
+    private OmniLight3D[] _lights = [];
+    private int SpringIndex => _sets.Length;
     private Vector2 _size;
     private Vector3 _wide;
     private RoutePoint _origin;
@@ -40,6 +41,12 @@ public partial class WorldMap : CanvasLayer
         _world = GetParent<WorldStage>();
         Preview = new(_world);
         _stage = GetNode<SubViewport>("Diorama");
+        int count = _world.Layout.Count;
+        _sets = new Node3D[count];
+        _bases = new Vector3[count];
+        _lights = new OmniLight3D[count];
+        if (_world.Layout.HasGrove)
+            _stage.AddChild(new Node3D { Name = "Grove", Position = new(16, 0, -13.5f) });
         _lens = _stage.GetNode<Camera3D>("Camera");
         _wide = _lens.Position;
         _picture = GetNode<TextureRect>("Picture");
@@ -93,10 +100,23 @@ public partial class WorldMap : CanvasLayer
     private static readonly Vector3 Pond = new(1, 1.9f, 16.3f);
     public Vector2 SpringPoint() => _lens.UnprojectPosition(Pond) * _size / (Vector2)_stage.Size;
 
+    private bool HitsGrove(Vector2 at)
+    {
+        // Test the resting island before the meadow's padded target, even during hover.
+        var center = _bases[(int)Location.Grove] + Vector3.Up * .25f;
+        Vector2 Project(Vector3 point) => _lens.UnprojectPosition(point) * _size / (Vector2)_stage.Size;
+        var radius = MapScenery.GroveRadius;
+        var projected = Project(center + new Vector3(radius.X, 0, radius.Y)) - Project(center);
+        if (((at - Project(center)) / projected).LengthSquared() <= 1) return true;
+        var crown = (at - Point(Location.Grove)) * (_extent / _size.Y) + Vector2.Down * 4.5f;
+        return (crown / new Vector2(5.5f, 3.3f)).LengthSquared() <= 1;
+    }
+
     public int Hit(Vector2 at)
     {
         if (_phase != Phase.Browse || _back.GetGlobalRect().HasPoint(at)) return -1;
-        if (((at-SpringPoint()) * (_extent/_size.Y) / new Vector2(6.7f,3.7f)).LengthSquared() <= 1) return 6;
+        if (((at-SpringPoint()) * (_extent/_size.Y) / new Vector2(6.7f,3.7f)).LengthSquared() <= 1) return SpringIndex;
+        if (_world.Layout.HasGrove && HitsGrove(at)) return (int)Location.Grove;
         for (int i = 0; i < _sets.Length; i++)
         {
             var place = (Location)i;
@@ -194,11 +214,11 @@ public partial class WorldMap : CanvasLayer
     {
         if (_phase != Phase.Browse && _phase != Phase.Fly) return;
         bool canReach = _item != null && !Preview.Here.Spring && _phase == Phase.Browse;
-        if (Hovered == 6 || canReach)
+        if (Hovered == SpringIndex || canReach)
         {
             float radius = 5.45f * _size.Y / _extent;
             _picture.DrawArc(SpringPoint(),radius,.35f,Mathf.Pi-.35f,40,
-                Hovered == 6 ? new Color("ffdd68") : new Color("aeff6d"),radius*.105f,true);
+                Hovered == SpringIndex ? new Color("ffdd68") : new Color("aeff6d"),radius*.105f,true);
         }
         if (_phase != Phase.Browse || _item == null) return;
         float unit = _size.Y / _extent;
@@ -232,7 +252,7 @@ public partial class WorldMap : CanvasLayer
 
     public void Choose(Location target)
     {
-        if (_phase != Phase.Browse || !Enum.IsDefined(target)) return;
+        if (_phase != Phase.Browse || (uint)target >= _sets.Length) return;
         if (new RoutePoint(target) == Preview.Here) { Cancel(); return; }
         _world.ProcessMode = _previous;
         long trip = _world.Travel.Confirm(target,TravelSource.Map);
@@ -283,7 +303,7 @@ public partial class WorldMap : CanvasLayer
         _picture.QueueRedraw();
         _back.Hide();
         _elapsed = 0;
-        Hovered = _destination.Spring ? 6 : (int)_destination.Place;
+        Hovered = _destination.Spring ? SpringIndex : (int)_destination.Place;
         _wave.Play("GreetingWave");
         _wave.Seek(0,true);
     }
@@ -319,7 +339,7 @@ public partial class WorldMap : CanvasLayer
         else if (input.IsActionPressed("wheel_next") || input.IsActionPressed("wheel_previous") ||
             input.IsActionPressed("next_place") || input.IsActionPressed("previous_place"))
         {
-            // The six places fit on one page. Never scroll the world behind it.
+            // All places fit on one page. Never scroll the world behind it.
         }
         else if (_phase == Phase.Browse && input is InputEventMouse mouse)
         {
@@ -333,7 +353,7 @@ public partial class WorldMap : CanvasLayer
                 int pressed = _pressed;
                 _pressed = -1;
                 if (pressed < 0 || pressed != Hovered) return;
-                if (pressed == 6) ChooseSpring();
+                if (pressed == SpringIndex) ChooseSpring();
                 else Choose((Location)pressed);
             }
             else return;

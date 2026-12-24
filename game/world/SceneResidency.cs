@@ -4,13 +4,13 @@ using System.Collections.Generic;
 
 namespace Pets;
 
-// All six floors share one world. Keep the authored floors, inventory and
+// All floors share one world. Keep the authored floors, inventory and
 // rig resident. Only the decorative branches change detail along the rail.
 internal sealed class SceneResidency
 {
     private readonly VisitGeneration _request = new();
-    private readonly List<(GeometryInstance3D Mesh, float Bias)>[] _trim = new List<(GeometryInstance3D,float)>[6];
-    private readonly bool[] _full = new bool[6];
+    private readonly List<(GeometryInstance3D Mesh, float Bias)>[] _trim;
+    private readonly bool[] _full;
     private readonly Node3D[] _meadow;
     private readonly WorldLayout _layout;
     private Location _destination;
@@ -19,6 +19,8 @@ internal sealed class SceneResidency
     internal SceneResidency(WorldLayout layout)
     {
         _layout = layout;
+        _trim = new List<(GeometryInstance3D,float)>[layout.Count];
+        _full = new bool[layout.Count];
         var meadow = layout.Resolve(Location.Meadow);
         // The meadow also owns the sun and atmosphere used by every room.
         _meadow = [meadow.GetNode<Node3D>("House"),meadow.GetNode<Node3D>("Background"),
@@ -72,7 +74,7 @@ internal sealed class SceneResidency
 
     internal void Activate(Location place)
     {
-        for (int i=0; i<6; i++)
+        for (int i=0; i<_layout.Count; i++)
             _layout.Resolve((Location)i).ProcessMode = i==(int)place
                 ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Disabled;
     }

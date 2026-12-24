@@ -82,7 +82,7 @@ public partial class TravelDirector : Node
         if (_world.Layout.Direct || direction is not (-1 or 1)) return 0;
         if (_bankLeg) return 0;
         var from = State.Target;
-        var target = WorldRoute.Page(from, direction);
+        var target = WorldRoute.Page(from, direction, _world.Layout.HasGrove);
         float distance = from.Spring || target.Spring ? .5f : 1;
         float goal = _goal + direction * distance;
         if (Moving && target.Spring) target = SpringApproach(goal);
@@ -107,7 +107,7 @@ public partial class TravelDirector : Node
     private RoutePoint SpringApproach(float goal)
     {
         // Undoing a queued page must not borrow the inventory of an unvisited side.
-        if (AtSpring && goal == WorldLayout.BankX / WorldLayout.Pitch) return State.Origin;
+        if (AtSpring && goal == _world.Layout.BankX / WorldLayout.Pitch) return State.Origin;
         int approach = goal == _leg ? _side : Mathf.Sign(goal - _leg);
         return new(approach > 0 ? Location.Pots : Location.Orchard, true);
     }
@@ -119,7 +119,7 @@ public partial class TravelDirector : Node
         long ticket = Confirm(leaving ? Location.Meadow : Location.Kitchen, TravelSource.Manual);
         if (ticket == 0) return 0;
         _world.Layout.Direct = true;
-        Start(leaving ? -1 : 1, 2);
+        Start(leaving ? -1 : 1, _world.Layout.KitchenSlot);
         return ticket;
     }
 
@@ -134,10 +134,10 @@ public partial class TravelDirector : Node
         SetPhysicsProcess(true);
     }
 
-    private static float NextLeg(float leg, int side)
+    private float NextLeg(float leg, int side)
     {
-        var slot = Mathf.PosMod(leg, 6);
-        float bank = WorldLayout.BankX / WorldLayout.Pitch;
+        var slot = Mathf.PosMod(leg, _world.Layout.Count);
+        float bank = _world.Layout.BankX / WorldLayout.Pitch;
         return leg + side * (slot == bank || slot + side * .5f == bank ? .5f : 1);
     }
 
@@ -217,6 +217,7 @@ public partial class TravelDirector : Node
         var world = GetParent<WorldStage>();
         bool starting = !InTransit;
         if (starting && !world.Pointer.CanProcess()) return 0;
+        if (target.Place == Location.Grove && !world.Layout.HasGrove) return 0;
         if (!_route.Confirm(target, source)) return 0;
         FollowSpring = false;
         SuggestedExit = null;

@@ -2,6 +2,9 @@ using Pets.Checks;
 
 var checks = new (string Group, Action Run)[]
 {
+    ("03-02", Route03Tests.Ring),
+    ("03-02", Route03Tests.Compatibility),
+    ("03-02", Route03Tests.Picnic),
     ("03-01", GenerationTests.ReferenceWorld),
     ("03-01", GenerationTests.Routes),
     ("03-01", GenerationTests.Gate),

@@ -32,7 +32,7 @@ internal static class SoundContextTests
     {
         MixLevels At(Location place,WorldMode mode=WorldMode.Location,DayPhase phase=DayPhase.Morning) =>
             SoundContext.Mix(place,phase,mode);
-        Check(Enum.GetValues<Location>().Select(x=>At(x)).Distinct().Count()==6,"six soundscapes");
+        Check(Enum.GetValues<Location>().Select(x=>At(x)).Distinct().Count()==7,"seven soundscapes");
         var lawn = At(Location.Meadow);
         var day = At(Location.Meadow,phase:DayPhase.Day);
         var late = At(Location.Meadow,phase:DayPhase.Evening);

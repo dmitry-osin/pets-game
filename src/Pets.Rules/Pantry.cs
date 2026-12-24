@@ -31,7 +31,7 @@ public sealed class Pantry
 {
     private readonly BigInteger[] _stock = new BigInteger[Enum.GetValues<FruitKind>().Length];
     // Order is the arrival order in each location, including temporarily protected fruit.
-    private readonly List<LooseFruit> _outside = new(40);
+    private readonly List<LooseFruit> _outside = new(46);
     public IReadOnlyList<LooseFruit> Outside { get; }
     public FruitKind? Reserved { get; private set; }
 
@@ -127,7 +127,7 @@ public sealed class Pantry
     public static int Limit(Location place) => place switch
     {
         Location.Bedroom or Location.Studio => 3,
-        Location.Kitchen or Location.Meadow => 6,
+        Location.Kitchen or Location.Meadow or Location.Grove => 6,
         Location.Pots => 8,
         Location.Orchard => 14,
         _ => throw new ArgumentOutOfRangeException(nameof(place))

@@ -17,7 +17,7 @@ public partial class WorldHud : CanvasLayer
     private Vector2 _press, _last;
     private float _width;
     private long _trip;
-    private bool _steering;
+    private bool _steering, _carryingLeaf;
     private EdgeRing _edge = null!;
     private bool _leftAllowed = true, _rightAllowed = true;
     internal bool OverEdge => _edge.Tracking;
@@ -163,18 +163,26 @@ public partial class WorldHud : CanvasLayer
         var kind = cup ? ItemKind.Cup : ItemKind.Fruit;
         bool Allowed(int side)
         {
-            var destination = WorldRoute.Page(current, side).Place;
+            var destination = WorldRoute.Page(current, side, _world.Layout.HasGrove).Place;
             return can ? _world.Spring.Can.Portions > 0 && destination is Location.Pots or Location.Orchard
                 : TransferPolicy.Resolve(kind, destination, _world.Water.Remaining) == TransferResult.Carry;
         }
-        _leftAllowed = Allowed(-1);
-        _rightAllowed = Allowed(1);
+        return TrackEdge(point, Allowed(-1), Allowed(1), false);
+    }
+
+    internal bool TrackLeaf(Vector2 point) => TrackEdge(point, true, true, true);
+
+    private bool TrackEdge(Vector2 point, bool left, bool right, bool leaf)
+    {
+        _leftAllowed = left;
+        _rightAllowed = right;
         int direction = _edge.Track(point, _left, _right, _leftAllowed, _rightAllowed);
         _world.Camera.PanPage(_edge.Preview);
         if (direction == 0) return false;
 
         // BeginTravel releases the old gesture synchronously. Keep the physical
         // press here until it is released or handed to the destination router.
+        _carryingLeaf = leaf;
         _trip = _world.Travel.Page(direction);
         if (_trip == 0) EndEdge();
         return _trip != 0;
@@ -182,6 +190,7 @@ public partial class WorldHud : CanvasLayer
 
     internal DropPolicy EndEdge()
     {
+        _carryingLeaf = false;
         _leftAllowed = _rightAllowed = true;
         if (_edge.Tracking) _world.Camera.PanPage(0);
         return _edge.Release();
@@ -193,7 +202,8 @@ public partial class WorldHud : CanvasLayer
         _world.Camera.PanPage(0);
         if (!_edge.Travelling) return;
         _edge.Arrive(_left, _right);
-        _world.Pointer.ResumeItem(_edge.Point);
+        if (_carryingLeaf) _world.Pointer.ResumeLeaf(_edge.Point);
+        else _world.Pointer.ResumeItem(_edge.Point);
     }
 
     internal void BeginSwipe(TargetKind owner, Vector2 point, bool free)

@@ -155,5 +155,10 @@ register('stage49/Mornings', 'mornings49', 2)
 register('Foliage', 'plants07', window=True)
 register('stage49/NaturalVisitor', 'visitors07')
 register('Partner', 'partner07')
+for name in ('ring03', 'dry03', 'map03', 'oldtrip03'):
+    register('Route03', name, fixture=name)
+register('Picnic03', 'leaf03', fixture='carry03')
+register('Picnic03', 'picnicfull03', fixture='picnicfull03')
+register('Picnic03', 'carry03', 2, fixture='carry03')
 for name in ('base03', 'import03', 'store03', 'guard03'):
     register('World03', name, 2 if name in ('import03', 'store03') else 1, fixture=name)

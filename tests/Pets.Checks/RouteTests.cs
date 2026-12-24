@@ -22,23 +22,23 @@ internal static class RouteTests
             var point = new RoutePoint(Meadow);
             for (int step = 1; step <= pages.Length; step++)
             {
-                point = WorldRoute.Page(point, side);
+                point = WorldRoute.Page(point, side, grove: false);
                 var expected = pages[(pages.Length + side * step) % pages.Length];
                 if (expected.Spring && side < 0) expected = new(Location.Orchard, true);
                 Check(point == expected, "Missing page or wrong bank.");
             }
         }
         Location[] stops = [Bedroom, Kitchen, Studio, Pots, Location.Orchard, Meadow];
-        Check(Enum.GetValues<Location>().Length == stops.Length, "Extra stop.");
+        Check(WorldRoute.AddressCount(false) == stops.Length, "Extra stop.");
         foreach (var origin in stops)
         foreach (int direction in new[] { -1, 1 })
         {
             var current = origin;
             for (int i = 0; i < stops.Length; i++)
             {
-                var next = WorldRoute.Step(current, direction);
+                var next = WorldRoute.Step(current, direction, grove: false);
                 Check(next == stops[(Array.IndexOf(stops, current) + direction + 6) % 6], "Wrong neighbour.");
-                Check(WorldRoute.Step(next, -direction) == current, "Reverse lost the origin.");
+                Check(WorldRoute.Step(next, -direction, grove: false) == current, "Reverse lost the origin.");
                 current = next;
             }
             Check(current == origin, "Ring did not close.");

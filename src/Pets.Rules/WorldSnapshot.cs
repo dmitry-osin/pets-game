@@ -14,7 +14,7 @@ public enum MeadowChoice
 public readonly record struct MeadowPoint(float X, float Z)
 {
     public const float FrontGrass = 4.65f;
-    public static bool HasGrass(Location place) => place is Location.Meadow or Location.Pots or Location.Orchard;
+    public static bool HasGrass(Location place) => place is Location.Meadow or Location.Grove or Location.Pots or Location.Orchard;
 
     internal bool Walkable(RoutePoint origin) => Inside() ||
         !origin.Spring && HasGrass(origin.Place) && Math.Abs(X) <= 4.5f && Z is > 2.6f and <= FrontGrass;
@@ -120,6 +120,7 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
             ? Life == null && Pet == SessionStart.New()
             : Version == GenerationVersion && Life != null && Life.Valid(this)) &&
         double.IsFinite(ActiveSeconds) && ActiveSeconds >= 0 && Route is { Valid: true } &&
+        (Version == GenerationVersion || (Route.Visits < 128 && Route.Target.Place != Location.Grove)) &&
         Catalog is { Valid: true } && Album.Valid(this) && Pictures.Valid(this) && Skills.Valid && Invitations.Valid(ActiveSeconds) &&
         (Draft == null || Draft.Id != Guid.Empty && !Catalog.Originals.Contains(Draft.Id) && (!Draft.AtEasel ||
             Mode == MeadowMode.Explore && !Route.InTransit && Route.Origin.Place == Location.Studio)) &&
@@ -145,6 +146,7 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
         int count = 0;
         foreach (var fruit in pantry.Outside)
         {
+            if (Version == CurrentVersion && fruit.Place == Location.Grove) return false;
             if (fruit.Use != FruitUse.Free || fruit.Position is not { } p || !p.Inside(0.24f)) return false;
             if (fruit.Place == Route.Origin.Place) count++;
         }

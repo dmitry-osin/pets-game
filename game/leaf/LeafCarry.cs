@@ -50,14 +50,17 @@ public partial class LeafCarry : Node
         _sound = sound;
     }
 
-    internal void Lift()
+    internal void Lift(bool resumed = false)
     {
         _originHeight = _pet.GlobalPosition.Y - _area.GlobalPosition.Y;
         _footprint = _travel.Lift();
         _ballAtLift = _travel.BallPosition;
         _phase = Phase.Held;
-        _face.React("Surprise");
-        _face.Voice.PlayCue("surprise");
+        if (!resumed)
+        {
+            _face.React("Surprise");
+            _face.Voice.PlayCue("surprise");
+        }
         _gaze.Observe(null);
         // Replace the offset sun shadow with a single landing cue.
         foreach (var (part, _) in _shadows)
