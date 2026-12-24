@@ -6,6 +6,7 @@
 |---|---|
 | Правила игры без движка | [Pets.Checks](Pets.Checks/Pets.Checks.csproj) |
 | Сценарии в Godot, новые миры, повторный вход и копия выпуска | [Этап 49](stage49/README.md) |
+| Ручная приёмка с отдельным постоянным миром | [Сборка и памятка для взрослого](stage49/manual.md) |
 | Чистый Windows Release, часовой маршрут, режимы экрана и Windows Sandbox | [T39](t39/README.md) |
 | Смысл T01–T39 и решения о приёмке | [Приёмка 0.2](../docs/prototypes/0.2/acceptance.md) и [протокол этапа 49](../docs/prototypes/0.2/2026-12-24-review.md) |
 
