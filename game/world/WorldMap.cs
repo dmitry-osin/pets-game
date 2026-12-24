@@ -22,7 +22,8 @@ public partial class WorldMap : CanvasLayer
     private readonly Vector3[] _bases = new Vector3[6];
     private readonly OmniLight3D[] _lights = new OmniLight3D[6];
     private Vector2 _size;
-    private Vector3 _wide, _start, _goal;
+    private Vector3 _wide;
+    private RoutePoint _origin;
     private float _extent, _age, _elapsed, _petSize;
     private int _pressed = -1;
     private ProcessModeEnum _previous;
@@ -144,8 +145,8 @@ public partial class WorldMap : CanvasLayer
         _world.GetNode<HintView>("Wish/View").EndInvitation();
         Prepare();
         _petSize = HouseEntry.IsRoom(Here) ? 1.56f : 2.05f;
-        _start = Preview.Here.Spring ? Pond + new Vector3(-.25f,-1.55f,4.24f) : Anchor(Here);
-        _pet.Position = _start;
+        _origin = Preview.Here;
+        _pet.Position = Anchor(_origin);
         _pet.Scale = Vector3.One*_petSize;
         _pet.Show();
         ShowSelection();
@@ -278,7 +279,6 @@ public partial class WorldMap : CanvasLayer
     {
         _trip = ticket;
         _destination = _world.Travel.State.Target;
-        _goal = _destination.Spring ? Pond + new Vector3(-.25f,-1.55f,4.24f) : Anchor(_destination.Place);
         _phase = Phase.Fly;
         _picture.QueueRedraw();
         _back.Hide();
@@ -288,12 +288,13 @@ public partial class WorldMap : CanvasLayer
         _wave.Seek(0,true);
     }
 
-    private Vector3 Anchor(Location place)
+    private Vector3 Anchor(RoutePoint point)
     {
-        var set = _sets[(int)place];
-        return HouseEntry.IsRoom(place)
+        if (point.Spring) return Pond + new Vector3(-.25f,-1.55f,4.24f);
+        var set = _sets[(int)point.Place];
+        return HouseEntry.IsRoom(point.Place)
             ? set.ToGlobal(new(0,0.16f,1.65f))
-            : set.GlobalPosition + new Vector3(0,0.27f,3.8f);
+            : set.ToGlobal(new(0,0.27f,3.8f));
     }
 
     private void Cancel()
@@ -362,29 +363,33 @@ public partial class WorldMap : CanvasLayer
         _elapsed += dt;
         _garden!.Animate(_age);
         Highlight(dt);
+        var start = Anchor(_origin) + Vector3.Up*(0.12f*Mathf.Sin(_age*3));
         float opacity = Mathf.SmoothStep(0,0.22f,_age);
         if (_phase == Phase.Fly)
-            opacity *= Travel();
-        else if (_phase == Phase.Cancel)
+            opacity *= Travel(start, Anchor(_destination));
+        else
         {
-            opacity *= 1 - Mathf.SmoothStep(0,0.18f,_elapsed);
-            if (_elapsed >= 0.18f) Finish();
+            _pet.Position = start;
+            if (_phase == Phase.Cancel)
+            {
+                opacity *= 1 - Mathf.SmoothStep(0,0.18f,_elapsed);
+                if (_elapsed >= 0.18f) Finish();
+            }
         }
-        else _pet.Position = _start + Vector3.Up*(0.12f*Mathf.Sin(_age*3));
         FollowPet();
         _picture.Modulate = new Color(1,1,1,opacity);
     }
 
-    private float Travel()
+    private float Travel(Vector3 start, Vector3 goal)
     {
         bool room = HouseEntry.IsRoom(_destination.Place);
         float t = Mathf.Min(1,_elapsed/(room ? 0.48f : Duration));
         float step = Mathf.SmoothStep(0.13f,0.78f,t);
         float bob = Mathf.Sin(step*Mathf.Pi);
         var bend = new Vector3(0,3.8f,6);
-        if (!room && Mathf.Sign(_start.X) != Mathf.Sign(_goal.X))
-            bend.Z = 11 - (_start.Z + _goal.Z)/2;
-        _pet.Position = _start.Lerp(_goal,step) + bend*bob;
+        if (!room && Mathf.Sign(start.X) != Mathf.Sign(goal.X))
+            bend.Z = 11 - (start.Z + goal.Z)/2;
+        _pet.Position = start.Lerp(goal,step) + bend*bob;
         _pet.Scale = Vector3.One * _petSize * (1 + 0.15f*Mathf.Sin(Mathf.Pi*Mathf.Min(t*5,1)));
         float zoom = Mathf.SmoothStep(0.12f,1,t);
         var focus = room ? new Vector3(0,7,-2.7f) : _destination.Spring ? Pond : Center(_destination.Place);

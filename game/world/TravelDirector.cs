@@ -22,7 +22,9 @@ public partial class TravelDirector : Node
     private SceneResidency Residency => _world.Layout.Residency;
     private WorldStage _world = null!;
     private LeafTravel _leaf = null!;
-    private int _goal, _leg, _side;
+    // Unwrapped terrain slots. The spring sits halfway between two full sites.
+    private float _goal, _leg;
+    private int _side;
     private Vector3[] _points = [];
     private Vector3 _front;
     private int _next;
@@ -38,8 +40,6 @@ public partial class TravelDirector : Node
         SetPhysicsProcess(false);
     }
 
-    // Keep an unwrapped destination. Six quick steps still mean one complete
-    // circuit even when the final address is the place we started from.
     private bool _bankLeg;
 
     internal bool FollowSpring { get; set; }
@@ -51,7 +51,7 @@ public partial class TravelDirector : Node
         if (SuggestedExit!=side) { Page(direction); return; }
         var target = new RoutePoint(side);
         var source = CanReturn && State.ReturnPath[^1]==target ? TravelSource.Return : TravelSource.Hint;
-        if (Begin(target,source,guided:true)!=0) StartBank(direction,direction<0 ? 4 : 5);
+        if (Begin(target,source,guided:true)!=0) StartBank(direction);
     }
     internal event Action<TravelSource>? Departing;
 
@@ -68,46 +68,48 @@ public partial class TravelDirector : Node
         if (InTransit || AtSpring || Current is not (Location.Pots or Location.Orchard)) return;
         if (ConfirmSpring(Current, source) == 0) return;
         int direction = Current == Location.Pots ? 1 : -1;
-        StartBank(direction, direction > 0 ? 5 : 4);
+        StartBank(direction);
     }
 
-    private void StartBank(int direction, int leg)
+    private void StartBank(int direction)
     {
-        Moving = _bankLeg = true;
-        _speed = 0;
-        _front = _leaf.Front + _world.Layout.Origin;
-        _leaf.BeginCrossing();
-        _goal = leg;
-        Plan(leg, direction);
-        SetPhysicsProcess(true);
+        _bankLeg = true;
+        Start(direction, .5f);
     }
 
     public long Page(int direction)
     {
         if (_world.Layout.Direct || direction is not (-1 or 1)) return 0;
         if (_bankLeg) return 0;
-        if (AtSpring && !InTransit)
-        {
-            long exit = Confirm(direction < 0 ? Location.Pots : Location.Orchard, TravelSource.Manual);
-            if (exit != 0) StartBank(direction, direction < 0 ? 4 : 5);
-            return exit;
-        }
-        long ticket = Confirm(WorldRoute.Step(Target, direction), TravelSource.Manual);
+        var from = State.Target;
+        var target = WorldRoute.Page(from, direction);
+        float distance = from.Spring || target.Spring ? .5f : 1;
+        float goal = _goal + direction * distance;
+        if (Moving && target.Spring) target = SpringApproach(goal);
+        long ticket = Begin(target, TravelSource.Manual);
         if (ticket == 0) return 0;
         if (!Moving)
         {
-            Start(direction, 1);
+            Start(direction, distance);
         }
         else
         {
-            _goal += direction;
+            _goal = goal;
             if ((_goal - _leg) * _side < 0)
             {
                 _speed = 0;
-                Plan(_leg - _side, -_side);
+                Plan(NextLeg(_leg, -_side), -_side);
             }
         }
         return ticket;
+    }
+
+    private RoutePoint SpringApproach(float goal)
+    {
+        // Undoing a queued page must not borrow the inventory of an unvisited side.
+        if (AtSpring && goal == WorldLayout.BankX / WorldLayout.Pitch) return State.Origin;
+        int approach = goal == _leg ? _side : Mathf.Sign(goal - _leg);
+        return new(approach > 0 ? Location.Pots : Location.Orchard, true);
     }
 
     public long Shortcut()
@@ -121,26 +123,36 @@ public partial class TravelDirector : Node
         return ticket;
     }
 
-    private void Start(int direction, int steps)
+    private void Start(int direction, float steps)
     {
         Moving = true;
         _speed = 0;
         _front = _leaf.Front + _world.Layout.Origin;
-        _goal = Mathf.RoundToInt(_world.Layout.Origin.X / WorldLayout.Pitch) + direction * steps;
+        _goal = _world.Layout.Origin.X / WorldLayout.Pitch + direction * steps;
         _leaf.BeginCrossing();
         Plan(_goal, direction);
         SetPhysicsProcess(true);
     }
 
-    private void Plan(int leg, int side)
+    private static float NextLeg(float leg, int side)
+    {
+        var slot = Mathf.PosMod(leg, 6);
+        float bank = WorldLayout.BankX / WorldLayout.Pitch;
+        return leg + side * (slot == bank || slot + side * .5f == bank ? .5f : 1);
+    }
+
+    private void Plan(float leg, int side)
     {
         _leg = leg;
         _side = side;
-        _points = _world.Layout.Leg(_front, leg, side);
-        if (State.Target.Spring)
+        bool bank = leg != Mathf.Floor(leg);
+        int end = (int)(bank ? leg + side * .5f : leg);
+        _points = _world.Layout.Leg(_front, end, side);
+        if (bank)
         {
-            var path = Array.FindAll(_points, p => (p.X-WorldLayout.BankX)*side < 0);
-            _points = [.. path, new Vector3(WorldLayout.BankX - .87f, 0, .66f)];
+            // Stay on the path left of the can so a queued page continues without a turn.
+            float landing = leg * WorldLayout.Pitch - 1;
+            _points = Array.FindAll(_points, p => (p.X - landing) * side <= 0);
         }
         _next = 0;
         _start = _world.Layout.Origin.X;
@@ -159,7 +171,7 @@ public partial class TravelDirector : Node
         float dt = (float)delta;
         var layout = _world.Layout;
         while (_next < _points.Length && _front.DistanceSquaredTo(_points[_next]) < 0.000001f) _next++;
-        if (_next == _points.Length && _leg != _goal) Plan(_leg + _side, _side);
+        if (_next == _points.Length && _leg != _goal) Plan(NextLeg(_leg, _side), _side);
         if (_next == _points.Length)
         {
             Arrive(Residency.Ticket);
@@ -189,7 +201,7 @@ public partial class TravelDirector : Node
         }
         var before = layout.Origin;
         float t = _next == _points.Length ? 1 : Progress;
-        layout.Frame(Mathf.Lerp(_start, State.Target.Spring ? WorldLayout.BankX : _leg * WorldLayout.Pitch, t));
+        layout.Frame(Mathf.Lerp(_start, _leg * WorldLayout.Pitch, t));
         var supported = _front with { Y = layout.Floor(_front.X) };
         _leaf.Cross(supported - layout.Origin, before - layout.Origin, layout, dt);
         _world.Camera.FollowPath(supported - layout.Origin, t, _side);

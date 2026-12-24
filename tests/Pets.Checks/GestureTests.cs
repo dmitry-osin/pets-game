@@ -15,10 +15,10 @@ internal static class GestureTests
     {
         var gesture = new Gesture();
         gesture.Begin(Leaf, 100);
-        Equal(Intent.Pending, gesture.Advance(599, 0, false));
-        Equal(Intent.Held, gesture.Advance(600, 0, false));
-        Equal(Intent.Held, gesture.Advance(610, 0, true));
-        Equal(Intent.None, gesture.Advance(611, 0, true));
+        Equal(Intent.Pending, gesture.Advance(349, 0, false));
+        Equal(Intent.Held, gesture.Advance(350, 0, false));
+        Equal(Intent.Held, gesture.Advance(360, 0, true));
+        Equal(Intent.None, gesture.Advance(361, 0, true));
     }
 
     public static void MovedFirst()

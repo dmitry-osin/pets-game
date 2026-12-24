@@ -60,6 +60,16 @@ public sealed class WorldRoute
         return (Location)(((int)from + direction + count) % count);
     }
 
+    // Both approaches share one spring visit, but keep the inventory of the arrival side.
+    public static RoutePoint Page(RoutePoint from, int direction)
+    {
+        var next = Step(from.Place, direction);
+        if (from.Spring) return new(direction < 0 ? Location.Pots : Location.Orchard);
+        if ((from.Place, next) is (Location.Pots, Location.Orchard) or (Location.Orchard, Location.Pots))
+            return new(from.Place, true);
+        return new(next);
+    }
+
     public bool Confirm(RoutePoint target, TravelSource source)
     {
         if (!target.Valid || target == State.Target) return false;

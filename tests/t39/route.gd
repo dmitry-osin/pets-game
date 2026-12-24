@@ -335,7 +335,7 @@ func navigate() -> void:
     click(house.RoomPoint(1))
     await arrive(1)
     phase = "fast"
-    for i in 6:
+    for i in 7:
         await require(route.Page(-1) > 0, "fast lap")
     await require(route.InTransit, "fast lap started")
     await arrive(1)
@@ -345,10 +345,12 @@ func circuit() -> void:
     section = "lap" + str(laps+1)
     for direction in [1,-1]:
         phase = "forward" if direction == 1 else "back"
-        for i in 6:
-            var target := posmod(route.Current + direction,6)
+        for i in 7:
+            var spring: bool = !route.AtSpring and route.Current==(3 if direction==1 else 4)
+            var target: int = route.Current if spring else posmod(route.Current + direction,6)
             await require(route.Page(direction) > 0, "page")
             await arrive(target)
+            await require(route.AtSpring==spring, "spring page")
     await navigate()
     await album()
     phase = "rest"

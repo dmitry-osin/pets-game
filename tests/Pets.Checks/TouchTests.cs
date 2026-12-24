@@ -65,9 +65,9 @@ internal static class TouchTests
     {
         var gesture = new Gesture();
         gesture.Begin(new(TargetKind.Leaf, 1), 0);
-        gesture.Advance(499, 0.006f, false);
+        gesture.Advance(249, 0.006f, false);
         Expect(!gesture.Carrying, "Wait for a deliberate hold");
-        gesture.Advance(500, 0.006f, false);
+        gesture.Advance(250, 0.006f, false);
         Expect(gesture.Carrying, "Lift on a still hold");
         gesture.Advance(600, 0.75f, false);
         Expect(gesture.Carrying, "Fast motion keeps the same owner");

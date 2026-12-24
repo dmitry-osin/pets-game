@@ -51,7 +51,7 @@ func hold() -> void:
     move(point + Vector2(1, 0))
     check(router.CapturedId == pet.get_instance_id(), "pet owns the press")
     # Gesture duration uses real time even when the simulation runs at fixed FPS.
-    OS.delay_msec(520)
+    OS.delay_msec(265)
     await frames(30)
 
 func footprint() -> void:
@@ -129,11 +129,11 @@ func run() -> void:
 
 func edge_and_cancel() -> void:
     await hold()
-    var edge := Vector2(1800, 1000)
+    var edge := root.get_visible_rect().end + Vector2(520, 200)
     move(edge)
     button(edge, false)
     await frames(85)
-    check(pet.position.x > 2.4 and pet.position.y == 0, "fast release behind edge")
+    check(pet.position.x > 2.4 and pet.position.y == 0, "fast release behind edge "+str([pet.position,edge]))
     footprint()
     var stopped := pet.position
     await frames(30)

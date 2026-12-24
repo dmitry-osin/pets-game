@@ -12,6 +12,9 @@ func exercise(previous: Dictionary) -> void:
         root.mode = Window.MODE_WINDOWED
         root.size = Vector2i(1280,800)
         await frames(15)
+    if folder.contains("bank50-"):
+        await page_bank(previous)
+        return
     if folder.contains("edge23-"):
         await map_to(3)
         var arrow: Vector2 = current_scene.get_node("WorldHud/Next").get_global_rect().get_center()
@@ -23,13 +26,14 @@ func exercise(previous: Dictionary) -> void:
             await process_frame
         check(route.InTransit and Time.get_ticks_msec()-start >= 790, "hold to transfer")
         button(arrow,false)
+        await travel(3)
+        check(route.AtSpring and can.Selected and can.visible and can.Portions==4,"hold reaches spring")
+        press("Next")
         await travel(4)
         check(can.Selected and can.visible and can.Portions==4, "release during travel")
         return
     if folder.contains("pass23-"):
-        route.Page(-1)
-        route.Page(-1)
-        route.Page(-1)
+        for i in 4: check(route.Page(-1)>0,"queue one page")
         for i in 550:
             await process_frame
             check(!can.visible and !route.AtSpring,"pass through")
@@ -88,6 +92,61 @@ func exercise(previous: Dictionary) -> void:
 
 func handle() -> Vector2:
     return camera.unproject_position(can.global_position+Vector3.UP*.36)
+
+func page_bank(previous: Dictionary) -> void:
+    var ring := bank.get_node("DockGuide") as MeshInstance3D
+    var leaf := bank.get_node("Bank/TapLeaf") as MeshInstance3D
+    if !previous.is_empty():
+        check(route.AtSpring and can.Docked and can.Portions==0 and !bank.Running,"resume at dock")
+        check(leaf.material_overlay!=null,"tap guide survives restart")
+        click(point(leaf))
+        await frames(10)
+        check(bank.Running and leaf.material_overlay==null,"guide ends during flow")
+        await frames(245)
+        check(can.Portions==4 and !bank.Running,"refill after restart")
+        press("Previous")
+        await travel(3)
+        check(!route.AtSpring and can.Portions==4,"return to pots with full can")
+        return
+    await map_to(3)
+    press("Next")
+    await frames(12)
+    check(route.InTransit,"approach before reversal")
+    press("Previous")
+    await travel(3)
+    check(!route.AtSpring and can.Portions==4,"reverse before reaching bank")
+    for side in [3,4]:
+        var direction := 1 if side==3 else -1
+        for step in [direction,direction,-direction]:
+            check(route.Page(step)>0,"retarget queued crossing")
+        await travel(side)
+        check(route.AtSpring and route.Current==side,"queued reversal keeps approach side "+str(side))
+        if failures: return
+        check(route.Page(direction)>0 and route.Page(-direction)>0,"undo departure")
+        await travel(side)
+        check(route.AtSpring and route.Current==side,"undo keeps original bank")
+        check(route.Page(direction)>0,"continue after reversal")
+        await travel(7-side)
+    for level in [4,2,0]:
+        for side in [3,4]:
+            var arrow := "Next" if side==3 else "Previous"
+            press(arrow)
+            await travel(side)
+            check(route.AtSpring and can.Portions==level,"spring stop "+str([side,level]))
+            if failures: return
+            check(ring.visible and (ring.transparency==0)==(level<4) and leaf.material_overlay==null,"dock guide "+str(level))
+            await shot("bank-"+str(side)+"-"+str(level))
+            if level==0 and side==4:
+                await dock(false)
+                await frames(30)
+                check(!ring.visible and leaf.material_overlay!=null and !bank.Running,"tap guide after docking")
+                await shot("dock")
+                return
+            press(arrow)
+            await travel(7-side)
+            check(!route.AtSpring and can.Portions==level,"leave bank "+str([side,level]))
+        for i in 2: check(can.Spend(),"use water")
+        await frames(5)
 
 func at_bank() -> bool:
     # Parked becomes true before the last pour has physically returned to the shore.

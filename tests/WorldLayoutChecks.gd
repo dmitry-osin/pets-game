@@ -137,21 +137,24 @@ func exercise() -> void:
         check(!basket.has_node("Apple4") and basket.get_node("Apple1").global_position.distance_to(Vector3(0,0,1.65)) < .26,
                 "loose apple stays put without refill during trip")
     for direction in [1,-1]:
-        for i in 12:
-            var expected := wrapi(current + direction,0,6)
+        for i in 14:
+            var spring: bool = !travel.AtSpring and current==(3 if direction==1 else 4)
+            var expected := current if spring else wrapi(current + direction,0,6)
+            var label: String = "Spring" if spring else PLACES[expected]
             var prior := stops.size()
             key(direction)
             check(travel.InTransit and travel.Target == expected, "page accepted " + str(expected))
             if expected==4: check(trim.lod_bias>secondary,"full detail on confirmation before arrival")
-            await follow(PLACES[expected] if i<6 and direction==1 else "")
+            await follow(label if i<7 and direction==1 else "")
+            check(travel.AtSpring==spring,"spring in route")
             if expected==2: check(!trim.is_visible_in_tree(),"distant orchard hidden")
             if expected==5: check(trim.is_visible_in_tree() and is_equal_approx(trim.lod_bias,secondary),"neighbor restored")
             check(stops.size() == prior+1 and travel.Current == expected, "only target stopped")
             check(layout.Resolve(expected).global_position.is_zero_approx(), "floor centred")
             check(world.get_node("PointerRouter").can_process() and root.get_camera_3d()==camera, "input returns")
             check(world.get_node("Target")==pet and world.find_children("Target","Node3D",true,false).size()==1,"single pet")
-            if direction == 1 and i < 6:
-                await shot(PLACES[expected])
+            if direction == 1 and i < 7:
+                await shot(label)
                 if shots.is_empty(): await handle_pet()
             current = expected
             if failures > 5: return
@@ -161,7 +164,7 @@ func exercise() -> void:
         still = 0
         longest_hold = 0
         previous_x = layout.Resolve(5).position.x
-        for i in 12:
+        for i in 14:
             key(direction)
             for j in 9:
                 await process_frame
@@ -262,7 +265,7 @@ func handle_pet() -> void:
     await frames(18)
     at = camera.unproject_position(head.global_position)
     mouse(at,true)
-    OS.delay_msec(530)
+    OS.delay_msec(265)
     await frames(42)
     check(pet.position.y>0.4, "pickup")
     var edge := Vector2(30,root.size.y-50)

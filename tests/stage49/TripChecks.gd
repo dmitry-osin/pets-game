@@ -26,10 +26,12 @@ func exercise(previous: Dictionary) -> void:
     await frames(75)
     for k in 2:
         for direction in [1, -1]:
-            for i in 6:
-                var dest = posmod(route.Current+direction, 6)
+            for i in 7:
+                var spring: bool = !route.AtSpring and route.Current==(3 if direction==1 else 4)
+                var dest = route.Current if spring else posmod(route.Current+direction, 6)
                 press("Next" if direction==1 else "Previous")
                 await travel(dest)
+                check(route.AtSpring==spring,"one stop per arrow")
                 if failures: return
     press("Next")
     await frames(8)

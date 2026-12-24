@@ -159,11 +159,14 @@ public partial class WorldHud : CanvasLayer
 
     internal bool TrackItem(Vector2 point, bool cup, bool can = false)
     {
-        var current = _world.Travel.Current;
+        var current = _world.Travel.State.Origin;
         var kind = cup ? ItemKind.Cup : ItemKind.Fruit;
-        bool Allowed(int side) => can ? _world.Spring.Can.Portions > 0 && (_world.Travel.AtSpring ||
-            WorldRoute.Step(current, side) is Location.Pots or Location.Orchard) : TransferPolicy.Resolve(kind, WorldRoute.Step(current, side),
-            _world.Water.Remaining) == TransferResult.Carry;
+        bool Allowed(int side)
+        {
+            var destination = WorldRoute.Page(current, side).Place;
+            return can ? _world.Spring.Can.Portions > 0 && destination is Location.Pots or Location.Orchard
+                : TransferPolicy.Resolve(kind, destination, _world.Water.Remaining) == TransferResult.Carry;
+        }
         _leftAllowed = Allowed(-1);
         _rightAllowed = Allowed(1);
         int direction = _edge.Track(point, _left, _right, _leftAllowed, _rightAllowed);

@@ -102,7 +102,7 @@ func circuit() -> void:
     await arrived(1)
     await cross(4)
     mark("pages")
-    for i in 3: route.Page(-1)
+    for i in 4: route.Page(-1)
     await arrived(1)
     await cross(5)
     check(stops==[0,1,4,1,5],"no intermediate visits "+str(stops))

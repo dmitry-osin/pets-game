@@ -80,6 +80,7 @@ public sealed class Gesture
     // Distance is measured from the press, in fractions of the shorter viewport side.
     public const float MoveTolerance = 0.01f;
     private const long HoldMs = 500;
+    private const long LiftMs = 250;
     private long _start;
     private Intent _intent;
     private ViewMode _view;
@@ -131,7 +132,8 @@ public sealed class Gesture
 
     private Intent Recognize(long elapsed, bool released)
     {
-        if (elapsed >= HoldMs && _view.Allows(Intent.Held))
+        long threshold = Owner.Kind == TargetKind.Leaf ? LiftMs : HoldMs;
+        if (elapsed >= threshold && _view.Allows(Intent.Held))
             return Intent.Held;
         if (Moved)
             return Intent.Drag;

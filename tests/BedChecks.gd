@@ -58,7 +58,7 @@ func exercise(previous: Dictionary) -> void:
             check(events==[1],"resume chosen edge")
         return
     await step(6)
-    if folder.contains("tuck32-"):
+    if folder.contains("tuck32-") or folder.contains("half50-"):
         await ready_for_sleep()
         return
     if folder.contains("offer32-"):
@@ -258,12 +258,39 @@ func ready_for_sleep() -> void:
     check(shoulders.x-face.x>.59 and face.z-shoulders.z>.48,"cheek clears body while looking at quilt")
     await shot("look")
     move(Vector2(160,700))
-    click(edge())
-    await frames(6)
-    check(events.is_empty(),"selection alone")
-    click(point(head))
+    if folder.contains("half50-"):
+        # Release below the body so the pointer alone cannot cover the pet.
+        var target := at_bed(Vector3(-.22,1.37,.18))
+        var start := at_bed(Vector3(.72,1,0))
+        var across := (target-start).normalized().orthogonal()
+        var away := start.lerp(target,.8)+across*start.distance_to(target)*2.5
+        button(edge(),true)
+        move(away,true)
+        await frames(15)
+        button(away,false)
+        await frames(32)
+        check(events.is_empty() and quilt.get_blend_shape_value(0)==0,"release away from bed cancels")
+        for amount in [.49,.51]:
+            var drop := start.lerp(target,amount)+across*start.distance_to(target)*.68
+            button(edge(),true)
+            if amount<.5:
+                move(start.lerp(target,.8),true)
+                await frames(8)
+            move(drop,true)
+            await frames(15)
+            await shot("pull-"+str(amount))
+            button(drop,false)
+            if amount<.5:
+                await frames(26)
+                check(events.is_empty() and quilt.get_blend_shape_value(0)==0,"short pull springs back")
+    else:
+        click(edge())
+        await frames(6)
+        check(events.is_empty(),"selection alone")
+        click(point(head))
     await frames(40)
-    check(events==[2] and quilt.get_blend_shape_value(0)>.99,"two clicks")
+    check(events==[2] and quilt.get_blend_shape_value(0)>.99,"sleep after covering")
+    if events!=[2]: return
     check(lamp.get_node("Glow").light_energy>0 and lamp.get_node("Glow").light_energy<1,"dim")
     move(Vector2(160,700))
     await frames(6)

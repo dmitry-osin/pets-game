@@ -9,7 +9,14 @@ public partial class SpringView : Node3D
     internal CanView Can { get; private set; } = null!;
     internal event System.Action? Changed;
     private readonly WaterFill _fill = new();
-    private Node3D _leaf = null!, _foam = null!, _pond = null!, _dock = null!;
+    private Node3D _foam = null!, _pond = null!, _dock = null!;
+    private MeshInstance3D _leaf = null!;
+    private readonly StandardMaterial3D _tapGuide = new()
+    {
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        AlbedoColor = new("afff68")
+    };
     private readonly Node3D[] _lilies = new Node3D[3];
     private readonly MeshInstance3D[] _jets = new MeshInstance3D[12];
     private readonly MeshInstance3D[] _foamDrops = new MeshInstance3D[18];
@@ -34,7 +41,7 @@ public partial class SpringView : Node3D
         World = GetParent().GetParent<WorldStage>();
         Can = GetNode<CanView>("Can");
         var bank = GetNode<Node3D>("Bank");
-        _leaf = bank.GetNode<Node3D>("TapLeaf");
+        _leaf = bank.GetNode<MeshInstance3D>("TapLeaf");
         _foam = bank.GetNode<Node3D>("Foam");
         _pond = bank.GetNode<Node3D>("Pond");
         _dock = bank.GetNode<Node3D>("Dock");
@@ -45,6 +52,7 @@ public partial class SpringView : Node3D
         Life = GetNode<PondLife>("Life");
         Life.Bind(this,_lilies);
         _ring = Ring(this, .52f, "afff68");
+        _ring.Name = "DockGuide";
         _ring.Position = _dock.Position + Vector3.Up*.06f;
         var star = new SphereMesh { Radius = .055f, Height = .14f, RadialSegments = 8, Rings = 4,
             Material = new StandardMaterial3D { AlbedoColor = new("ffe569"), EmissionEnabled = true,
@@ -114,6 +122,7 @@ public partial class SpringView : Node3D
         _diverted = false;
         _fill.Stop(StopKind.Leave);
         _ring.Hide();
+        _leaf.MaterialOverlay = null;
     }
 
     internal void Arrive(RoutePoint point)
@@ -239,9 +248,17 @@ public partial class SpringView : Node3D
         _paths[0].Visible = _paths[1].Visible = Open;
         _age += (float)delta;
         _foam.Scale = Vector3.One*(1 + .045f*Mathf.Sin(7*_age));
+        bool refill = Open && Can.Portions < WaterFill.Capacity;
+        float pulse = Mathf.Sin(_age*4);
         _ring.Visible = Open && !Can.Docked;
-        _ring.Scale = Vector3.One*(1 + .052f*Mathf.Sin(_age*4));
-        _ring.Transparency = Can.Selected ? 0 : .54f;
+        _ring.Scale = Vector3.One*(1 + .052f*pulse);
+        _ring.Transparency = Can.Selected || refill ? 0 : .54f;
+        if (refill && Can.Docked && !Running)
+        {
+            _tapGuide.AlbedoColor = new Color("afff68", .46f + .22f*pulse);
+            _leaf.MaterialOverlay ??= _tapGuide;
+        }
+        else if (_leaf.MaterialOverlay != null) _leaf.MaterialOverlay = null;
         _bend = Mathf.MoveToward(_bend, Running ? 1 : 0,(float)delta*6);
         _leaf.Rotation = new(.035f*Mathf.Sin(_age*2) + _bend*.14f,0,.03f*Mathf.Cos(_age*3));
         var end = new Vector3(.94f,.33f,.92f).Lerp(_dock.Position+Vector3.Up*(Can.Docked ? .68f : .03f),_bend);

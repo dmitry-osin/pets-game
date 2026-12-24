@@ -15,6 +15,19 @@ internal static class RouteTests
 
     public static void Ring()
     {
+        RoutePoint[] pages = [new(Meadow), new(Bedroom), new(Kitchen), new(Studio), new(Pots),
+            new(Pots, true), new(Location.Orchard)];
+        foreach (int side in new[] { -1, 1 })
+        {
+            var point = new RoutePoint(Meadow);
+            for (int step = 1; step <= pages.Length; step++)
+            {
+                point = WorldRoute.Page(point, side);
+                var expected = pages[(pages.Length + side * step) % pages.Length];
+                if (expected.Spring && side < 0) expected = new(Location.Orchard, true);
+                Check(point == expected, "Missing page or wrong bank.");
+            }
+        }
         Location[] stops = [Bedroom, Kitchen, Studio, Pots, Location.Orchard, Meadow];
         Check(Enum.GetValues<Location>().Length == stops.Length, "Extra stop.");
         foreach (var origin in stops)
