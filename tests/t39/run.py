@@ -5,6 +5,7 @@ import ctypes
 from ctypes import wintypes
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -79,7 +80,9 @@ def finish_route(folder, mode, ok):
     return report(folder, mode, ok)
 
 
-def configure(folder, mode, case=None):
+def configure(folder, mode, case=None, *, fresh_profile=False):
+    if fresh_profile and mode != 'smoke':
+        raise ValueError('Use --fresh-profile only with smoke')
     game = folder / 'copy'
     device = case.device() if case else {
         'Display': dict(Mode=1, Width=1280, Height=800),
@@ -93,13 +96,15 @@ def configure(folder, mode, case=None):
         script = game / 'display.gd'
         shutil.copyfile(HERE / 'display.gd', script)
     stretch = 'viewport' if not case or case.scaled else 'disabled'
+    profile = ('[application]\nconfig/use_custom_user_dir=true\n'
+               f'config/custom_user_dir_name="{folder.name}"\n') if fresh_profile else ''
     (game / 'override.cfg').write_text(
-        '[display]\nwindow/size/mode=0\nwindow/stretch/mode="' + stretch + '"\n'
+        profile + '[display]\nwindow/size/mode=0\nwindow/stretch/mode="' + stretch + '"\n'
         '[autoload]\nT39="*' + script.as_posix() + '"\n'
         '[t39]\nmode="' + mode + '"\n', encoding='utf-8')
 
 
-def launch(release, mode, case=None):
+def launch(release, mode, case=None, *, fresh_profile=False):
     if (mode == 'display') != (case is not None):
         raise ValueError('Pass a display case only for display mode')
     if not all((release / name).is_file() for name in ('Pets.exe', 'Pets.pck')):
@@ -111,7 +116,11 @@ def launch(release, mode, case=None):
     (folder / '.pets-test').touch(exist_ok=False)
     game = folder / 'copy'
     shutil.copytree(release, game)
-    configure(folder, mode, case)
+    configure(folder, mode, case, fresh_profile=fresh_profile)
+    if fresh_profile:
+        profile = Path(os.environ['APPDATA']) / folder.name
+        if profile.exists():
+            raise RuntimeError('Expected an unused Godot profile')
     headless = mode in ('rehearse', 'startup')
     args = [game / 'Pets.exe']
     if headless:
@@ -156,6 +165,8 @@ def launch(release, mode, case=None):
             print('startup', attempt + 1, 'version', state['Version'], 'revision', state['Revision'])
         else:
             ok = ok and 'T39 DONE' in text
+            if fresh_profile and not (profile / 'shader_cache').is_dir():
+                raise RuntimeError('New Godot shader cache not confirmed')
             ok = finish_route(folder, mode, ok)
         if not ok:
             raise RuntimeError(f'{log}\n' + '\n'.join(errors[:5] + text.splitlines()[-7:]))
@@ -168,7 +179,10 @@ if __name__ == '__main__':
     parser.add_argument('release', type=Path)
     parser.add_argument('mode', choices=['startup', 'rehearse', 'smoke', 'full'])
     parser.add_argument('--pc-free', action='store_true')
+    parser.add_argument('--fresh-profile', action='store_true', help='Smoke with a new Godot user directory')
     options = parser.parse_args()
     if options.mode == 'full' and not options.pc_free:
         parser.error('Confirm the PC is available before using --pc-free')
-    launch(options.release.resolve(), options.mode)
+    if options.fresh_profile and options.mode != 'smoke':
+        parser.error('--fresh-profile requires smoke')
+    launch(options.release.resolve(), options.mode, fresh_profile=options.fresh_profile)

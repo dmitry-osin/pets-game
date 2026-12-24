@@ -38,6 +38,19 @@ class DisplayCases(unittest.TestCase):
                 if case.mode != 1:
                     self.assertEqual((case.width, case.height), (0, 0))
 
+    def test_fresh_profile_is_optional_and_only_for_smoke(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / 'copy').mkdir()
+            configure(folder, 'smoke', fresh_profile=True)
+            cfg = (folder / 'copy/override.cfg').read_text(encoding='utf-8')
+            self.assertIn(f'config/custom_user_dir_name="{folder.name}"', cfg)
+            self.assertIn('config/use_custom_user_dir=true', cfg)
+            configure(folder, 'smoke')
+            self.assertNotIn('custom_user_dir', (folder / 'copy/override.cfg').read_text())
+            with self.assertRaises(ValueError):
+                configure(folder, 'full', fresh_profile=True)
+
     def test_old_full_profile_preserved(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)

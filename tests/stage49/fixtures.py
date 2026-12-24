@@ -83,6 +83,8 @@ def prepare(root, fixture, seed, rehearsal):
 
 
 def synthetic(kind, seed):
+    if kind.startswith('limit'):
+        return overflow(synthetic('treat', seed), int(kind[-1]))
     if kind.startswith('stream'):
         data = read_world(seed('spring23'))
         data['Can'].update(Portions=int(kind[-1]), Selected=False, Docked=False, Position=None)
@@ -109,6 +111,21 @@ def synthetic(kind, seed):
                           for k in ('First', 'Second', 'Third', 'Fourth')}
     else:
         orchard(data, kind)
+    return data
+
+
+def overflow(data, place):
+    # Start with a full destination and a bitten pear as its oldest free fruit.
+    # Use the kitchen as the source except before the first visit there.
+    if place != 1:
+        kitchen = dict(Place=1, Spring=False)
+        data['Route'].update(Origin=kitchen, Target=kitchen, Visits=34)
+    basket = data['Basket']
+    basket['Counts'][13] = '0'
+    for i in range([3, 6, 3, 8, 14, 6][place]):
+        basket['Outside'].append(dict(Id=str(uuid.uuid4()), Kind=13 if i == 0 else 12,
+                                      Place=place, Use=0, Remaining=1 if i == 0 else 4,
+                                      Peeled=False, Position=dict(X=-3+i%7, Z=1.5+(i//7)*.66)))
     return data
 
 

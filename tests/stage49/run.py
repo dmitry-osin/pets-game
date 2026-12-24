@@ -39,7 +39,7 @@ def command(case, root, index, view):
         args += ['--headless']
     elif case.name != 'window44':
         args += ['--disable-vsync', '--audio-driver', 'Dummy']
-    args += ['--max-fps' if case.name == 'window44' else '--fixed-fps',
+    args += ['--max-fps' if case.name in ('window44', 'focus49') else '--fixed-fps',
              '120' if case.name == 'walk120' else '60', '--quit-after', '24000',
              '--log-file', str(root / f'test{index}.log'), '--', f'--pets-test-root={root}']
     if case.name == 'skip01':
@@ -101,6 +101,11 @@ class Runner:
         root = new_world(case.name)
         print(case.name, root, flush=True)
         prepare(root, case.fixture, self.seed, self.options.rehearsal)
+        return self.run_prepared(case, root, view)
+
+    def run_prepared(self, case, root, view):
+        if not (root / '.pets-test').is_file() or root.parent != Path(tempfile.gettempdir()).resolve():
+            raise ValueError('Expected a marked temporary world')
         if case.name == 'bad49':
             before = fingerprints(root)
         if self.stage:
@@ -131,6 +136,8 @@ def main():
     source.add_argument('--godot', type=Path)
     source.add_argument('--release', type=Path)
     parser.add_argument('--list', action='store_true')
+    parser.add_argument('--suite', action='store_true',
+                        help='Run all headless cases, or all window cases with --view. Report all failures.')
     parser.add_argument('--view', action='store_true', help='Use a real window for requested cases')
     parser.add_argument('--rehearsal', type=Path, help='Completed T39 root for rescueart49')
     parser.add_argument('names', nargs='*')
@@ -140,6 +147,12 @@ def main():
             print(f'{name:24} {case.runs}x {case.script} {case.fixture}',
                   '--view' if case.window else '')
         return
+    if args.suite:
+        if args.names:
+            parser.error('Choose --suite or a list of names')
+        if not args.view and not args.rehearsal:
+            parser.error('The headless suite requires --rehearsal for rescueart49')
+        args.names = [name for name, case in CASES.items() if case.window == args.view]
     if not (args.godot or args.release) or not args.names:
         parser.error('Choose --godot or --release and one or more names from --list')
     for name in args.names:
@@ -149,12 +162,23 @@ def main():
             parser.error(name + ' requires --view')
         if name == 'skip01' and args.view:
             parser.error('skip01 requires headless mode')
+    failures = []
     try:
         runner = Runner(args)
         for name in args.names:
-            runner.run(CASES[name], args.view)
+            try:
+                runner.run(CASES[name], args.view)
+            except (RuntimeError, subprocess.TimeoutExpired) as exc:
+                if not args.suite:
+                    raise
+                print(f'FAIL {name}: {exc}', flush=True)
+                failures.append(name)
     except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
         parser.exit(1, f'FAIL {exc}\n')
+    if args.suite:
+        print(f'Passed {len(args.names)-len(failures)}/{len(args.names)} cases', flush=True)
+        if failures:
+            parser.exit(1, 'Failed cases: ' + ', '.join(failures) + '\n')
 
 
 if __name__ == '__main__':

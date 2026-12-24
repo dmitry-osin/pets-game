@@ -4,10 +4,28 @@ import unittest
 from pathlib import Path
 
 from run import CASES, passed, new_world, script_for, command, prepare_release
-from fixtures import corrupt, read_world, orchard
+from fixtures import corrupt, read_world, orchard, overflow
 
 
 class RunnerTests(unittest.TestCase):
+    def test_limit_world_starts_outside_each_full_destination(self):
+        for place, limit in enumerate((3, 6, 3, 8, 14, 6)):
+            data = dict(Route=dict(Origin=dict(Place=5)), Basket=dict(Counts=['3']*14, Outside=[]))
+            state = overflow(data, place)
+            self.assertNotEqual(place, state['Route']['Origin']['Place'])
+            items = state['Basket']['Outside']
+            self.assertEqual(len(items), limit)
+            self.assertEqual((items[0]['Kind'], items[0]['Remaining']), (13, 1))
+            self.assertTrue(all(f['Place'] == place and abs(f['Position']['Z']) <= 2.36 for f in items))
+
+    def test_focus_requires_wall_time_and_draft_reopens(self):
+        case = CASES['focus49']
+        self.assertTrue(case.window)
+        args = command(case, Path('logs'), 1, True)
+        self.assertIn('--max-fps', args)
+        self.assertNotIn('--fixed-fps', args)
+        self.assertEqual(CASES['quiet37'].runs, 2)
+
     def test_full_orchard_keeps_all_fruit_on_the_play_area(self):
         data = dict(Basket=dict(Counts=['0']*14, Outside=[]))
         orchard(data, 'full')

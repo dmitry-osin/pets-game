@@ -127,7 +127,7 @@ func fail_sunrise() -> void:
     check(!paused and !notice.visible,"retry continues scene")
     await finish_day(1)
 
-func sleep_now(day: int) -> void:
+func sleep_now(day: int, evening := false) -> void:
     floor_point = camera.unproject_position(Vector3(2,0,1.4))
     await show_tray()
     await bite()
@@ -142,7 +142,8 @@ func sleep_now(day: int) -> void:
     check(night.Seconds>0 and !table.visible,"cover starts night")
     var data := await checkpoint_at(1)
     if !data.is_empty():
-        check(data.Ate and data.Drank and (data.ActiveSeconds<180 or mode=="late34") and data.DaysLived==day,"one bite and sip in morning")
+        var correct_time: bool = data.ActiveSeconds>=600 if evening or mode=="late34" else data.ActiveSeconds<180
+        check(data.Ate and data.Drank and correct_time and data.DaysLived==day,"one bite and sip before sleep")
         if mode=="harvest34":
             plants = data.Garden
             check(data.Orchard.Apples[0]>0 and data.Orchard.Pears[0]>0 and plants.First.Slots[0]==4,"three picked slots")

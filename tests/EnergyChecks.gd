@@ -16,6 +16,15 @@ func step(seconds: float, expected: float, label: String) -> void:
     check(absf(change-expected)<.00001, label+" delta="+str(change))
 
 func rest(clip: String) -> bool:
+    # HintView measures its three-second glance in active world time. Freezing
+    # that clock while waiting for the next idle pose blocks LeafActivity.
+    var running := current_scene.is_processing()
+    current_scene.set_process(true)
+    var found := await wait_for_pose(clip)
+    current_scene.set_process(running)
+    return found
+
+func wait_for_pose(clip: String) -> bool:
     for i in 1150:
         await process_frame
         if activity.Current != "Rest": continue
