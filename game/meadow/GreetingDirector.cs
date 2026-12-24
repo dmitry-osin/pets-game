@@ -18,6 +18,7 @@ public partial class GreetingDirector : CanvasLayer
     private AnimationPlayer _player = null!;
     private LeafMotion _motion = null!;
     private LeafFace _face = null!;
+    private RearSteps _rearSteps = null!;
 
     public double Elapsed => _clock.Elapsed;
     internal event System.Action? Finished;
@@ -46,6 +47,9 @@ public partial class GreetingDirector : CanvasLayer
             node.ProcessMode = ProcessModeEnum.Disabled;
 
         _motion.Active = false;
+        var rig = (Skeleton3D)_model.FindChild("Skeleton3D", true, false);
+        _rearSteps = new RearSteps();
+        rig.AddChild(_rearSteps);
         _player.Play("Idle");
         _foliage = world.Active.Plants!;
         _foliage.BeginGreeting();
@@ -123,6 +127,7 @@ public partial class GreetingDirector : CanvasLayer
                 _player.Play("GreetingCrawl", 0);
                 break;
             case GreetingPhase.Wave:
+                _rearSteps.Active = false;
                 _player.Play("GreetingWave", 0.14);
                 _face.React("Smile");
                 _face.Voice.PlayCue("hello");
@@ -159,6 +164,8 @@ public partial class GreetingDirector : CanvasLayer
         _face.EndGreeting();
         _foliage.EndGreeting();
         _audio.EndGreeting();
+        _rearSteps.Active = false;
+        _rearSteps.QueueFree();
         _player.Stop();
         _model.Show();
         _motion.Active = true;
@@ -169,5 +176,59 @@ public partial class GreetingDirector : CanvasLayer
         Hide();
         ProcessMode = ProcessModeEnum.Disabled;
         Finished?.Invoke();
+    }
+
+    // The greeting clips turn each segment in the rig's root frame. The resized
+    // paws inherited the old translation keys, so rotate their rest offsets too.
+    private partial class RearSteps : SkeletonModifier3D
+    {
+        private readonly record struct Paw(int Segment, int Step, Vector3 Offset);
+        private Paw _hipL, _hipR, _tailL, _tailR;
+
+        public override void _Ready()
+        {
+            var rig = GetSkeleton();
+            // Horizontal step anchors relative to the body in LeafLab/leaf_reference.glb.
+            var hip = new Vector3(-.088337f, .173904f, 0);
+            var tail = new Vector3(-.076249f, .150107f, 0);
+            _hipL = Bind("04", "L", hip);
+            _hipR = Bind("04", "R", -hip);
+            _tailL = Bind("05", "L", tail);
+            _tailR = Bind("05", "R", -tail);
+
+            Paw Bind(string id, string side, Vector3 original)
+            {
+                int body = rig.FindBone("Body" + id);
+                int step = rig.FindBone("Step" + id + side);
+                var anchor = rig.GetBoneRest(step).Origin - rig.GetBoneRest(body).Origin;
+                return new(body, step, (anchor - original) with { Z = 0 });
+            }
+        }
+
+        public override void _ProcessModificationWithDelta(double delta)
+        {
+            var rig = GetSkeleton();
+            var spine = rig.GetBonePosePosition(_tailL.Segment) - rig.GetBonePosePosition(_hipL.Segment);
+            var axis = (spine with { Z = 0 }).Normalized();
+            PlacePair(_hipL, _tailL);
+            PlacePair(_hipR, _tailR);
+
+            Vector3 Retarget(Paw paw)
+            {
+                var turn = rig.GetBonePoseRotation(paw.Segment);
+                return rig.GetBonePosePosition(paw.Step) + turn * paw.Offset - paw.Offset;
+            }
+
+            void PlacePair(Paw hip, Paw tail)
+            {
+                const float diameter = .245f;
+                var a = Retarget(hip);
+                var b = Retarget(tail);
+                // Keep the inside pair apart along the spine without changing step height.
+                var spread = axis * (.5f * Mathf.Max(0, diameter - (b - a).Dot(axis)));
+                rig.SetBonePosePosition(hip.Step, a - spread);
+                rig.SetBonePosePosition(tail.Step, b + spread);
+            }
+        }
     }
 }

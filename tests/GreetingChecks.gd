@@ -1,4 +1,4 @@
-# Run headless without storage to start a fresh world for each skip at --fixed-fps 60.
+# skip01 runs without storage. paws26 records one fresh greeting at 60 fps.
 extends SceneTree
 
 var failures := 0
@@ -54,6 +54,21 @@ func start() -> void:
 
 func run() -> void:
     root.size = Vector2i(1280, 800)
+    if DisplayServer.get_name() != "headless":
+        var args := OS.get_cmdline_user_args()
+        if args.size() != 1 or not args[0].begins_with("--pets-test-root="):
+            quit(2)
+            return
+        var folder := args[0].trim_prefix("--pets-test-root=")
+        if not FileAccess.file_exists(folder.path_join(".pets-test")):
+            quit(2)
+            return
+        await start()
+        await rear_steps(folder)
+        print("26/Steps failures=", failures)
+        await preload("AudioDrain.gd").finish(self)
+        quit(1 if failures else 0)
+        return
     for frame in [1, 125, 150, 265, 398, 505]:
         await start()
         await frames(frame)
@@ -69,6 +84,39 @@ func run() -> void:
     await playable()
     print("26/Greeting failures=", failures)
     quit(1 if failures else 0)
+
+func rear_steps(folder: String) -> void:
+    var hip := model.find_child("Body04", true, false) as Node3D
+    var tail := model.find_child("Body05", true, false) as Node3D
+    var minimum := {}
+    var spacing := INF
+    var feet: Array[Node3D] = []
+    for label in ["Foot04L", "Foot04R", "Foot05L", "Foot05R"]:
+        feet.append(model.find_child(label, true, false))
+        minimum[label] = INF
+    await frames(240)
+    for frame in range(241, 361):
+        await process_frame
+        for i in 2:
+            var gap := feet[i].global_position.distance_to(feet[i + 2].global_position)
+            spacing = minf(spacing, gap)
+        var side := (hip.global_position - tail.global_position).cross(Vector3.UP).normalized()
+        for foot in feet:
+            var segment := hip if foot.name.begins_with("Foot04") else tail
+            var offset := side.dot(foot.global_position - segment.global_position)
+            var distance := offset if foot.name.ends_with("L") else -offset
+            minimum[foot.name] = minf(minimum[foot.name], distance)
+        if frame in [264, 276, 300, 324, 348]:
+            await RenderingServer.frame_post_draw
+            var path := folder.path_join("steps-%d.png" % frame)
+            check(root.get_texture().get_image().save_png(path) == OK, path)
+    print("26/Minimum rear offsets ", minimum, " spacing ", spacing)
+    check(spacing >= 0.24, "neighbouring rear paws stay apart through the turn")
+    for label in minimum:
+        # Each paw centre must stay at least one paw radius from the midline.
+        check(minimum[label] >= 0.11, "%s tucked under body" % label)
+    await frames(195)
+    await playable()
 
 func uninterrupted() -> void:
     var point := Vector2(420, 325)
