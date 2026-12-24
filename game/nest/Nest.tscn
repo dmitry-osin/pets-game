@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://nest/NestView.cs" id="nest"]
+[ext_resource type="Script" path="res://nest/NameFlowers.cs" id="flowers"]
+
+[node name="Nest" type="CanvasLayer"]
+layer = 8
+script = ExtResource("nest")
+
+[node name="Flight" type="TextureRect" parent="."]
+visible = false
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Flowers" type="Control" parent="."]
+mouse_filter = 2
+script = ExtResource("flowers")

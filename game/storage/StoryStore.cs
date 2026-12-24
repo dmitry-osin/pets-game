@@ -8,7 +8,13 @@ using Pets.Rules;
 
 namespace Pets.Storage;
 
-internal sealed record StoryPage(StoryId Story, StoryEvent Opening, Guid[] Drawings);
+internal sealed record BirthSnapshot(LeafColor Color, FruitKind Food, BallId Toy, FavoriteActivity Activity,
+    MeadowPoint Position, int Day);
+internal sealed record StoryPage(StoryId Story, StoryEvent Opening, Guid[] Drawings)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public BirthSnapshot? Birth { get; init; }
+}
 
 // Immutable pages are addressed by their content. The world is the commit point.
 // A failed import can leave a complete but unreferenced file, never a partial page.
@@ -33,11 +39,29 @@ internal sealed class StoryStore
 
     private static string Key(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
+    private static StoryPage Opening(LifeState life) =>
+        new(life.Story,StoryEvent.Birth,[]) { Birth = new(life.Color,life.Preferences.Food,
+            life.Preferences.Toy,life.Preferences.Activity,new(-.46f,.48f),1) };
+
+    internal static string BirthKey(LifeState life) => Key(JsonSerializer.SerializeToUtf8Bytes(Opening(life)));
+
+    internal void PrepareBirth(LifeState life, Action<WriteStage,string>? checkpoint)
+    {
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(Opening(life));
+        if (Key(bytes) != life.FirstPage) throw new IOException("Unexpected birth page.");
+        Directory.CreateDirectory(_folder);
+        Keep(life.FirstPage + ".page",bytes,checkpoint);
+        Keep(life.FirstPage + ".reserve",bytes,checkpoint);
+    }
+
     internal bool Complete(WorldSnapshot state)
     {
         if (!_art.CanRestore(state)) return false;
         if (state.Life is not { } life) return true;
+        if (life.Egg != null) return true;
         var page = Read(life.Story, life.FirstPage);
+        if (life.Native) return page?.Opening == StoryEvent.Birth && life.FirstPage == BirthKey(life);
+        if (page?.Opening != StoryEvent.FirstMeeting || page.Birth != null) return false;
         return page != null && state.Catalog.Originals.AsSpan().StartsWith(page.Drawings);
     }
 
@@ -51,7 +75,7 @@ internal sealed class StoryStore
             try
             {
                 var page = JsonSerializer.Deserialize<StoryPage>(bytes);
-                if (page is { Opening: StoryEvent.FirstMeeting, Drawings: not null } &&
+                if (page is { Opening: StoryEvent.FirstMeeting or StoryEvent.Birth, Drawings: not null } &&
                     page.Story == story && JsonSerializer.SerializeToUtf8Bytes(page).AsSpan().SequenceEqual(bytes))
                     return page;
             }

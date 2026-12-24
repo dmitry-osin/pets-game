@@ -17,6 +17,7 @@ internal sealed class WorldStore : IDisposable
     private readonly WorldHistory _history;
     private readonly StoryStore? _stories;
     internal ArtStore Art { get; }
+    internal bool CanCreateEgg => _stories != null && _published == null;
     private WorldLease? _lease;
     private WorldSnapshot? _published;
 
@@ -107,11 +108,7 @@ internal sealed class WorldStore : IDisposable
             if (_lease == null) return WriteResult.Closed;
             if (!state.IsValid() || state.Life != null && _stories == null) return WriteResult.Invalid;
             if (_published?.Life is { } previousLife &&
-                (state.Life == null || state.Life.FirstPage != previousLife.FirstPage ||
-                 (previousLife.Phase != state.Life.Phase && !LifeFlow.Allows(previousLife.Phase, state.Life.Phase)) ||
-                 state.Life.NightsAtImport != previousLife.NightsAtImport ||
-                 state.Life.Preferences.Activity != previousLife.Preferences.Activity ||
-                 state.DaysLived < _published.DaysLived)) return WriteResult.Conflict;
+                (state.Life == null || !state.Life.CanFollow(previousLife) || state.DaysLived < _published.DaysLived)) return WriteResult.Conflict;
             if (_published != null &&
                 (state.ProfileId != _published.ProfileId || state.Revision <= _published.Revision))
                 return WriteResult.Conflict;
@@ -139,6 +136,8 @@ internal sealed class WorldStore : IDisposable
                     var result = Art.PutDraft(draft);
                     if (result != WriteResult.Success) return result;
                 }
+                if (_published?.Life?.Phase == LifePhase.Hatching && state.Life is { Phase: LifePhase.Naming } born)
+                    _stories!.PrepareBirth(born, checkpoint);
                 if (state.Life != null && !_stories!.Complete(state)) return WriteResult.Invalid;
                 _history.Prepare(_published, state, localDate);
                 Publish(_primary, state, _published != null, checkpoint);

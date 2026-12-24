@@ -70,6 +70,17 @@ public partial class LeafPalette : Node3D
         return material;
     }
 
+    internal void SetVariant(Rules.LeafColor color)
+    {
+        (Body,Leaves,Stem) = color switch
+        {
+            Rules.LeafColor.Summer => (new Color("56ce99"),new Color("64df8a"),new Color("279e70")),
+            Rules.LeafColor.Autumn => (new Color("ffbe51"),new Color("ff9951"),new Color("b87633")),
+            _ => (DefaultBody,DefaultLeaves,DefaultStem)
+        };
+        Apply();
+    }
+
     public void Apply()
     {
         SetTint(nameof(Body), Body, DefaultBody);

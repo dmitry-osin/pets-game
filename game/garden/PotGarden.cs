@@ -213,6 +213,7 @@ public partial class PotGarden : Node
         _views[i].Sow();
         Can.BringToPlant();
         _world.Audio.PlayAt("pots/grow",_views[i].GlobalPosition);
+        _world.ReportResult?.Invoke(null,null,FavoriteActivity.Gardening);
         Changed?.Invoke();
     }
 
@@ -222,6 +223,7 @@ public partial class PotGarden : Node
         Render(i,pickedSlot:slot);
         bool picked = _world.ReceiveHarvest(id,_views[i].GlobalPosition);
         _world.Audio.PlayAt("pots/leaf",_views[i].GlobalPosition);
+        _world.ReportResult?.Invoke(null,null,FavoriteActivity.Gardening);
         Changed?.Invoke();
         return picked;
     }

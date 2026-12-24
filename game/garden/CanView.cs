@@ -275,6 +275,7 @@ public partial class CanView : Node3D
         if (previous < TiltSeconds && elapsed >= TiltSeconds)
             World.Audio.PlayAt("pots/soil",_soil);
         if (_pour > 0) return;
+        World.ReportResult?.Invoke(null,null,FavoriteActivity.Gardening);
         _ring.Visible = Selected;
         if (Portions==0 && _gaze==null) Park();
     }

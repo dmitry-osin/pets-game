@@ -3,7 +3,7 @@ using System;
 namespace Pets.Rules;
 
 public readonly record struct StoryId(Guid ProfileId, long Generation);
-public enum StoryEvent { FirstMeeting }
+public enum StoryEvent { FirstMeeting, Birth }
 public enum LeafColor { Spring, Summer, Autumn }
 public enum FavoriteActivity { Drawing, Ball, Petting, Gardening }
 public enum BallId { Original, Rainbow, Flowers, Stars }
@@ -45,10 +45,47 @@ public static class LifeFlow
     };
 }
 
-// Only migrated caterpillars are playable in the first increment. Never silently load a later phase.
+// A native generation starts in an egg. Imported generations retain their original first page.
 public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Phase, int NightsAtImport,
     LeafColor Color, Preferences Preferences, string FirstPage, NarrationMode Narration, Volume Speech, Volume Music)
 {
+    public bool Native { get; init; }
+    public EggState? Egg { get; init; }
+    public PetName Name { get; init; }
+    public Discoveries Discoveries { get; init; }
+
+    public LifeState Discover(Guid id, FruitKind? food = null, BallId? toy = null,
+        FavoriteActivity? activity = null, bool participated = true)
+    {
+        if (Phase != LifePhase.Living || id == Guid.Empty || !participated) return this;
+        var p = Preferences;
+        var d = Discoveries;
+        if (food == p.Food && !p.FoodDiscovered) d = d with { Food = id };
+        if (toy == p.Toy && !p.ToyDiscovered) d = d with { Toy = id };
+        if (activity == p.Activity && !p.ActivityDiscovered) d = d with { Activity = id };
+        if (d == Discoveries) return this;
+        return this with { Discoveries = d, Preferences = p with
+        {
+            FoodDiscovered = d.Food != Guid.Empty, ToyDiscovered = d.Toy != Guid.Empty,
+            ActivityDiscovered = d.Activity != Guid.Empty
+        } };
+    }
+
+    public bool CanFollow(LifeState prior)
+    {
+        if (prior.Phase != Phase && !LifeFlow.Allows(prior.Phase,Phase)) return false;
+        if (Native != prior.Native || Story != prior.Story || Color != prior.Color ||
+            NightsAtImport != prior.NightsAtImport || Preferences.Activity != prior.Preferences.Activity ||
+            Preferences.Food != prior.Preferences.Food || Preferences.Toy != prior.Preferences.Toy) return false;
+        if (prior.Phase != LifePhase.Naming && Name != prior.Name) return false;
+        if (prior.Egg is { } egg && Egg is { } next &&
+            (next.Steps < egg.Steps || next.Steps > egg.Steps + (prior.Phase == LifePhase.Nest ? 1 : 0))) return false;
+        if (prior.Phase != LifePhase.Hatching && prior.FirstPage != FirstPage) return false;
+        static bool Kept(Guid from, Guid to) => from == Guid.Empty || from == to;
+        return Kept(prior.Discoveries.Food,Discoveries.Food) && Kept(prior.Discoveries.Toy,Discoveries.Toy) &&
+            Kept(prior.Discoveries.Activity,Discoveries.Activity);
+    }
+
     public static WorldSnapshot Import(WorldSnapshot source, string firstPage)
     {
         if (source.Version != WorldSnapshot.CurrentVersion || !source.IsValid() || source.Revision >= long.MaxValue - 2)
@@ -62,13 +99,40 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
         return source with { Version = WorldSnapshot.GenerationVersion, Revision = source.Revision + 1, Life = life };
     }
 
-    internal bool Valid(WorldSnapshot world) =>
-        Story == new StoryId(world.ProfileId, 1) && NextGeneration == 2 &&
-        Phase == (world.Bed.Stage == NightStage.Waking ? LifePhase.Waking : LifePhase.Living) &&
-        NightsAtImport >= 0 && NightsAtImport <= world.DaysLived &&
-        world.Pet.Day == 7L + world.DaysLived - NightsAtImport &&
-        world.Pet == SessionStart.AtAge(world.Pet.Day) && Color == LeafColor.Spring &&
-        Preferences is { Food: FruitKind.Apple, Toy: BallId.Original } && Enum.IsDefined(Preferences.Activity) &&
-        FirstPage is { Length: 64 } && !FirstPage.AsSpan().ContainsAnyExcept("0123456789ABCDEF".AsSpan()) &&
-        Enum.IsDefined(Narration) && Speech is { Percent: >= 0 and <= 100 } && Music is { Percent: >= 0 and <= 100 };
+    internal bool Valid(WorldSnapshot world)
+    {
+        if (Story != new StoryId(world.ProfileId,1) || NextGeneration != 2 || !Enum.IsDefined(Name) ||
+            !Enum.IsDefined(Color) || !Enum.IsDefined(Narration) || Speech.Percent is < 0 or > 100 ||
+            Music.Percent is < 0 or > 100 || Preferences is not { Toy: BallId.Original } p ||
+            !Enum.IsDefined(p.Food) || !Enum.IsDefined(p.Activity) ||
+            p.FoodDiscovered != (Discoveries.Food != Guid.Empty) ||
+            p.ToyDiscovered != (Discoveries.Toy != Guid.Empty) ||
+            p.ActivityDiscovered != (Discoveries.Activity != Guid.Empty)) return false;
+        if (Native)
+        {
+            if (NightsAtImport != 0 || !world.Route.Visited(new(Location.Grove))) return false;
+        }
+        else if (Color != LeafColor.Spring || p.Food != FruitKind.Apple || NightsAtImport < 0 ||
+            NightsAtImport > world.DaysLived || !world.Route.Visited(new(Location.Meadow))) return false;
+        if (Egg is { } egg)
+        {
+            if (!Native || egg.Story != Story || FirstPage != "" || Name != PetName.None || Discoveries != default ||
+                world.Pet != default || world.DaysLived != 0 || world.ActiveSeconds != 0 || world.Ate || world.Drank ||
+                world.Route != Birth.AtNest || world.Mode != MeadowMode.Explore || world.Choice != MeadowChoice.None ||
+                world.Bed != default || world.Draft != null || world.Album.Open || world.Fatigue != 0) return false;
+            return Phase switch
+            {
+                LifePhase.Intro => egg.Steps == 0,
+                LifePhase.Nest => egg.Steps is >= 0 and <= 2,
+                LifePhase.Hatching => egg.Steps == 3,
+                _ => false
+            };
+        }
+        if (FirstPage is not { Length: 64 } || FirstPage.AsSpan().ContainsAnyExcept("0123456789ABCDEF".AsSpan()) ||
+            world.Pet.Day != (Native ? 1L : 7L) + world.DaysLived - NightsAtImport ||
+            world.Pet != SessionStart.AtAge(world.Pet.Day)) return false;
+        if (Phase == LifePhase.Naming) return !world.Route.InTransit && !world.Bed.InBed &&
+            !world.Album.Open && world.Mode == MeadowMode.Explore && world.Draft?.AtEasel != true;
+        return Phase == (world.Bed.Stage == NightStage.Waking ? LifePhase.Waking : LifePhase.Living);
+    }
 }

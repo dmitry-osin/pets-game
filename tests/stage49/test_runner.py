@@ -8,6 +8,18 @@ from fixtures import corrupt, read_world, orchard, overflow
 
 
 class RunnerTests(unittest.TestCase):
+    def test_birth_fixture_starts_empty(self):
+        from fixtures import prepare
+        with tempfile.TemporaryDirectory() as location:
+            for name in ('egg03', 'hatch03', 'intro03', 'morning03', 'name03', 'quiet03',
+                         'houseflight03', 'gardenflight03', 'treeflight03', 'closeflight03'):
+                root = new_world(name, location)
+                prepare(root, CASES[name].fixture, None, None)
+                self.assertTrue((root / '.pets-v23').is_file())
+                self.assertTrue((root / '.pets-test').is_file())
+                self.assertFalse((root / 'world/world.json').exists())
+                self.assertEqual((root / 'settings.cfg').exists(), name == 'quiet03')
+
     def test_generation_fixture_is_opt_in(self):
         from fixtures import prepare
         with tempfile.TemporaryDirectory() as location:

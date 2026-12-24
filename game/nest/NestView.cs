@@ -1,0 +1,337 @@
+using Godot;
+using Pets.Rules;
+using Pets.Storage;
+using ButtonId = Pets.NameFlowers.Action;
+
+namespace Pets;
+
+public partial class NestView : CanvasLayer
+{
+    [Signal] public delegate void CueEventHandler(string key);
+    private WorldStage _world = null!;
+    private WorldSession _session = null!;
+    private SaveCoordinator _saves = null!;
+    private WorldHud _hud = null!;
+    private Control _clock = null!;
+    private NameFlowers _ui = null!;
+    private Camera3D _lens = null!;
+    private AnimationPlayer _player = null!;
+    private Transform3D _rest;
+    private EggShell? _shell;
+    private IntroDirector? _intro;
+    private readonly EggGesture _gesture = new();
+    private ButtonId _pressed;
+    private Vector2 _origin;
+    private float _elapsed, _idle, _wobble, _controls;
+    private bool _frozen, _morningOffered;
+    private LifeState Life => _session.State.Life!;
+
+    public int Phase => (int)Life.Phase;
+    public int Steps => Life.Egg?.Steps ?? 0;
+    public Vector2 EggPoint => _ui.Egg;
+    public Vector2 Point(int action) => _ui.Center((ButtonId)action);
+    public float IntroTime => _intro?.Time ?? 0;
+    public int Candidate => (int)_ui.Candidate;
+    public bool Morning => _ui.Morning;
+    public string CurrentCue { get; private set; } = "";
+    public bool Music { get; private set; }
+
+    internal void Bind(WorldStage world, WorldSession session, SaveCoordinator saves, bool creating)
+    {
+        _world = world;
+        _session = session;
+        _saves = saves;
+        _hud = GetNode<WorldHud>("../WorldHud");
+        _clock = GetNode<Control>("../Pause/Clock");
+        _ui = GetNode<NameFlowers>("Flowers");
+        _ui.Size = GetViewport().GetVisibleRect().Size;
+        _ui.Life = Life;
+        ((LeafPalette)world.Pet).SetVariant(Life.Color);
+        world.Map.GetNode<LeafPalette>("Diorama/Leaf").SetVariant(Life.Color);
+        world.FavoriteFood = Life.Preferences.Food;
+        world.Celebrate = Celebrate;
+        var tree = world.GetNode<Node3D>("Layout/Grove/Scenery/WonderTree");
+        if (session.State.Pet.Day <= 2)
+        {
+            Sapling(tree);
+            Sapling(world.Map.GetNode<Node3D>("Diorama/Grove/WonderTree"));
+        }
+        if (Life.Egg == null && Life.Phase != LifePhase.Naming) return;
+        world.Pet.Visible = Life.Egg == null;
+        if (Life.Egg != null)
+        {
+            _shell = new(tree.GetNode<Node3D>("Nest"), Life.Color);
+            _ui.Accent = _shell.Accent;
+        }
+        Freeze();
+        if (Life.Phase != LifePhase.Intro) return;
+        if (!creating) EndIntro();
+        else
+        {
+            var flight = GetNode<TextureRect>("Flight");
+            _intro = new(world.Map,flight,Life.Color);
+            _ui.Preview = flight.Texture;
+            _controls = 3;
+            Music = Life.Music.Gain > 0 && _session.State.Audio.Master.Gain > 0;
+            if (Music) EmitSignal(SignalName.Cue,"M01");
+            Speak("N01");
+        }
+    }
+
+    private static void Sapling(Node3D tree)
+    {
+        var crown = tree.GetNode<Node3D>("Crown");
+        crown.Scale = Vector3.One*.59f;
+        crown.GetNode<Node3D>("Flowers").Hide();
+    }
+
+    private void Speak(string key, bool help = false)
+    {
+        CurrentCue = "";
+        if (_session.State.Audio.Master.Gain == 0 || Life.Speech.Gain == 0 ||
+            (Life.Narration == NarrationMode.Off && key is not ("N06" or "N07" or "N08")) || (help && Life.Narration != NarrationMode.Moderate)) return;
+        CurrentCue = key;
+        EmitSignal(SignalName.Cue,key);
+    }
+
+    private bool FirstMorning => Life.Native && _session.State.Pet.Day == 1 &&
+        !_session.State.Route.Visited(new(Location.Meadow));
+
+    private void Celebrate(int matches)
+    {
+        _ui.Hearts = 1;
+        _ui.Matches = matches;
+    }
+
+    private void Freeze()
+    {
+        _frozen = true;
+        _ui.Card = _ui.Morning = false;
+        _elapsed = 0;
+        _world.Pointer.Interrupt();
+        _rest = _world.Pet.Transform;
+        _world.ProcessMode = _hud.ProcessMode = ProcessModeEnum.Disabled;
+        _hud.Hide();
+        _world.GetNode<CanvasLayer>("Wish").Hide();
+        _world.GetNode<CanvasLayer>("Loupe").Hide();
+        _world.Pet.GetNode<LeafMotion>("Motion").Active = false;
+        _player = _world.Pet.GetNode<AnimationPlayer>("Model/AnimationPlayer");
+        _player.Play("Idle");
+        if (_shell == null) return;
+        _lens = new Camera3D { Fov = 32 };
+        _world.AddChild(_lens);
+        _lens.MakeCurrent();
+        Pose(0);
+    }
+
+    private void Thaw()
+    {
+        if (!_frozen) return;
+        _frozen = false;
+        _player.Stop();
+        _world.Pet.Transform = _rest;
+        _world.Pet.GetNode<LeafMotion>("Motion").Active = true;
+        _world.Pet.Show();
+        _world.ProcessMode = _hud.ProcessMode = ProcessModeEnum.Inherit;
+        _world.Camera.MakeCurrent();
+        _hud.Show();
+        _world.GetNode<CanvasLayer>("Wish").Show();
+        _world.GetNode<CanvasLayer>("Loupe").Show();
+    }
+
+    internal void Close()
+    {
+        _intro?.Close();
+        _clock.Modulate = Colors.White;
+        _world.Celebrate = null;
+        Thaw();
+        RemoveShell();
+        Hide();
+        ProcessMode = ProcessModeEnum.Disabled;
+    }
+
+    private void RemoveShell()
+    {
+        if (_shell == null) return;
+        _world.Camera.MakeCurrent();
+        _lens.QueueFree();
+        _shell.Egg.QueueFree();
+        _shell = null;
+    }
+
+    private void EndIntro()
+    {
+        _intro?.Close();
+        _intro = null;
+        _ui.Preview = null;
+        _clock.Modulate = Colors.White;
+        Music = false;
+        _ui.Confirming = false;
+        _gesture.Cancel();
+        _session.ChangeBirth(Birth.EndIntro);
+        Speak("N03",true);
+    }
+
+    private void Pose(float seconds)
+    {
+        var egg = _shell!.Egg.GlobalPosition;
+        var target = _world.Pet.GetParent<Node3D>().ToGlobal(_rest.Origin);
+        float step = Mathf.SmoothStep(2,7,seconds);
+        var center = egg.Lerp(target+Vector3.Up*.58f,step);
+        _lens.LookAtFromPosition(center+new Vector3(0,1.26f+step*.62f,4+step*1.1f),center);
+        _ui.Egg = _lens.UnprojectPosition(egg);
+        _shell.Animate(_ui.Age,Steps,_wobble,seconds);
+        if (seconds < 2) return;
+        _world.Pet.Show();
+        _world.Pet.Scale = _rest.Basis.Scale*Mathf.Lerp(.16f,1,step);
+        _world.Pet.GlobalPosition = egg.Lerp(target,step)+Vector3.Up*(.34f*Mathf.Sin(step*Mathf.Pi));
+    }
+
+    private void AdvanceHatch(float dt)
+    {
+        if (_saves.Writing && _elapsed == 0) return;
+        float previous = _elapsed;
+        _elapsed += dt;
+        if (previous < 2 && _elapsed >= 2) Speak("N04");
+        if (previous < 7 && _elapsed >= 7) _player.Play("GreetingWave",.15);
+        Pose(_elapsed);
+        if (_elapsed < 10 || _saves.Writing) return;
+        _session.ChangeBirth(s => Birth.Hatch(s,StoryStore.BirthKey(s.Life!)));
+        _ui.Spark = 1;
+        _player.Play("Idle",.15);
+        RemoveShell();
+        Speak("N05",true);
+    }
+
+    private void Living()
+    {
+        bool free = _world.Pointer.CanProcess() && !_world.Map.Opened && !_world.Travel.Moving &&
+            !_world.Travel.InTransit && _world.Active == _world.Layout.Resolve(Location.Grove) &&
+            _world.Pointer.PageFree && _world.Pointer.CapturedId == 0;
+        _ui.Card = free;
+        var arrow = _hud.GetNode<Control>("Previous");
+        _ui.Morning = free && FirstMorning && arrow.IsVisibleInTree();
+        if (_ui.Morning)
+        {
+            _ui.Arrow = arrow.GetGlobalRect().GetCenter();
+            if (!_morningOffered) Speak("N22",true);
+            _morningOffered = true;
+        }
+        else if (CurrentCue == "N22") CurrentCue = "";
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_saves.Blocked) return;
+        float dt = (float)delta;
+        _ui.Size = GetViewport().GetVisibleRect().Size;
+        _ui.Age += dt;
+        _ui.Spark = Mathf.Max(0,_ui.Spark-dt);
+        _ui.Bounce = Mathf.Max(0,_ui.Bounce-dt*1.45f);
+        _ui.Hearts = Mathf.Max(0,_ui.Hearts-dt);
+        _wobble = Mathf.Max(0,_wobble-dt*1.5f);
+        if (_frozen) _player.Advance(dt);
+        switch (Life.Phase)
+        {
+            case LifePhase.Intro when _intro != null && !_ui.Confirming:
+                var before = _intro.Time;
+                _controls = Mathf.Max(0,_controls-dt);
+                _ui.SkipAlpha = Mathf.MoveToward(_ui.SkipAlpha,_controls>0 ? 1 : 0,dt*4);
+                _clock.Modulate = new Color(1,1,1,_ui.SkipAlpha);
+                if (_intro.Advance(dt)) EndIntro();
+                else if (before < 12 && _intro.Time >= 12) Speak("N02");
+                break;
+            case LifePhase.Nest:
+                _idle += dt;
+                _ui.Hint = Mathf.SmoothStep(1,1.5f,_idle);
+                Pose(0);
+                break;
+            case LifePhase.Hatching: AdvanceHatch(dt); break;
+            case LifePhase.Living: Living(); break;
+        }
+        if (_ui.Hearts>0) _ui.Pet = _world.Camera.UnprojectPosition(_world.Pet.GlobalPosition+Vector3.Up*.65f);
+        _ui.Life = Life;
+        bool visible = _frozen || _ui.Card || _ui.Hearts>0;
+        _ui.Visible = visible;
+        if (visible) _ui.QueueRedraw();
+    }
+
+    private void Select(ButtonId id)
+    {
+        switch (id)
+        {
+            case ButtonId.Skip: _ui.Confirming = true; break;
+            case ButtonId.Resume: _ui.Confirming = false; break;
+            case ButtonId.Accept: EndIntro(); break;
+            case ButtonId.Card when !_saves.Writing:
+                _session.ChangeBirth(Birth.OpenNames);
+                if (Life.Phase == LifePhase.Naming) Freeze();
+                break;
+            case ButtonId.Daisy or ButtonId.Tulip or ButtonId.Bell:
+                _ui.Candidate = (PetName)id;
+                _ui.Bounce = 1;
+                _player.Play("GreetingWave",.1);
+                _player.Seek(0,true);
+                Speak($"N0{5+(int)id}");
+                break;
+            case ButtonId.Confirm or ButtonId.Later when !_saves.Writing:
+                _session.ChangeBirth(s => Birth.FinishNaming(s,id == ButtonId.Confirm ? _ui.Candidate : null));
+                _ui.Candidate = PetName.None;
+                CurrentCue = "";
+                Thaw();
+                break;
+        }
+        _ui.Life = Life;
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationPaused || what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut)
+        {
+            _gesture.Cancel();
+            _pressed = ButtonId.None;
+        }
+    }
+
+    public override void _Input(InputEvent input)
+    {
+        if (GetTree().Paused || _saves.Blocked) return;
+        if (_ui.Confirming && (input.IsActionPressed("back") || input.IsActionPressed("cancel")))
+        {
+            Select(ButtonId.Resume);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (input is not InputEventMouse mouse) return;
+        if (_intro != null) _controls = 3;
+        if (_clock.IsVisibleInTree() && _clock.GetGlobalRect().HasPoint(mouse.Position))
+        {
+            _gesture.Cancel();
+            _pressed = ButtonId.None;
+            if (_ui.Confirming || (_intro != null && _ui.SkipAlpha < .2f)) GetViewport().SetInputAsHandled();
+            return;
+        }
+        var hit = _ui.Hit(mouse.Position);
+        if (!_frozen && _pressed == ButtonId.None && (hit != ButtonId.Card || !input.IsActionPressed("primary"))) return;
+        // Motion must still reach the hand overlay while gameplay is suspended.
+        if (input is InputEventMouseButton) GetViewport().SetInputAsHandled();
+        if (Life.Phase == LifePhase.Nest)
+        {
+            if (PointerRouter.StrokeEgg(mouse,_lens,_shell!.Egg,_gesture,ref _origin,out bool tapped) && !_saves.Writing)
+            {
+                _session.ChangeBirth(Birth.Stroke);
+                _idle = 0;
+                _wobble = _ui.Spark = 1;
+            }
+            if (tapped) _wobble = .65f;
+            return;
+        }
+        if (input.IsActionPressed("primary")) _pressed = hit;
+        if (input.IsActionReleased("primary"))
+        {
+            var down = _pressed;
+            _pressed = ButtonId.None;
+            if (down == hit) Select(hit);
+        }
+    }
+}

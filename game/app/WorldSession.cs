@@ -18,6 +18,28 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     internal bool AudioPending { get; private set; }
     internal WorldSnapshot State => _state;
 
+    internal static Storage.OpenResult SeedEgg(Storage.OpenResult opened, AudioLevels audio)
+    {
+        if (opened is not { Status: LoadStatus.Empty, Store: { CanCreateEgg: true } store }) return opened;
+        var random = System.Random.Shared;
+        var state = Birth.Create(Guid.NewGuid(), (LeafColor)random.Next(3), (FruitKind)random.Next(14),
+            BallId.Original, (FavoriteActivity)random.Next(4), audio) with { Revision = 1 };
+        if (store.Commit(state) == Storage.WriteResult.Success) return opened with { State = state };
+        store.Dispose();
+        return new(LoadStatus.Denied);
+    }
+
+    private bool AtNest => _state.Life is { Egg: not null } or { Phase: LifePhase.Naming };
+
+    internal void ChangeBirth(Func<WorldSnapshot,WorldSnapshot> change)
+    {
+        var before = AtNest ? _state : Sample();
+        var next = change(before);
+        if (next == before) return;
+        _state = next;
+        SaveRequested?.Invoke(SaveReason.Result);
+    }
+
     internal void Initialize(WorldSnapshot? existing, SettingsData settings)
     {
         _state = Launch.Open(existing, settings);
@@ -28,7 +50,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     // One step per running frame. Presentation and storage keep their own clocks.
     internal void Advance(double seconds)
     {
-        if (Launch.Mode != EntryMode.Play || _current is not { } world) return;
+        if (Launch.Mode != EntryMode.Play || AtNest || _current is not { } world) return;
         if (world.Bed.State.Covered)
         {
             AdvanceNight(world, seconds);
@@ -137,6 +159,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private WorldSnapshot Sample()
     {
         var world = _current ?? throw new InvalidOperationException("No stage is attached.");
+        if (AtNest) return _state;
         // The travelling pose is relative to the moving camera, never a saved landing.
         var link = world.Easel.Link;
         var cup = new CupSnapshot(world.Water.Remaining, null, world.KitchenFood.Cup.Sink!.Docked);
@@ -203,6 +226,26 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         Care = new CareDay(epoch, snapshot?.Ate ?? false, snapshot?.Drank ?? false);
         _current = world;
         world.Snapshot = Sample;
+        bool Discover(FruitKind? food, BallId? toy, FavoriteActivity? activity)
+        {
+            if (!_epochs.Accepts(epoch) || Launch.Mode != EntryMode.Play || _state?.Life is not { Phase: LifePhase.Living } life ||
+                world.Travel.InTransit) return false;
+            var p = life.Preferences;
+            int matches = (food == p.Food ? 1 : 0) + (toy == p.Toy ? 1 : 0) + (activity == p.Activity ? 1 : 0);
+            if (matches == 0) return false;
+            world.Celebrate?.Invoke(matches);
+            var next = life.Discover(Guid.NewGuid(),food,toy,activity);
+            if (next == life) return false;
+            _state = _state with { Life = next };
+            return true;
+        }
+        world.ReportResult = (food,toy,activity) =>
+        {
+            if (Discover(food,toy,activity)) SaveRequested?.Invoke(SaveReason.Result);
+        };
+        var touch = world.Pet.GetNode<TouchZones>("Touch");
+        void Petting() => world.ReportResult(null,null,FavoriteActivity.Petting);
+        touch.Stroked += Petting;
         bool restoring = snapshot != null;
         Action? disconnect = null;
         var hints = world.GetNode<HintView>("Wish/View");
@@ -210,6 +253,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         world.TreeExiting += Detach;
         world.Leaving += Leave;
         world.Entered += Connect;
+        world.Travel.Stopped += FirstStop;
         world.Travel.Changed += RecordRoute;
         world.House.Revealed += RecordRoute;
         world.Garden.Changed += RecordRoute;
@@ -269,6 +313,12 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             if (_epochs.Accepts(epoch) && Launch.CanSave) _state = _state with { Catalog = catalog };
         }
 
+        void FirstStop(Location location, bool spring, bool firstVisit)
+        {
+            if (firstVisit && location == Location.Meadow && !spring &&
+                _state.Life is { Native:true } && _state.Pet.Day == 1) hints.InviteHome();
+        }
+
         void RecordRoute()
         {
             if (!restoring && _epochs.Accepts(epoch) && Launch.Mode == EntryMode.Play)
@@ -285,11 +335,12 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
                 if (Active()) SaveRequested?.Invoke(SaveReason.Result);
             }
 
-            void RecordPortion(Serving portion, Intent gesture)
+            void RecordPortion(Serving portion, Intent gesture, FruitKind? kind)
             {
                 if (!Active() || !world.Prompts.Record(portion, world.ActiveSeconds)) return;
                 // The spring shares its location. Signal order changes when the input layer rebinds.
                 hints.CompletePortion(portion,gesture);
+                if (kind.HasValue) Discover(kind,null,null);
                 _state = _state with { Ate = Care.Ate, Drank = Care.Drank };
                 SaveRequested?.Invoke(SaveReason.Result);
             }
@@ -316,8 +367,11 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         {
             disconnect?.Invoke();
             world.TreeExiting -= Detach;
+            touch.Stroked -= Petting;
+            world.ReportResult = null;
             world.Leaving -= Leave;
             world.Entered -= Connect;
+            world.Travel.Stopped -= FirstStop;
             world.Travel.Changed -= RecordRoute;
             world.House.Revealed -= RecordRoute;
             world.Garden.Changed -= RecordRoute;

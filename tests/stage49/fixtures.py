@@ -106,6 +106,11 @@ def verify_import(root):
 
 
 def prepare(root, fixture, seed, rehearsal):
+    if fixture in ('birth03', 'quiet03'):
+        if fixture == 'quiet03':
+            legacy(root)
+        (root / '.pets-v23').touch()
+        return
     if fixture in ('base03', 'import03', 'store03', 'guard03') + GROVE_FIXTURES:
         generation_copy(root, seed('trip49'), fixture)
         return

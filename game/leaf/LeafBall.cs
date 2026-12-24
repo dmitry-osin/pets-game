@@ -250,6 +250,7 @@ public partial class LeafBall : Node
             if (_ball.Settled)
             {
                 _face.React("Smile");
+                ReportPlay();
                 Enter(Phase.Celebrate, "BallCheer");
             }
             return;
@@ -296,6 +297,11 @@ public partial class LeafBall : Node
         Enter(Phase.WindUp, clip);
     }
 
+    private void ReportPlay()
+    {
+        if (!_inviting) _pointer.GetParent<WorldStage>().ReportResult?.Invoke(null,BallId.Original,FavoriteActivity.Ball);
+    }
+
     private void Strike()
     {
         var away = (_ball.GlobalPosition - _head.GlobalPosition) * Flat;
@@ -330,6 +336,7 @@ public partial class LeafBall : Node
         _ball.Apply(BallAction.Throw, velocity);
         _sound.PlayAt("impact", point);
         Hits++;
+        if (!pop) ReportPlay();
         _face.React("Smile");
         Enter(pop ? Phase.Celebrate : Phase.Wait, _clip, false);
     }

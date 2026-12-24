@@ -147,6 +147,20 @@ public partial class WorldMap : CanvasLayer
         Highlight(1);
     }
 
+    internal SubViewport BeginFlight()
+    {
+        Prepare();
+        _pet.Hide();
+        _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
+        return _stage;
+    }
+
+    internal void EndFlight()
+    {
+        _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+        Fit();
+    }
+
     internal AtlasTexture Thumbnail(RoutePoint previous)
     {
         Prepare();

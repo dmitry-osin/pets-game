@@ -24,7 +24,7 @@ public sealed record RouteSnapshot(RoutePoint Origin, RoutePoint Target, bool In
     {
         get
         {
-            if ((Visits & ~0xff) != 0 || !Visited(new(Location.Meadow)) || !Visited(Origin) ||
+            if ((Visits & ~0xff) != 0 || (!Visited(new(Location.Meadow)) && !Visited(new(Location.Grove))) || !Visited(Origin) ||
                 !Target.Valid || (!InTransit && Origin != Target) || ReturnPath.IsDefault) return false;
             // Each return must actually move, including the first one after a reload.
             var next = Target;

@@ -18,6 +18,7 @@ public partial class Main : Node3D
 
     private OpenResult _opened = new(LoadStatus.Empty);
     private string? _root;
+    private NestView? _nest;
 
     public override void _EnterTree()
     {
@@ -26,6 +27,11 @@ public partial class Main : Node3D
         _root = GetTree().CurrentScene == this
             ? StorageRoot.Resolve(live, OS.GetCmdlineArgs(), OS.GetCmdlineUserArgs()) : null;
         if (_root != null) _opened = WorldStore.Open(Path.Combine(_root, "world"));
+        if (_opened.Store != null)
+        {
+            _settings.Load(_root!, _opened.State);
+            _opened = WorldSession.SeedEgg(_opened, _settings.Data.Audio);
+        }
         if (_opened.State?.Version == WorldSnapshot.GenerationVersion)
             GetNode<WorldLayout>("World/Layout").IncludeGrove();
     }
@@ -38,7 +44,6 @@ public partial class Main : Node3D
         var opened = _opened;
         _opened = new(LoadStatus.Empty);
         var root = _root;
-        if (opened.Store != null) _settings.Load(root!, opened.State);
 
         var display = new Windows.DisplayController(GetWindow(), _settings);
         Sound.Bind(_settings, display);
@@ -66,6 +71,12 @@ public partial class Main : Node3D
         _start.Chosen += Choose;
         _saves.StartReady += ReturnToStart;
         if (mode == EntryMode.Start) ShowTitle(world);
+        else if (opened.State?.Life?.Egg != null)
+        {
+            _session.Launch.FinishGreeting();
+            _pause.SetPresentation(EntryMode.Play);
+            BeginGeneration(_session.Resume(), creating: true);
+        }
         else
         {
             Begin(world);
@@ -100,7 +111,21 @@ public partial class Main : Node3D
         _pause.SetPresentation(_session.Launch.Mode);
         var next = replay ? _session.Replace() : _session.Resume();
         if (replay || _session.Launch.Mode == EntryMode.Intro) Begin(next);
+        else if (_session.State.Life != null) BeginGeneration(next, creating: false);
         else _start.Approach(next);
+    }
+
+    private void BeginGeneration(WorldStage world, bool creating)
+    {
+        BindNest(world,creating);
+        if (_session.State.Life?.Phase is LifePhase.Living or LifePhase.Waking) _start.Approach(world);
+    }
+
+    private void BindNest(WorldStage world, bool creating)
+    {
+        _nest = GD.Load<PackedScene>("res://nest/Nest.tscn").Instantiate<NestView>();
+        AddChild(_nest);
+        _nest.Bind(world,_session,_saves,creating);
     }
 
     private void Begin(WorldStage world)
@@ -120,6 +145,7 @@ public partial class Main : Node3D
             }
             else
             {
+                if (_session.State.Life != null) BindNest(world,creating: false);
                 greeting.InviteHome();
                 _saves.Request(SaveReason.Result);
             }
@@ -129,6 +155,12 @@ public partial class Main : Node3D
     private void ReturnToStart()
     {
         if (!IsInsideTree()) return;
+        if (_nest != null)
+        {
+            _nest.Close();
+            _nest.QueueFree();
+            _nest = null;
+        }
         _session.Launch.ReturnToStart();
         ShowTitle(_session.Replace());
     }

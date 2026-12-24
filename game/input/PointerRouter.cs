@@ -65,6 +65,27 @@ public partial class PointerRouter : Node
         }
     }
 
+    // The nest owns the gesture while ordinary gameplay input is suspended.
+    internal static bool StrokeEgg(InputEventMouse input, Camera3D lens, Node3D egg,
+        EggGesture gesture, ref Vector2 origin, out bool tapped)
+    {
+        bool hit = WorldPicker.OnEgg(lens,egg,input.Position);
+        tapped = false;
+        if (input.IsActionPressed("primary"))
+        {
+            origin = input.Position;
+            gesture.Press(hit);
+            tapped = hit;
+        }
+        else if (input.IsActionReleased("primary") || input.IsCanceled()) gesture.Cancel();
+        else if (input is InputEventMouseMotion motion && motion.ButtonMask.HasFlag(MouseButtonMask.Left))
+        {
+            var size = lens.GetViewport().GetVisibleRect().Size;
+            return gesture.Move(input.Position.DistanceTo(origin)/Mathf.Min(size.X,size.Y),hit);
+        }
+        return false;
+    }
+
     internal void ResumeLeaf(Vector2 point)
     {
         if (_gesture.Active) return;

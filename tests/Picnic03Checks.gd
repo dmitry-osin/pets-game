@@ -100,7 +100,13 @@ func exercise(previous: Dictionary) -> void:
     if result.is_empty(): return
     check(result.Ate and result.Drank and result.Cup.Portions==0 and result.Basket.Outside.size()==1,"care on re-entry")
     check(result.Basket.Outside[0].Place==6 and result.Basket.Outside[0].Remaining==2,"apple stays")
-    check(result.Life==previous.Life and result.Can==previous.Can and result.Ball==previous.Ball,"identity and local toys")
+    # The first confirmed apple bite reveals exactly one previously unknown preference.
+    var expected: Dictionary = previous.Life.duplicate(true)
+    var discovery: String = snack.Life.Discoveries.Food
+    check(!expected.Preferences.FoodDiscovered and discovery!=expected.Discoveries.Food and discovery.length()==36,"first favorite bite")
+    expected.Preferences.FoodDiscovered = true
+    expected.Discoveries.Food = discovery
+    check(result.Life==expected and result.Can==previous.Can and result.Ball==previous.Ball,"identity and local toys")
 
 func carry_leaf(grove: Node) -> void:
     var router := world.get_node("PointerRouter")

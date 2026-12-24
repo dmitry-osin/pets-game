@@ -118,7 +118,7 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
     public bool IsValid() => Revision is >= 0 and < long.MaxValue &&
         ProfileId != Guid.Empty && DaysLived >= 0 && (Version == CurrentVersion
             ? Life == null && Pet == SessionStart.New()
-            : Version == GenerationVersion && Life != null && Life.Valid(this)) &&
+            : Version == GenerationVersion && Route != null && Life != null && Life.Valid(this)) &&
         double.IsFinite(ActiveSeconds) && ActiveSeconds >= 0 && Route is { Valid: true } &&
         (Version == GenerationVersion || (Route.Visits < 128 && Route.Target.Place != Location.Grove)) &&
         Catalog is { Valid: true } && Album.Valid(this) && Pictures.Valid(this) && Skills.Valid && Invitations.Valid(ActiveSeconds) &&

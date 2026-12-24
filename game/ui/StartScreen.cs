@@ -106,6 +106,12 @@ public partial class StartScreen : CanvasLayer
     internal void Present(WorldStage world, Pets.Rules.WorldSnapshot state, Pets.Rules.DraftSnapshot? draft)
     {
         _title = world;
+        _replay.Visible = state.Life?.Native != true;
+        if (state.Life is { } life)
+        {
+            ((LeafPalette)world.Pet).SetVariant(life.Color);
+            if (life.Egg != null) world.Pet.Hide();
+        }
         // A fresh diorama runs ambient animation only, never the saved activities.
         foreach (string path in new[] { "Camera", "PointerRouter", "Loupe", "Wish",
             "Target/Activity", "Target/BallPlay", "Target/Touch", "Target/Travel" })

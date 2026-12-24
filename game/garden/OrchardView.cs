@@ -149,6 +149,7 @@ public partial class OrchardView : Node3D
         var where = _trees[tree].Base;
         bool selected = _world.ReceiveHarvest(id,where);
         _world.Audio.PlayAt("pots/leaf",where);
+        _world.ReportResult?.Invoke(null,null,FavoriteActivity.Gardening);
         Changed?.Invoke();
         return selected;
     }
@@ -182,6 +183,7 @@ public partial class OrchardView : Node3D
             closest = fruit;
             distance = d;
         }
+        _world.ReportResult?.Invoke(null,null,FavoriteActivity.Gardening);
         Changed?.Invoke();
         if (closest!=null) _world.Pet.GetNode<LeafActivity>("Activity").ObserveFruit(closest);
     }

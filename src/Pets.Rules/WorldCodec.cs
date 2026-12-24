@@ -21,6 +21,9 @@ public static class WorldCodec
             {
                 var property = info.Properties[i];
                 if (info.Type == typeof(Volume) && property.Name == nameof(Volume.Gain)) info.Properties.RemoveAt(i);
+                // The first test revision of format 23 contained imported worlds only.
+                else if (info.Type == typeof(LifeState) && property.Name is nameof(LifeState.Native) or
+                    nameof(LifeState.Egg) or nameof(LifeState.Name) or nameof(LifeState.Discoveries)) continue;
                 else if (info.Type != typeof(WorldSnapshot) || property.Name != nameof(WorldSnapshot.Life))
                     property.IsRequired = true;
             }
@@ -49,6 +52,17 @@ public static class WorldCodec
             if (version > limit) return new(ReadStatus.Unsupported);
             if ((version == WorldSnapshot.GenerationVersion) != root.TryGetProperty(nameof(WorldSnapshot.Life), out _))
                 return new(ReadStatus.Invalid);
+            if (version == WorldSnapshot.GenerationVersion)
+            {
+                var life = root.GetProperty(nameof(WorldSnapshot.Life));
+                if (life.ValueKind != JsonValueKind.Object) return new(ReadStatus.Invalid);
+                // Only an intact first-revision import may omit the entire extension.
+                bool extended = life.TryGetProperty(nameof(LifeState.Native),out _);
+                if (life.TryGetProperty(nameof(LifeState.Egg),out _) != extended ||
+                    life.TryGetProperty(nameof(LifeState.Name),out _) != extended ||
+                    life.TryGetProperty(nameof(LifeState.Discoveries),out _) != extended)
+                    return new(ReadStatus.Invalid);
+            }
             WorldSnapshot? state;
             if (version < WorldSnapshot.CurrentVersion)
             {

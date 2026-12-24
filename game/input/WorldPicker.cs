@@ -14,6 +14,16 @@ internal sealed class WorldPicker(MeadowCamera camera, PlayArea area)
     private readonly List<Region> _regions = [];
     private Target[] _hits = [];
 
+    internal static bool OnEgg(Camera3D camera, Node3D shell, Vector2 screen)
+    {
+        if (!shell.IsVisibleInTree() || camera.IsPositionBehind(shell.GlobalPosition)) return false;
+        var center = camera.UnprojectPosition(shell.GlobalPosition);
+        var radii = new Vector2(
+            center.DistanceTo(camera.UnprojectPosition(shell.GlobalPosition + camera.GlobalBasis.X * .47f)),
+            center.DistanceTo(camera.UnprojectPosition(shell.GlobalPosition + camera.GlobalBasis.Y * .59f)));
+        return ((screen-center)/radii).LengthSquared() <= 1;
+    }
+
     public void Add(Node3D node, TargetKind kind, float padding = Margin)
     {
         var parts = node.FindChildren("*", "MeshInstance3D", true, false);
