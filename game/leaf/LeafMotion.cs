@@ -19,10 +19,11 @@ public partial class LeafMotion : AnimationTree
     private static readonly StringName PassageShot = "parameters/PassageShot/request";
     private static readonly StringName Nest = "parameters/NestBlend/blend_amount";
     private float _nest;
-    internal void Nestle(float weight)
+    internal void Nestle(float weight, float tucked = 0)
     {
         if (_nest == 0 && weight > 0) EndRest();
         _nest = weight;
+        _pose.Pillow = weight * (1 - tucked);
         Set(Nest, weight);
     }
     public string CrossingClip { get; private set; } = "";
@@ -118,13 +119,21 @@ public partial class LeafMotion : AnimationTree
     {
         public int Skull { get; set; }
         public float Turn { get; set; }
+        public float Pillow { get; set; }
 
         public override void _ProcessModificationWithDelta(double delta)
         {
-            if (Turn == 0)
+            if (Turn == 0 && Pillow == 0)
                 return;
 
             var skeleton = GetSkeleton();
+            // Slide the awake head along the pillow so the near cheek clears the shoulder.
+            if (Pillow > 0)
+            {
+                var offset = new Vector3(-.12f, -.14f, .04f) * Pillow;
+                skeleton.SetBonePosePosition(Skull, skeleton.GetBonePosePosition(Skull) + offset);
+            }
+            if (Turn == 0) return;
             int parent = skeleton.GetBoneParent(Skull);
             var up = skeleton.GetBoneGlobalPose(parent).Basis.Inverse() * Vector3.Up;
             var yaw = new Quaternion(up.Normalized(), -Turn * 0.18f);

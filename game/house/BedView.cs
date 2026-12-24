@@ -331,7 +331,7 @@ public partial class BedView : Node3D
         _quilt.Position = Vector3.Up*(breath*_fold - hemHeight*extraHeight + (State.Selected ? .085f : 0));
         if (!State.InBed) return;
         float peek = Mathf.SmoothStep(0,.47f,_peek)*Mathf.SmoothStep(1.38f,.9f,_peek);
-        _motion.Nestle(_press*(1-.83f*peek));
+        _motion.Nestle(_press*(1-.83f*peek), tucked);
         _face.SlowBlink = State.Covered ? _fold * (1 - Mathf.SmoothStep(.05f,.28f,wake)) : 0;
     }
 }
