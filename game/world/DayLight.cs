@@ -129,8 +129,8 @@ public partial class DayLight : Node
         {
             _glass.Emission = new Color(1,.46f,.09f) * (1.17f * sky.Lamps);
             foreach (var lamp in _lamps) lamp.LightEnergy = RoomEnergy * sky.Lamps;
-            UpdateWindows();
         }
+        if (fade || mode == WorldMode.Start) UpdateWindows();
         if (crossed) EmitSignal(SignalName.EveningStarted);
     }
 
@@ -180,8 +180,13 @@ public partial class DayLight : Node
         UpdateWindows();
     }
 
-    internal void UpdateWindows() =>
-        WorldPreview.Windows(_cottage, WindowEnergy * (_last?.Lamps ?? 0) + _invitation);
+    internal void UpdateWindows()
+    {
+        if (_cottage.GetNode<Node3D>("Interior").Visible)
+            ProjectInterior(_cottage);
+        else
+            WorldPreview.Windows(_cottage, WindowEnergy * (_last?.Lamps ?? 0) + _invitation);
+    }
 
     internal void Project(SubViewport view, bool cutaway)
     {
@@ -214,7 +219,12 @@ public partial class DayLight : Node
             var glass = cottage.GetNode<MeshInstance3D>("Front/Front_glass");
             ((ShaderMaterial)glass.GetActiveMaterial(0)).SetShaderParameter("glow", _glass.Emission);
         }
-        WorldPreview.Windows(cottage, WindowEnergy * (_last?.Lamps ?? 0), inside:true);
+        ProjectInterior(cottage);
+    }
+
+    private void ProjectInterior(Node3D cottage)
+    {
+        WorldPreview.Windows(cottage, WindowEnergy * (_last?.Lamps ?? 0) * cottage.Scale.X, inside:true);
         var glow = cottage.GetNodeOrNull<Node3D>("WindowLight");
         for (int i = 0; i < _lamps.Length; i++)
         {

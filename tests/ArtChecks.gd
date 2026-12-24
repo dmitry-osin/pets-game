@@ -67,9 +67,22 @@ func check_copy(house: Node, id: String, label: String) -> void:
     check(paper!=null and paper.material_override==live.material_override,label+" same drawing surface")
     var textured: bool = live.material_override.albedo_texture!=null
     check(textured==(returning or label!="title"),label+" draft texture")
-    if label!="title":
-        var stars := rooms.get_node("BedroomSet/Lantern/Stars")
-        check(stars.visible==(world.ActiveSeconds>=600),label+" lamp state")
+    var stars := rooms.get_node("BedroomSet/Lantern/Stars")
+    var lamp_on: bool = read_save().Bed.LampOn if label=="title" else world.ActiveSeconds>=600
+    check(stars.visible==lamp_on,label+" lamp state")
+    for room in ["Bedroom","Kitchen","Studio"]:
+        var pane := rooms.get_node(room+"Set/"+room+"Set_sky") as MeshInstance3D
+        var live_pane := current_scene.get_node("World/Layout/"+room+"/Scenery/"+room+"Set/"+room+"Set_sky") as MeshInstance3D
+        check(pane.material_override!=null and pane.material_override==live_pane.material_override,label+" sky "+room)
+    if label=="title" and returning:
+        var lights := house.get_node("WindowLight")
+        check(lights.is_visible_in_tree() and lights.get_child_count()==3,"evening windows")
+        for light in lights.get_children():
+            check(is_equal_approx(light.omni_range,5.4*house.scale.x), "interior window range")
+            check(light.visible and light.light_energy>0 and light.position.z<0,"light inside room")
+        var bulb := rooms.get_node("BedroomSet/Lantern/Glow") as OmniLight3D
+        check(bulb.omni_range<=5.4*house.scale.x+.001,"miniature night light range")
+        check(is_equal_approx(bulb.light_energy,2.4*house.scale.x) if lamp_on else bulb.light_energy==0,"miniature night light power")
     check(bed!=null and bed.is_visible_in_tree(),label+" real quilt")
     check(lamp!=null and lamp.is_visible_in_tree(),label+" real lamp")
     check(stand!=null and paper!=null and paper.is_visible_in_tree(),label+" real easel")
@@ -110,6 +123,7 @@ func exercise(previous: Dictionary) -> void:
         var cottage := world.get_node("Meadow/House/Cottage")
         var glow := cottage.get_node("WindowLight")
         check(is_equal_approx(glow.get_child(0).omni_range,4.2*cottage.scale.x),"window range after title")
+        check(glow.get_child(0).position.z>0 and !cottage.get_node("Interior").visible,"facade after title")
         await overview("reload")
         return
     await view("studio")

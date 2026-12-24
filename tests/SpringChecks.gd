@@ -90,7 +90,10 @@ func handle() -> Vector2:
     return camera.unproject_position(can.global_position+Vector3.UP*.36)
 
 func at_bank() -> bool:
-    return can.is_visible_in_tree() and absf(can.global_position.x-bank.global_position.x)<3.0 \
+    # Parked becomes true before the last pour has physically returned to the shore.
+    var offset: Vector3 = can.global_position-bank.global_position
+    return can.Parked and can.is_visible_in_tree() and is_equal_approx(offset.z,3.18) \
+        and absf(offset.x)>=2.599 and absf(offset.x)<=3.321 \
         and root.get_visible_rect().has_point(handle())
 
 func dock(drag: bool) -> void:

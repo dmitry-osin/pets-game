@@ -24,6 +24,8 @@ public partial class SeedChest : Node3D
         _lid = model.GetNode<Node3D>("Lid");
         _tray = new Node3D { Name = "Packets", Visible = false, TopLevel = true };
         AddChild(_tray);
+        // Register the packet surfaces before the first interactive frame.
+        Build();
     }
 
     private static MeshInstance3D Tile(Node3D owner, Vector3 at, Vector3 size, string color)
@@ -64,7 +66,6 @@ public partial class SeedChest : Node3D
 
     internal void Open()
     {
-        if (_packets[0] == null) Build();
         _tray.Show();
         foreach (var packet in _packets) packet.Show();
         Swing(-1.12f);

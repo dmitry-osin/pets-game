@@ -187,23 +187,21 @@ internal sealed class WorldPreview(WorldStage stage)
             if (energy <= 0) return;
             glow = new Node3D { Name = "WindowLight" };
             cottage.AddChild(glow);
-            foreach (var room in new[] { Location.Bedroom, Location.Kitchen, Location.Studio })
-            {
-                bool top = room == Location.Bedroom;
-                var center = !inside
-                    ? new Vector3(top ? 0 : room == Location.Kitchen ? -6.39f : 6.39f,
-                        top ? 11.21f : 4.93f, top ? 5.85f : 5.04f)
-                    : cottage.GetNode<Node3D>($"Interior/{room}Set").Position + new Vector3(0,3.43f,-3.43f);
-                glow.AddChild(new OmniLight3D
-                {
-                    Position = center, LightColor = new("ffbc48")
-                });
-            }
+            for (int i = 0; i < 3; i++)
+                glow.AddChild(new OmniLight3D { LightColor = new("ffbc48") });
         }
         glow.Visible = energy > 0;
         for (int i = 0; i < glow.GetChildCount(); i++)
         {
             var light = glow.GetChild<OmniLight3D>(i);
+            // The title and meadow reuse the same cottage with different facades.
+            var room = (Location)i;
+            bool top = room == Location.Bedroom;
+            light.Position = inside
+                ? cottage.GetNode<Node3D>($"Interior/{room}Set").Position + new Vector3(0,3.43f,-3.43f)
+                : new Vector3(top ? 0 : room == Location.Kitchen ? -6.39f : 6.39f,
+                    top ? 11.21f : 4.93f, top ? 5.85f : 5.04f);
+            if (!inside) light.Show();
             light.OmniRange = (inside ? 5.4f : 4.2f) * cottage.Scale.X;
             light.LightEnergy = energy;
         }

@@ -24,6 +24,7 @@ var frames_file: FileAccess
 var events: FileAccess
 var next_memory := 0
 var stopped := false
+var pipelines := PackedInt64Array()
 
 func _ready() -> void:
     tree = get_tree()
@@ -93,6 +94,16 @@ func sample() -> void:
         fail("manual pause")
         return
     var now := Time.get_ticks_usec()
+    if mode == "smoke":
+        var counts := PackedInt64Array([
+            Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS),
+            Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH),
+            Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE),
+            Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW),
+            Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)])
+        if counts != pipelines or (last and now-last>33330):
+            print("T39 pipelines ",phase," ms=",now/1000," frame_us=",now-last if last else 0," totals=",counts)
+            pipelines = counts
     var t: float = world.ActiveSeconds
     active += maxf(0, t - prior)
     prior = t
@@ -191,22 +202,26 @@ func grow_and_visit() -> void:
         var pot := fields.get_node("Pot" + str(i+1))
         soil.append(camera.unproject_position(pot.global_position + Vector3.UP*.91))
     click(point(fields.get_node("Pot1/Slot0")))
+    if mode=="smoke": print("T39 picked ms=",Time.get_ticks_msec())
     click(camera.unproject_position(pots.get_node("Basket").to_global(Vector3(0,1.02,-.26))))
     await ticks(20)
     await require(not fields.get_node("Pot1/Slot0").visible, "harvest")
     phase = "plant"
     for i in range(1,4):
         click(camera.unproject_position(chest.global_position + Vector3.UP*.6))
+        if mode=="smoke": print("T39 opened ms=",Time.get_ticks_msec())
         await ticks(24)
         await require(chest.Opened, "packets")
         click(chest.PacketPoint([0,2,7,10][i]))
         click(soil[i])
+        if mode=="smoke": print("T39 sown ms=",Time.get_ticks_msec())
         await ticks(6)
         await require(not chest.Opened, "sow")
     phase = "water"
     click(camera.unproject_position(can.global_position + Vector3.UP*.36))
     for i in 4:
         click(soil[i])
+        if mode=="smoke": print("T39 poured ms=",Time.get_ticks_msec())
         await ticks(8)
         await require(can.Portions == 3-i, "pour " + str(i))
     await ticks(165)

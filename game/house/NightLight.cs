@@ -68,7 +68,7 @@ public partial class NightLight : Node3D
     internal void Display(bool on, bool dim, float dt)
     {
         _level = Mathf.MoveToward(_level, on ? dim ? .28f : 1 : 0, 3*dt);
-        _bulb.LightEnergy = 2.4f * _level;
+        _bulb.LightEnergy = 2.4f * _level * GlobalBasis.X.Length();
         _spots.EmissionEnergyMultiplier = 2.2f * _level;
         _stars.Visible = _level > 0;
         if (!_stars.Visible) return;

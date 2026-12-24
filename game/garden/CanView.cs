@@ -71,6 +71,9 @@ public partial class CanView : Node3D
         }
     }
 
+    public override void _EnterTree() => GetViewport().SizeChanged += RefitBank;
+    public override void _ExitTree() => GetViewport().SizeChanged -= RefitBank;
+
     public override void _Ready()
     {
         _spring = GetParent<SpringView>();
@@ -90,6 +93,11 @@ public partial class CanView : Node3D
             _spray[i] = new MeshInstance3D { Mesh = drop, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             AddChild(_spray[i]);
         }
+    }
+
+    private void RefitBank()
+    {
+        if (Visible && Parked && _pour == 0 && _gaze == null) Park();
     }
 
     internal static void TintGauge(Node3D model)
@@ -152,7 +160,11 @@ public partial class CanView : Node3D
         get
         {
             var origin = _spring.GlobalPosition;
-            var side = new Vector3(-Mathf.Sign(origin.X) * 2.6f, 0, 3.18f);
+            // In narrow views the page buttons and the hit ellipse take up more of the bank.
+            var size = GetViewport().GetVisibleRect().Size;
+            float narrow = size.Y > 0 ? Mathf.InverseLerp(16f / 9, 16f / 10, size.Aspect()) : 0;
+            float inset = 2.6f + .72f * Mathf.Clamp(narrow, 0, 1);
+            var side = new Vector3(-Mathf.Sign(origin.X) * inset, 0, 3.18f);
             var center = Home.State.Position is { } p ? new Vector3(p.X, 0, p.Z) : new Vector3(-2.42f, 0, 1.28f);
             var rest = Docked ? _spring.Dock : origin + center + Vector3.Back * 3.05f;
             return rest.Lerp(origin + side, Mathf.SmoothStep(0, 8, Mathf.Abs(origin.X)));

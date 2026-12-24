@@ -14,6 +14,31 @@ internal sealed class CloseForeground
     private Vector3 _focus, _right, _toward;
     private BasketView? _hiddenBasket;
 
+    // Prime the basket burst, partly empty gauge and map highlight without
+    // selecting an item or changing the saved garden. Removed after one draw.
+    private static Node3D GardenEffects(Meadow meadow)
+    {
+        var samples = new Node3D { Scale = Vector3.One * .001f };
+        var glow = new FruitGlow();
+        glow.Draw(0, Vector3.Zero, null, Basis.Identity, false);
+        samples.AddChild(new MeshInstance3D
+        {
+            Mesh = glow.Mesh, MaterialOverride = meadow.GetNode<MeshInstance3D>("Basket/Glow").MaterialOverride,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        var gauge = meadow.Stage.Spring.Can.GetNode<MeshInstance3D>("Model/Drop0");
+        samples.AddChild(new MeshInstance3D
+        {
+            Mesh = gauge.Mesh, MaterialOverride = gauge.MaterialOverride, Transparency = .82f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        var arc = new Node2D();
+        arc.Draw += () => arc.DrawArc(Vector2.One, 1, 0, Mathf.Pi, 6, new Color(1,1,1,.005f), 1, true);
+        samples.AddChild(arc);
+        meadow.AddChild(samples);
+        return samples;
+    }
+
     // Prime the transparent variants under the greeting's opening shade.
     // Only the initial scene needs this pass, even when the child restarts.
     internal static void PrepareFirstFrame(LocationView meadow)
@@ -23,6 +48,7 @@ internal sealed class CloseForeground
 
         const float initialFade = 0.005f;
         var prepared = new List<MeshInstance3D>();
+        var effects = meadow is Meadow field ? GardenEffects(field) : null;
         string[] groups = ["PlayArea/Obstacles", "Basket", "Cup", "Ball", "Visitors",
             "Background", "Scenery", "House", "Foliage"];
         foreach (var group in groups)
@@ -45,6 +71,7 @@ internal sealed class CloseForeground
         {
             RenderingServer.FramePostDraw -= Restore;
             meadow.TreeExiting -= Restore;
+            effects?.QueueFree();
             foreach (var mesh in prepared)
                 if (GodotObject.IsInstanceValid(mesh) && mesh.Transparency == initialFade)
                     mesh.Transparency = 0;
