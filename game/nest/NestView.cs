@@ -20,6 +20,7 @@ public partial class NestView : CanvasLayer
     private EggShell? _shell;
     private EggGiftDirector? _gift;
     private GardenMemory? _memory;
+    private StoryBook _books=null!;
     private bool _refresh;
     private IntroDirector? _intro;
     private WonderTree _tree = null!, _mapTree = null!;
@@ -67,6 +68,12 @@ public partial class NestView : CanvasLayer
         _change = GD.Load<PackedScene>("res://change/Change.tscn").Instantiate<ChangeDirector>();
         AddChild(_change);
         _change.Bind(world,session,_tree,_saves,OnCue);
+        var library=new CanvasLayer { Name="Library",Layer=world.Album.Layer+1 };
+        GetNode<CanvasLayer>("../Pause").Layer=library.Layer+1;
+        AddChild(library);
+        _books=new StoryBook { Name="Books",MouseFilter=Control.MouseFilterEnum.Ignore };
+        library.AddChild(_books);
+        _books.Bind(world,session,_saves,_change,_clock,OnCue);
         if (_change.Active) { BeginChange(); return; }
         if (Life.Story.Generation>1)
         {
@@ -302,7 +309,7 @@ public partial class NestView : CanvasLayer
 
     public override void _Process(double delta)
     {
-        if (_saves.Blocked) return;
+        if (_saves.Blocked || _books.Mode!=0) return;
         if (_refresh)
         {
             if (!_saves.Writing)

@@ -136,6 +136,8 @@ def change_copy(root, source, name):
     state['Route']['Origin']['Place'] = state['Route']['Target']['Place'] = 6
     state['Trail'] = None
     if name not in ('branch03', 'picture03'):
+        # The staged history replaces the seed pet, including its palette and identity.
+        state["Life"].pop("Journal", None)
         # Keep the synthetic birth page consistent with the chosen test palette.
         color = 1 if 'mint' in name else 2 if 'amber' in name else 0
         life = state['Life']
@@ -163,10 +165,12 @@ def reward_copy(root, source, name):
     life = state['Life']
     toy = {'rainbow03': 1, 'floral03': 2, 'stars03': 3}.get(name)
     count = 9 if toy else dict(roomgift03=5, ballgift03=2, boxes03=8, direct03=9, use03=9, place03=10, limit03=24).get(name, 0)
-    archive = {'visit03': 10, 'crown03': 1000, 'buds8': 8, 'buds9': 9, 'buds16': 16, 'buds17': 17}
+    archive = {'book03': 10, 'visit03': 10, 'crown03': 1000, 'buds8': 8, 'buds9': 9, 'buds16': 16, 'buds17': 17}
     count = archive.get(name, count)
     life['Story']['Generation'] = count+1
     life['NextGeneration'] = count+2
+    if name == 'book03':
+        life['Name'] = 1
     pages = root / 'world/stories'
     birth = load(pages / (life['FirstPage'] + '.page'))
     birth['Story'] = life['Story']
@@ -200,6 +204,8 @@ def reward_copy(root, source, name):
             ending = dict(Story=owner, FirstPage=key, Name=1, Preferences=life['Preferences'],
                           Discoveries=life['Discoveries'], Change=dict(life['Change'], Decision=uid(),
                           Emergence=uid(), FirstFlight=uid()), Gift=grant)
+            if name == 'book03' and owner['Generation']==8:
+                ending['Name'] = 0
             ending["DrawingEnd"] = 0
             encoded = json.dumps(ending, separators=(',', ':')).encode()
             stem = grant["Ending"] = hashlib.sha256(encoded).hexdigest().upper()
@@ -230,6 +236,40 @@ def reward_copy(root, source, name):
 
 
 def prepare(root, fixture, seed, rehearsal):
+    if fixture == 'finalbook03':
+        # A real saved portrait, supplemented with earlier chapters to exercise paging.
+        shutil.copytree(seed('portrait03') / 'world', root / 'world')
+        (root / '.pets-v23').touch()
+        path = root / 'world/world.json'
+        state = load(path)
+        life = state['Life']
+        if life['Phase'] != 18:
+            raise ValueError('Expected the end portrait')
+        source = seed('picture03')
+        state['Catalog'] = load(source / 'world/world.json')['Catalog']
+        art = state['Catalog']['Originals'][0]
+        (root / 'world/art').mkdir(exist_ok=True)
+        for ext in ('.original', '.reserve'):
+            filename = uuid.UUID(art).hex + ext
+            shutil.copyfile(source / 'world/art' / filename, root / 'world/art' / filename)
+        frames = life['Journal']['Frames']
+        first = []
+        for n in (1, 21, 32, 27, 28, 37, 38, 3, 4, 5, *range(6, 21), 52, 53, 54, 55):
+            day = 1 if n < 3 else {3: 3, 4: 6, 5: 9}.get(n, 10)
+            detail = 9 if n in (27, 28) else 0
+            first.append(dict(Version=1, Id=str(uuid.uuid4()), Number=0, Action=n, Marks=1 << n,
+                              Day=day, Color=life['Color'], Place=dict(Place=6, Spring=False),
+                              Light=0, Detail=detail, Branch=life['Change']['Branch'] if n >= 52 else 0,
+                              Drawing=art if n in (37, 38) else str(uuid.UUID(int=0)), Visitor=0))
+        life['Journal']['Frames'] = first + frames
+        for i, frame in enumerate(life['Journal']['Frames']):
+            frame['Number'] = i + 1
+        path.write_text(json.dumps(state), encoding='utf-8')
+        return
+    if fixture == 'replay03':
+        shutil.copytree(seed('next03') / 'world', root / 'world')
+        (root / '.pets-v23').touch()
+        return
     if fixture in ('roomgift03','ballgift03','next03'):
         reward_copy(root, seed('morning03'), fixture)
         original = seed('picture03')
@@ -244,7 +284,7 @@ def prepare(root, fixture, seed, rehearsal):
             shutil.copyfile(original / 'world/art' / filename, root / 'world/art' / filename)
         path.write_text(json.dumps(state), encoding='utf-8')
         return
-    if fixture in ('visit03', 'crown03', 'buds8', 'buds9', 'buds16', 'buds17', 'rainbow03', 'floral03', 'stars03', 'boxes03', 'grant03', 'direct03', 'use03', 'portrait03', 'keep03', 'place03', 'limit03'):
+    if fixture in ('book03', 'visit03', 'crown03', 'buds8', 'buds9', 'buds16', 'buds17', 'rainbow03', 'floral03', 'stars03', 'boxes03', 'grant03', 'direct03', 'use03', 'portrait03', 'keep03', 'place03', 'limit03'):
         reward_copy(root, seed('morning03'), fixture)
         return
     if fixture in ('branch03', 'picture03', 'flight03', 'dew03', 'star03', 'shell03', 'dewcut03', 'starcut03',

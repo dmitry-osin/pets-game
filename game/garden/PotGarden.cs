@@ -213,7 +213,7 @@ public partial class PotGarden : Node
         _views[i].Sow();
         Can.BringToPlant();
         _world.Audio.PlayAt("pots/grow",_views[i].GlobalPosition);
-        _world.ReportResult?.Invoke(null,null,FavoriteActivity.Gardening);
+        _world.ReportResult?.Invoke(27,kind);
         Changed?.Invoke();
     }
 
@@ -223,7 +223,7 @@ public partial class PotGarden : Node
         Render(i,pickedSlot:slot);
         bool picked = _world.ReceiveHarvest(id,_views[i].GlobalPosition);
         _world.Audio.PlayAt("pots/leaf",_views[i].GlobalPosition);
-        _world.ReportResult?.Invoke(null,null,FavoriteActivity.Gardening);
+        _world.ReportResult?.Invoke(29,(int)_garden[i].State.Kind!.Value);
         Changed?.Invoke();
         return picked;
     }
@@ -246,7 +246,7 @@ public partial class PotGarden : Node
         StopWatching();
         _watched = i;
         var soil = _views[i].GlobalPosition;
-        Can.Pour(soil,soil+Vector3.Up*1.52f);
+        Can.Pour(soil,soil+Vector3.Up*1.52f,(int)_garden[i].State.Kind!.Value);
         if (result==WaterResult.Growth) _world.Audio.PlayAt("pots/grow",_views[i].GlobalPosition);
         Changed?.Invoke();
     }

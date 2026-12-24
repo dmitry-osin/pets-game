@@ -334,7 +334,7 @@ public partial class Easel : Node3D
         _canvas.History.Push(result);
         Actions++;
         if (Tool.Ink != Ink.Sponge && _world.Pet.IsVisibleInTree())
-            _world.ReportResult?.Invoke(null,null,FavoriteActivity.Drawing);
+            _world.ReportResult?.Invoke(26,0);
         UpdateArrows();
         Changed?.Invoke(SaveReason.Burst);
         _joy = .7f;

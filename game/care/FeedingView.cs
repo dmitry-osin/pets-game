@@ -34,7 +34,7 @@ public partial class FeedingView : MeshInstance3D
     private bool Drinking => _portion.Kind == ServingKind.Sip;
     private float _tilt;
     private float _exhale = 1;
-    internal event System.Action<Serving, Intent, FruitKind?>? PortionTaken;
+    internal event System.Action<Serving, Intent, FruitKind?, int>? PortionTaken;
     internal System.Guid Interaction { get; private set; }
     internal BasketView Basket => _basket;
     internal bool Serving => _basket.Serving || _cup.Serving;
@@ -213,7 +213,7 @@ public partial class FeedingView : MeshInstance3D
         var fruit = _basket.Chosen;
         var kind = fruit.Kind;
         int before = fruit.Remaining;
-        if (t < 1 || !TakePortion(kind)) return;
+        if (t < 1 || !TakePortion(kind,before)) return;
         var reaction = Taste.AtBite(kind, before, _world.FavoriteFood);
         bool tiny = FruitCatalog.Get(kind).Bites == 1;
         if (tiny) _afterSwallow = reaction.Taste;
@@ -258,7 +258,7 @@ public partial class FeedingView : MeshInstance3D
         _time = 0;
     }
 
-    private bool TakePortion(FruitKind? kind = null)
+    private bool TakePortion(FruitKind? kind = null,int before = 0)
     {
         if (_world.Session != _portion.Session || _world.Active.Food != this ||
             !_meal.Contact(_portion.Token)) return false;
@@ -266,7 +266,7 @@ public partial class FeedingView : MeshInstance3D
         // Capture runs synchronously. Publish only after the remaining amount has changed.
         bool dragged = Drinking ? _cup.Dragging : _basket.Dragging;
         _last = Drinking ? _cup.Sip() : _basket.Bite(_meal.Item) == 0;
-        PortionTaken?.Invoke(_portion, dragged ? Intent.Drag : Intent.Click,kind);
+        PortionTaken?.Invoke(_portion, dragged ? Intent.Drag : Intent.Click,kind,before);
         return true;
     }
 

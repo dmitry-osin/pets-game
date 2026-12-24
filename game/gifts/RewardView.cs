@@ -24,6 +24,7 @@ internal sealed class RewardView
     private LifePhase _shown;
     private Vector2 _press;
     private RewardOffer? _pressedOffer;
+    internal bool Reading=>_reading;
     private bool Garden=>_shown==LifePhase.StoryEnd && !_reading;
     private int Gift=>Book.Grants[^1].Item;
     internal long Visitor=>_portrait.Visitor;

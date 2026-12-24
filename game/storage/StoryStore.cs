@@ -77,6 +77,7 @@ internal sealed class StoryStore
                 if (bytes == null || Key(bytes)!=key) continue;
                 var page = JsonSerializer.Deserialize<StoryEnding>(bytes);
                 if (page is { FirstPage.Length:64, Change:not null, Preferences:not null } &&
+                    (page.Journal==null || page.Journal.Valid(page.Story,entry.Color)) &&
                     page.Story == entry.Offer.Story && page.Gift == entry with { Ending=null } && Enum.IsDefined(page.Name) &&
                     JsonSerializer.SerializeToUtf8Bytes(page).AsSpan().SequenceEqual(bytes) &&
                     Read(page.Story, page.FirstPage) != null) return page;
@@ -84,6 +85,51 @@ internal sealed class StoryStore
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
         }
         return null;
+    }
+
+    internal StoryVolume? Volume(WorldSnapshot world,long owner)
+    {
+        var life=world.Life!;
+        var current=life.Story.Generation;
+        if(owner<=0 || owner>current || owner==current && life.Egg!=null) return null;
+        var id=new StoryId(world.ProfileId,owner);
+        var grants=life.Rewards?.Grants ?? [];
+        var end=owner<current ? ReadEnd(grants[owner-1]) : null;
+        if(owner<current && end==null) return null;
+        string key=end?.FirstPage ?? life.FirstPage;
+        var opening=Read(id,key);
+        if(opening==null) return null;
+        var color=opening.Birth?.Color ?? LeafColor.Spring;
+        var history=owner==current ? life.Journal : end?.Journal;
+        var frames=history?.Frames ?? [];
+        // Legacy imports have no real birth. A replayable greeting is not a recorded fact.
+        if(opening.Opening==StoryEvent.FirstMeeting || !Array.Exists(frames,f=>f.Action==1))
+        {
+            bool imported=opening.Opening==StoryEvent.FirstMeeting;
+            var first=new MemoryFrame(1,new Guid(Convert.FromHexString(key[..32])),0,imported ? 0 : 1,0,
+                imported ? 7 : 1,color,new(imported ? Location.Meadow : Location.Grove),
+                DayPhase.Morning,0,BranchChoice.None,default,0);
+            frames=[first,..frames];
+        }
+        // Earlier test builds kept the decision IDs but no recording of age or lighting.
+        if (end!=null && !Array.Exists(frames,f=>f.Action==52))
+        {
+            MemoryFrame Milestone(int code,Guid token)=>new(1,token,0,code,0,0,color,new(Location.Grove),
+                DayPhase.Day,0,end.Change.Branch,default,0);
+            frames=[..frames,Milestone(52,end.Change.Decision),Milestone(54,end.Change.Emergence),
+                Milestone(55,end.Change.FirstFlight)];
+        }
+        if(end!=null && !Array.Exists(frames,f=>f.Action==57) && end.Gift.Photo is {} photo)
+            frames=[..frames,new(1,photo.Id,0,57,0,0,color,new(Location.Grove),DayPhase.Day,
+                end.Gift.Item,end.Change.Branch,default,0)];
+        int last=end?.DrawingEnd ?? world.Catalog.Originals.Length;
+        int start=owner==1 ? 0 : ReadEnd(grants[owner-2])?.DrawingEnd ?? last;
+        if(start<0 || last<start || last>world.Catalog.Originals.Length) return null;
+        var drawings=world.Catalog.Originals.AsSpan(start,last-start).ToArray();
+        var name=end?.Name ?? life.Name;
+        if(name==PetName.None) name=life.Shelf?.For(owner).LateName ?? PetName.None;
+        return new(id,name,color,frames,drawings,end?.Preferences ?? life.Preferences,
+            end!=null || life.Phase==LifePhase.StoryEnd,history?.Works);
     }
 
     internal bool Complete(WorldSnapshot state)

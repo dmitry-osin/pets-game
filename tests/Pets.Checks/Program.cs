@@ -2,6 +2,11 @@ using Pets.Checks;
 
 var checks = new (string Group, Action Run)[]
 {
+    ("03-08", StoryTests.InvalidPlant),
+    ("03-08", StoryTests.ImportedOrder),
+    ("03-08", StoryTests.Pages),
+    ("03-08", StoryTests.Facts),
+    ("03-08", StoryTests.Originals),
     ("03-07", SuccessionTests.HandOff),
     ("03-07", SuccessionTests.Restart),
     ("03-07", SuccessionTests.AfterVisit),

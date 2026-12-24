@@ -302,7 +302,7 @@ public partial class LeafBall : Node
         if (!_inviting)
         {
             var stage=_pointer.GetParent<WorldStage>();
-            stage.ReportResult?.Invoke(null,(BallId)(stage.Active.Ball?.Style ?? 0),FavoriteActivity.Ball);
+            stage.ReportResult?.Invoke(32+(int)(stage.Active.Ball?.Style ?? 0),0);
         }
     }
 

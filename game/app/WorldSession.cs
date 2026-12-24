@@ -58,7 +58,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         var before = InStoryScene ? _state : Sample();
         var next = change(before);
         if (next == before) return;
-        _state = next;
+        _state = StoryCatalog.Transition(before,next);
         SaveRequested?.Invoke(SaveReason.Result);
     }
 
@@ -107,7 +107,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         while (world.Bed.State.Stage != stage)
         {
             var before = Sample();
-            _state = Night.Complete(before);
+            _state = StoryCatalog.Transition(before,Night.Complete(before));
             switch (_state.Bed.Stage)
             {
                 case NightStage.Moon:
@@ -150,6 +150,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     {
         var result = _state.Catalog.Publish(_state.Draft!.Id, choice);
         var published = _state with { Revision = _state.Revision + 1, Catalog = result.Catalog, Draft = null };
+        published = StoryCatalog.Transition(_state,published);
         if (!result.Place) return published;
         // Publication and the pending placement share one durable checkpoint.
         var rooms = new RoomPictures(published.Pictures);
@@ -176,7 +177,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             ? _state : throw new InvalidOperationException("Presentation cannot publish a world.");
         if (Launch.CanSave) Draft = _current!.Easel.CaptureDraft();
         AudioPending = false;
-        return _state = source with { Revision = _state.Revision + 1 };
+        return _state = StoryCatalog.Transition(_state,source) with { Revision = _state.Revision + 1 };
     }
 
     private WorldSnapshot Sample()
@@ -234,7 +235,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         var next = Sample();
         if (next == _state) return;
         var before = _state;
-        _state = next;
+        _state = StoryCatalog.Transition(before,next);
         bool movement = next.Ball != before.Ball || next.Cup != before.Cup ||
             next.Can != before.Can || next.Basket != before.Basket || next.Choice != before.Choice;
         SaveRequested?.Invoke(movement ? SaveReason.Burst : SaveReason.Changed);
@@ -258,26 +259,32 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             _state = _state with { Life = life with { Readiness = world.Readiness } };
             SaveRequested?.Invoke(SaveReason.Result);
         };
-        bool Discover(FruitKind? food, BallId? toy, FavoriteActivity? activity)
+        bool Record(int action,int detail)
         {
-            if (!_epochs.Accepts(epoch) || Launch.Mode != EntryMode.Play || _state?.Life is not { Phase: LifePhase.Living } life ||
-                world.Travel.InTransit) return false;
-            var p = life.Preferences;
-            int matches = (food == p.Food ? 1 : 0) + (toy == p.Toy ? 1 : 0) + (activity == p.Activity ? 1 : 0);
-            if (matches == 0) return false;
-            world.Celebrate?.Invoke(matches);
-            var next = life.Discover(Guid.NewGuid(),food,toy,activity);
-            if (next == life) return false;
-            _state = _state with { Life = next };
+            if (!_epochs.Accepts(epoch) || Launch.Mode!=EntryMode.Play ||
+                _state.Life is not {Phase:LifePhase.Living} life || world.Travel.InTransit) return false;
+            var p=life.Preferences;
+            int matches=(action==6+(int)p.Food ? 1 : 0)+(action==32+(int)p.Toy ? 1 : 0);
+            if (action is 21 && p.Activity==FavoriteActivity.Petting ||
+                action is 26 && p.Activity==FavoriteActivity.Drawing ||
+                action is >=27 and <=31 && p.Activity==FavoriteActivity.Gardening ||
+                action is >=32 and <=35 && p.Activity==FavoriteActivity.Ball) matches++;
+            if(matches>0) world.Celebrate?.Invoke(matches);
+            var next=StoryCatalog.Record(_state with { ActiveSeconds=world.ActiveSeconds,
+                Route=world.Travel.State },action,detail);
+            if (next.Life==life) return false;
+            _state = _state with { Life=next.Life };
             return true;
         }
-        world.ReportResult = (food,toy,activity) =>
+        world.ReportResult = (action,detail) =>
         {
-            if (Discover(food,toy,activity)) SaveRequested?.Invoke(SaveReason.Result);
+            if (Record(action,detail)) SaveRequested?.Invoke(SaveReason.Result);
         };
         var touch = world.Pet.GetNode<TouchZones>("Touch");
-        void Petting() => world.ReportResult(null,null,FavoriteActivity.Petting);
+        void Petting() => world.ReportResult(21,0);
+        void Tickle(int variant) => world.ReportResult(22,variant);
         touch.Stroked += Petting;
+        touch.Tickled += Tickle;
         bool restoring = snapshot != null;
         Action? disconnect = null;
         var hints = world.GetNode<HintView>("Wish/View");
@@ -367,12 +374,13 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
                 if (Active()) SaveRequested?.Invoke(SaveReason.Result);
             }
 
-            void RecordPortion(Serving portion, Intent gesture, FruitKind? kind)
+            void RecordPortion(Serving portion, Intent gesture, FruitKind? kind,int before)
             {
                 if (!Active() || !world.Prompts.Record(portion, world.ActiveSeconds)) return;
                 // The spring shares its location. Signal order changes when the input layer rebinds.
                 hints.CompletePortion(portion,gesture);
-                if (kind.HasValue) Discover(kind,null,null);
+                if (kind.HasValue) Record(6+(int)kind.Value,before);
+                else if (portion.Kind==ServingKind.Sip) Record(20,0);
                 if (_state.Life is { } life)
                 {
                     world.Readiness = life.Readiness.AfterCare(_state.Pet.Day,Care);
@@ -408,6 +416,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
             disconnect?.Invoke();
             world.TreeExiting -= Detach;
             touch.Stroked -= Petting;
+            touch.Tickled -= Tickle;
             world.ReportResult = null;
             world.ChangeOffered = null;
             world.Leaving -= Leave;

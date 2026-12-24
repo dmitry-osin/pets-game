@@ -31,7 +31,15 @@ public partial class GardenMemory : Control
     private RewardLedger Items => Life.Rewards!;
     private float U => Mathf.Min(Size.X/1100,Size.Y/740);
     private int Last => VisitorsBook.BranchOf(Life.Story.Generation-1);
-    public string Caption => _unavailable ? "…" : PetNames.Caption(_name);
+    public string Caption
+    {
+        get
+        {
+            if (_unavailable) return "…";
+            var name=_name!=PetName.None ? _name : Life.Shelf?.For(Reading).LateName ?? PetName.None;
+            return name==PetName.None ? "Бабочка" : PetNames.Caption(name);
+        }
+    }
     public int Friends => _friends.Count;
     public long Guest => Book.Guest;
     public long Reading => Book.Reading;
@@ -463,22 +471,24 @@ public partial class GardenMemory : Control
         }
     }
 
-    private void Portrait(Vector2 p,long owner,float size)
+    private void Portrait(Vector2 p,long owner,float size) =>
+        Portrait(this,p,owner,size*U,Items.Grants[owner-1].Color,U);
+
+    internal static void Portrait(Control canvas,Vector2 p,long owner,float r,LeafColor color,float unit)
     {
-        float r=U*size;
-        var tint=new Color(PersonalFlower.ColorFor(Items.Grants[owner-1].Color));
-        DrawCircle(p,r,Colors.White);
-        for (int i=0;i<3;i++) DrawCircle(p+new Vector2(.53f-.35f*i,.12f)*r,(.22f+.055f*i)*r,tint);
+        var tint=new Color(PersonalFlower.ColorFor(color));
+        canvas.DrawCircle(p,r,Colors.White);
+        for (int i=0;i<3;i++) canvas.DrawCircle(p+new Vector2(.53f-.35f*i,.12f)*r,(.22f+.055f*i)*r,tint);
         var face=p+new Vector2(-.37f,-.1f)*r;
-        DrawCircle(face,.43f*r,new Color("ffdfaa"));
+        canvas.DrawCircle(face,.43f*r,new Color("ffdfaa"));
         foreach (int side in new[]{-1,1})
         {
-            DrawCircle(face+new Vector2(.17f*side,-.04f)*r,.066f*r,new Color("562e21"));
-            DrawCircle(face+new Vector2(.18f*side,-.42f)*r,.13f*r,tint);
+            canvas.DrawCircle(face+new Vector2(.17f*side,-.04f)*r,.066f*r,new Color("562e21"));
+            canvas.DrawCircle(face+new Vector2(.18f*side,-.42f)*r,.13f*r,tint);
         }
-        DrawArc(face+Vector2.Down*.04f*r,r*.16f,.34f,2.8f,16,new("933733"),3*U,true);
-        DrawString(ThemeDB.FallbackFont,p+new Vector2(-r,.76f*r),owner.ToString(),HorizontalAlignment.Center,
-            r*2,(int)(19*U),new Color("694326"));
+        canvas.DrawArc(face+Vector2.Down*.04f*r,r*.16f,.34f,2.8f,16,new("933733"),3*unit,true);
+        canvas.DrawString(ThemeDB.FallbackFont,p+new Vector2(-r,.76f*r),owner.ToString(),HorizontalAlignment.Center,
+            r*2,(int)(19*unit),new Color("694326"));
     }
 
     private void Arrow(int id,int direction,float radius)

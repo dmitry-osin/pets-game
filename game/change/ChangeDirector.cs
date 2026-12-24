@@ -22,6 +22,7 @@ public partial class ChangeDirector : Control
     private RewardView? _rewards;
     private CollectionView _collection=null!;
     private DecorEditor _garden=null!;
+    internal bool Reading=>Life.Phase==LifePhase.StoryEnd && _rewards?.Reading==true;
     internal DecorEditor Garden => _garden;
     internal float ScaleUnit=>Unit;
     public long Visitor=>_rewards?.Visitor ?? 0;

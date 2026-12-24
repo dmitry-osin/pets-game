@@ -49,6 +49,8 @@ public static class LifeFlow
 public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Phase, int NightsAtImport,
     LeafColor Color, Preferences Preferences, string FirstPage, NarrationMode Narration, Volume Speech, Volume Music)
 {
+    public BookShelf? Shelf { get; init; }
+    public StoryJournal? Journal { get; init; }
     public VisitorsBook? Visitors { get; init; }
     public RewardLedger? Rewards { get; init; }
     public ChangeState? Change { get; init; }
@@ -78,6 +80,7 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
     public bool CanFollow(LifeState prior)
     {
         if (Story != prior.Story) return Succession.Follows(prior,this);
+        if (prior.Journal!=null && Journal?.Extends(prior.Journal)!=true) return false;
         if (prior.Phase != Phase && !LifeFlow.Allows(prior.Phase,Phase)) return false;
         if (!RewardLedger.Follows(prior,this) || !ChangeState.Follows(prior.Change,Change) || !Readiness.Follows(prior.Readiness)) return false;
         if (Native != prior.Native || Story != prior.Story || Color != prior.Color ||
@@ -110,6 +113,8 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
         if (Story.ProfileId!=world.ProfileId || Story.Generation is <1 or >=long.MaxValue ||
             NextGeneration!=Story.Generation+1 || !Enum.IsDefined(Phase) ||
             (Rewards==null ? Story.Generation!=1 || Phase>=LifePhase.Boxes : !Rewards.Valid(this))) return false;
+        if (Shelf!=null && !Shelf.Valid(Story.Generation)) return false;
+        if (Journal!=null && (Egg!=null || !Journal.Valid(Story,Color,world.Catalog))) return false;
         if (Visitors != null && !Visitors.Valid(this)) return false;
         if (Change != null && !Change.Valid(world,this)) return false;
         if (!Readiness.Valid(world) || !Enum.IsDefined(Name) ||

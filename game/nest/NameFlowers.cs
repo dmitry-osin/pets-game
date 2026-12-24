@@ -14,7 +14,7 @@ public partial class NameFlowers : Control
     private float Unit => Mathf.Min(Size.X/1100,Size.Y/740);
     internal float Age, Hint, Bounce, Spark, Hearts, SkipAlpha;
     internal Texture2D? Preview;
-    internal bool Confirming, Card, Morning;
+    internal bool Confirming, Card, Morning, Butterfly;
     internal Vector2 Egg, Pet, Arrow;
     internal PetName Candidate;
     internal LifeState? Life;
@@ -199,7 +199,7 @@ public partial class NameFlowers : Control
         {
             var c = new Vector2(size.X/2,80);
             DrawStyleBox(_panel,new Rect2(c-new Vector2(201,48),new Vector2(402,96)));
-            Text(PetNames.Caption(Candidate==PetName.None ? Life.Name : Candidate),c,49,385);
+            Text(Butterfly && Candidate==PetName.None ? "Бабочка" : PetNames.Caption(Candidate==PetName.None ? Life.Name : Candidate),c,49,385);
             for (int i=1;i<=3;i++)
             {
                 Flower(i);

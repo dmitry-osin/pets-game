@@ -40,8 +40,10 @@ public partial class CanView : Node3D
         return true;
     }
 
-    internal void Pour(Vector3 soil, Vector3 goal)
+    private int _plant;
+    internal void Pour(Vector3 soil, Vector3 goal,int plant)
     {
+        _plant=plant;
         AfterSpend();
         // The spend is immediate, but even the last pour must finish on screen.
         Show();
@@ -275,7 +277,7 @@ public partial class CanView : Node3D
         if (previous < TiltSeconds && elapsed >= TiltSeconds)
             World.Audio.PlayAt("pots/soil",_soil);
         if (_pour > 0) return;
-        World.ReportResult?.Invoke(null,null,FavoriteActivity.Gardening);
+        World.ReportResult?.Invoke(28,_plant);
         _ring.Visible = Selected;
         if (Portions==0 && _gaze==null) Park();
     }

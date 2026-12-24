@@ -7,11 +7,14 @@ namespace Pets.Rules;
 public sealed record StoryEnding(StoryId Story, string FirstPage, PetName Name, Preferences Preferences,
     Discoveries Discoveries, ChangeState Change, Grant Gift, int DrawingEnd)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public StoryJournal? Journal { get; init; }
+
     public static StoryEnding From(WorldSnapshot world)
     {
         var life=world.Life!;
         return new(life.Story,life.FirstPage,life.Name,life.Preferences,life.Discoveries,life.Change!,
-            life.Rewards!.Grants[^1],world.Catalog.Originals.Length);
+            life.Rewards!.Grants[^1],world.Catalog.Originals.Length) { Journal=life.Journal };
     }
 
     public byte[] Encode() => System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(this);
@@ -36,7 +39,7 @@ public static class Succession
         archive[^1] = archive[^1] with { Ending=StoryEnding.From(world).Key() };
         var life = new LifeState(story, story.Generation + 1, LifePhase.EggGift, world.DaysLived, color,
             new(food,toy,activity), "", old.Narration, old.Speech, old.Music)
-            { Native = true, Egg = new(story,0), Rewards = book with { Grants=archive },
+            { Native = true, Shelf=old.Shelf, Egg = new(story,0), Rewards = book with { Grants=archive },
                 Visitors = VisitorsBook.For(old).Completed(old.Story.Generation) };
         // Keep the old supplies and draft until the child completes the three strokes.
         return world with

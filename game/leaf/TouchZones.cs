@@ -29,6 +29,7 @@ public partial class TouchZones : Node
     private float _stretch;
 
     internal event System.Action? Stroked;
+    internal event System.Action<int>? Tickled;
     internal float Roll => _pose.Roll;
     internal bool Stroking => _stroking;
     internal Response StrokeResponse { get; private set; }
@@ -191,6 +192,7 @@ public partial class TouchZones : Node
         if (!_tickled && reaction.Kind == Response.Tickle)
         {
             _tickled = true;
+            Tickled?.Invoke(reaction.Variant);
             _face.Voice.PlayCue("laugh");
         }
         _pose.Variation = reaction.Variant - 1;
