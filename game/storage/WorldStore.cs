@@ -17,6 +17,7 @@ internal sealed class WorldStore : IDisposable
     private readonly WorldHistory _history;
     private readonly StoryStore? _stories;
     internal ArtStore Art { get; }
+    internal StoryStore? Stories => _stories;
     internal bool CanCreateEgg => _stories != null && _published == null;
     private WorldLease? _lease;
     private WorldSnapshot? _published;
@@ -135,6 +136,13 @@ internal sealed class WorldStore : IDisposable
                     if (draft == null || draft.Id != link.Id) return WriteResult.Invalid;
                     var result = Art.PutDraft(draft);
                     if (result != WriteResult.Success) return result;
+                }
+                if (_published?.Life?.Phase == LifePhase.StoryEnd && state.Life?.Phase == LifePhase.EggGift)
+                {
+                    if (state.Life.NightsAtImport != _published.DaysLived ||
+                        state.Life.Visitors != VisitorsBook.For(_published.Life).Completed(_published.Life.Story.Generation))
+                        return WriteResult.Conflict;
+                    _stories!.PrepareEnd(_published, state.Life.Rewards!.Grants[^1], checkpoint);
                 }
                 if (_published?.Life?.Phase == LifePhase.Hatching && state.Life is { Phase: LifePhase.Naming } born)
                     _stories!.PrepareBirth(born, checkpoint);

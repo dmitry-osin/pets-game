@@ -34,7 +34,8 @@ public partial class Album : CanvasLayer
     public bool Pages => State.Pages;
     public bool FavoritesOnly => State.FavoritesOnly;
     public int Index { get; private set; }
-    public bool Invitation => Opened && Pages && _catalog.Invitation;
+    private bool Between => _gallery.Between;
+    public bool Invitation => Opened && !Between && Pages && _catalog.Invitation;
     public int Works => _view.Count;
 
     public override void _Ready()
@@ -91,6 +92,14 @@ public partial class Album : CanvasLayer
     internal void Resume()
     {
         if (Opened) Present();
+    }
+
+    internal void OpenBetween()
+    {
+        if (Opened || _world.Snapshot().Life?.Visitors?.Garden!=true) return;
+        _gallery.Between=true;
+        State = State with { Open=true };
+        Present();
     }
 
     internal void Open(Guid? artworkId)
@@ -174,6 +183,7 @@ public partial class Album : CanvasLayer
         _wave.Stop();
         _stage.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
         Hide();
+        _gallery.Between=false;
         _world.ProcessMode = _previous;
         ProcessMode = ProcessModeEnum.Disabled;
         Changed?.Invoke();
@@ -313,7 +323,7 @@ public partial class Album : CanvasLayer
         bool Near(Vector2 center,float w,float h) => new Rect2(center-new Vector2(w,h),new Vector2(w,h)*2).HasPoint(p);
         if (State.Enlarged)
         {
-            if (Near(Gallery.House,80,80)) return Hit.House;
+            if (Near(Gallery.House,80,80) && !Between) return Hit.House;
             if (_gallery.OnWall && Near(Gallery.Replace,80,80)) return Hit.Replace;
             if (_gallery.OnWall && Near(Gallery.Remove,80,80)) return Hit.Remove;
             if (Near(Gallery.Heart,80,80)) return Hit.Heart;
@@ -416,7 +426,7 @@ public partial class Album : CanvasLayer
                 _world.Map.Preview.Walls(Pictures.State);
                 Close();
                 break;
-            case Hit.Badge: Visit(_badge!.Value.Room); break;
+            case Hit.Badge: if (!Between) Visit(_badge!.Value.Room); break;
             case Hit.Frame:
                 if (Pictures.State.Editing!=null) { Place(_view.Work(_slot)); break; }
                 _world.Soundscape.Interface("ui/twinkle");

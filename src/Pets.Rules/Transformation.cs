@@ -59,7 +59,7 @@ public static class Transformation
         if (state.Life is not { Phase:LifePhase.Living, Readiness.Ready:true, Change:{ } change } life ||
             story!=life.Story || !InGrove(state) || branch==BranchChoice.None || change.Branch!=branch ||
             state.Draft?.Id!=retainedDraft || life.Name==PetName.None && !change.NameOffered) return state;
-        return state with { Life=life with { Phase=LifePhase.Cocoon, Change=change with { Decision=Guid.NewGuid() } } };
+        return state with { Life=life with { Phase=LifePhase.Cocoon, Visitors=life.Visitors?.CloseView(), Change=change with { Decision=Guid.NewGuid() } } };
     }
 
     public static double Duration(LifePhase phase) => phase switch

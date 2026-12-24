@@ -47,7 +47,7 @@ public partial class Main : Node3D
 
         var display = new Windows.DisplayController(GetWindow(), _settings);
         Sound.Bind(_settings, display);
-        _session = new WorldSession(Hand, display) { Art = opened.Store?.Art };
+        _session = new WorldSession(Hand, display) { Art = opened.Store?.Art, Stories = opened.Store?.Stories };
         var mode = _session.Launch.Select(opened.Status, opened.State?.Mode == MeadowMode.Greeting);
         var world = GetNode<WorldStage>("World");
         _session.Attach(world.Active);
@@ -150,6 +150,15 @@ public partial class Main : Node3D
                 _saves.Request(SaveReason.Result);
             }
         }
+    }
+
+    internal void RefreshGeneration(NestView source)
+    {
+        if (source != _nest || !IsInsideTree() || _session.Launch.Mode != EntryMode.Play) return;
+        source.Close();
+        RemoveChild(source);
+        source.QueueFree();
+        BindNest(_session.Replace(generation:true),creating:false);
     }
 
     private void ReturnToStart()

@@ -163,6 +163,8 @@ def reward_copy(root, source, name):
     life = state['Life']
     toy = {'rainbow03': 1, 'floral03': 2, 'stars03': 3}.get(name)
     count = 9 if toy else dict(roomgift03=5, ballgift03=2, boxes03=8, direct03=9, use03=9, place03=10, limit03=24).get(name, 0)
+    archive = {'visit03': 10, 'crown03': 1000, 'buds8': 8, 'buds9': 9, 'buds16': 16, 'buds17': 17}
+    count = archive.get(name, count)
     life['Story']['Generation'] = count+1
     life['NextGeneration'] = count+2
     pages = root / 'world/stories'
@@ -188,12 +190,38 @@ def reward_copy(root, source, name):
         offer = dict(Story=story, Id=uid(), Boxes=boxes)
         grants.append(dict(Offer=offer, Box=0, Item=7 if direct else i+1, Color=i % 3,
                            Flower=uid(), Photo=dict(Id=uid(), Spot=-1)))
+    if name in archive:
+        # The same names deliberately recur. Each profile-local story has its own pages.
+        for grant in grants:
+            owner = grant['Offer']['Story']
+            page = dict(birth, Story=owner, Birth=dict(birth['Birth'], Color=grant['Color']))
+            raw = json.dumps(page, separators=(',', ':')).encode()
+            key = hashlib.sha256(raw).hexdigest().upper()
+            ending = dict(Story=owner, FirstPage=key, Name=1, Preferences=life['Preferences'],
+                          Discoveries=life['Discoveries'], Change=dict(life['Change'], Decision=uid(),
+                          Emergence=uid(), FirstFlight=uid()), Gift=grant)
+            ending["DrawingEnd"] = 0
+            encoded = json.dumps(ending, separators=(',', ':')).encode()
+            stem = grant["Ending"] = hashlib.sha256(encoded).hexdigest().upper()
+            for ext in ('.page', '.reserve'):
+                (pages / (key+ext)).write_bytes(raw)
+            for ext in ('.ending', '.backup'):
+                (pages / (stem+ext)).write_bytes(encoded)
     if name == 'limit03':
         for spot in [*range(16), *range(20, 28)]:
             kind = dict(Item=7, Owner=0) if spot < 20 else dict(Item=0, Owner=spot-19)
             places.append(dict(Spot=spot, Kind=kind, Switched=False))
     life['Rewards'] = dict(Offer=None, Grants=grants, Places=places, Editing=False,
                            Wear=dict(Ball=1 if count else 0, Quilt=count>=4, Rug=False, Lamp=False))
+    if name in archive:
+        life.update(Phase=4, Change=None)
+    if name == 'next03':
+        state['Cup'].update(Portions=1, Position=None, AtSink=False)
+        state['Garden']['First'] = state['Garden']['Second'].copy()
+        state['Orchard']['Apples'][0] = 45
+        state['Basket']['Counts'][0] = "7"
+        state['Can'].update(Site=1, Portions=2, Docked=False, Introduced=True, Invite=False,
+                            Position=None, Selected=False)
     if toy:
         life.update(Phase=4, Change=None)
         life['Rewards']['Wear'] = dict(Ball=toy, Quilt=True, Rug=True, Lamp=True)
@@ -202,7 +230,7 @@ def reward_copy(root, source, name):
 
 
 def prepare(root, fixture, seed, rehearsal):
-    if fixture in ('roomgift03','ballgift03'):
+    if fixture in ('roomgift03','ballgift03','next03'):
         reward_copy(root, seed('morning03'), fixture)
         original = seed('picture03')
         path = root / 'world/world.json'
@@ -216,7 +244,7 @@ def prepare(root, fixture, seed, rehearsal):
             shutil.copyfile(original / 'world/art' / filename, root / 'world/art' / filename)
         path.write_text(json.dumps(state), encoding='utf-8')
         return
-    if fixture in ('rainbow03', 'floral03', 'stars03', 'boxes03', 'grant03', 'direct03', 'use03', 'portrait03', 'keep03', 'place03', 'limit03'):
+    if fixture in ('visit03', 'crown03', 'buds8', 'buds9', 'buds16', 'buds17', 'rainbow03', 'floral03', 'stars03', 'boxes03', 'grant03', 'direct03', 'use03', 'portrait03', 'keep03', 'place03', 'limit03'):
         reward_copy(root, seed('morning03'), fixture)
         return
     if fixture in ('branch03', 'picture03', 'flight03', 'dew03', 'star03', 'shell03', 'dewcut03', 'starcut03',

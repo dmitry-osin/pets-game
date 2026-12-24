@@ -13,6 +13,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
     private WorldClock _clock = null!;
     internal CareDay Care { get; private set; } = null!;
     internal LaunchState Launch { get; } = new();
+    internal Storage.StoryStore? Stories { get; init; }
     internal Storage.ArtStore? Art { get; init; }
     internal DraftSnapshot? Draft { get; set; }
     internal bool AudioPending { get; private set; }
@@ -29,8 +30,22 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         return new(LoadStatus.Denied);
     }
 
-    private bool InStoryScene => _state.Life is { Egg: not null } or
+    private bool InStoryScene => _state.Life is { Egg: not null } or { Visitors.Branch: >0 } or
+        { Visitors.Reading: >0 } or
         { Phase: LifePhase.Naming or >= LifePhase.Cocoon and <= LifePhase.StoryEnd };
+
+    internal void OfferEgg()
+    {
+        var random = Random.Shared;
+        ChangeLife(world =>
+        {
+            var next = world.Life!.NextGeneration;
+            var toy = (BallId)random.Next(4);
+            while (!Succession.Available(world.Life.Rewards,next,toy)) toy = (BallId)random.Next(4);
+            return Succession.Offer(world,(LeafColor)random.Next(3),(FruitKind)random.Next(14),
+                toy,(FavoriteActivity)random.Next(4));
+        });
+    }
 
     internal void SaveBeforeChange()
     {
@@ -380,6 +395,9 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
 
         void Leave()
         {
+            if (!restoring && _epochs.Accepts(epoch) && _state.Life is { Visitors: { } visitors } life &&
+                world.Active == world.Layout.Resolve(Location.Grove))
+                _state = _state with { Life = life with { Visitors = visitors.Leave() } };
             if (!restoring && !world.Travel.InTransit && _epochs.Accepts(epoch) && Launch.CanSave) SaveRequested?.Invoke(SaveReason.Boundary);
             disconnect?.Invoke();
             disconnect = null;
@@ -462,7 +480,7 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         return world;
     }
 
-    internal WorldStage Replace()
+    internal WorldStage Replace(bool generation = false)
     {
         var old = _current ?? throw new InvalidOperationException("No stage is attached.");
         var parent = old.GetParent();
@@ -476,7 +494,13 @@ internal sealed class WorldSession(HandView hand, Windows.DisplayController disp
         old.QueueFree();
         parent.AddChild(fresh);
         parent.MoveChild(fresh, index);
-        Attach(fresh.Active);
+        if (generation)
+        {
+            fresh.PrepareOverviews(_state);
+            _clock = new(_state.ActiveSeconds);
+            if (_state.Draft == null) Draft = null;
+        }
+        Attach(fresh.Active,generation ? _state : null);
         return fresh;
     }
 }

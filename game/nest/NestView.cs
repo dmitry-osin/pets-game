@@ -18,6 +18,9 @@ public partial class NestView : CanvasLayer
     private AnimationPlayer _player = null!;
     private Transform3D _rest;
     private EggShell? _shell;
+    private EggGiftDirector? _gift;
+    private GardenMemory? _memory;
+    private bool _refresh;
     private IntroDirector? _intro;
     private WonderTree _tree = null!, _mapTree = null!;
     private int _day = -1;
@@ -65,6 +68,12 @@ public partial class NestView : CanvasLayer
         AddChild(_change);
         _change.Bind(world,session,_tree,_saves,OnCue);
         if (_change.Active) { BeginChange(); return; }
+        if (Life.Story.Generation>1)
+        {
+            _memory = new GardenMemory { Name="Memories", MouseFilter=Control.MouseFilterEnum.Ignore };
+            AddChild(_memory);
+            _memory.Bind(world,session,_saves,_tree,_change.Garden);
+        }
         if (Life.Egg == null && Life.Phase != LifePhase.Naming) return;
         world.Pet.Visible = Life.Egg == null;
         if (Life.Egg != null)
@@ -73,6 +82,15 @@ public partial class NestView : CanvasLayer
             _ui.Accent = _shell.Accent;
         }
         Freeze();
+        if (Life.Egg!=null && Life.Story.Generation>1)
+        {
+            _world.Light.Apply(300,WorldMode.Location);
+            if (Life.Phase==LifePhase.EggGift)
+            {
+                _gift = new(_shell!, Life.Rewards!.Grants[^1].Color);
+                OnCue("M09");
+            }
+        }
         if (Life.Phase != LifePhase.Intro) return;
         if (!creating) EndIntro();
         else
@@ -100,8 +118,8 @@ public partial class NestView : CanvasLayer
             int day = System.Math.Max(1,age);
             if (!magic) ((LeafPalette)_world.Pet).SetAge(day);
             _world.Map.GetNode<LeafPalette>("Diorama/Leaf").SetAge(day);
-            _tree.Present(id.ProfileId.ToString(),id.Generation,day,(int)Life.Color,_readiness.Ready,false);
-            _mapTree.Present(id.ProfileId.ToString(),id.Generation,day,(int)Life.Color,_readiness.Ready,false);
+            _tree.RestoreBranch(Life,day);
+            _mapTree.RestoreBranch(Life,day);
             if (offered) Speak("N12");
         }
         _tree.Evening = _mapTree.Evening = WorldClock.PhaseAt(_world.ActiveSeconds) == DayPhase.Evening;
@@ -156,6 +174,7 @@ public partial class NestView : CanvasLayer
 
     private void BeginChange()
     {
+        _memory?.Dismiss();
         Freeze();
         _ui.Hide();
         _change.Begin();
@@ -256,6 +275,7 @@ public partial class NestView : CanvasLayer
         Pose(_elapsed);
         if (_elapsed < 10 || _saves.Writing) return;
         _session.ChangeLife(s => Birth.Hatch(s,StoryStore.BirthKey(s.Life!)));
+        if (Life.Story.Generation>1) _refresh=true;
         _ui.Spark = 1;
         _player.Play("Idle",.15);
         RemoveShell();
@@ -283,9 +303,20 @@ public partial class NestView : CanvasLayer
     public override void _Process(double delta)
     {
         if (_saves.Blocked) return;
+        if (_refresh)
+        {
+            if (!_saves.Writing)
+            {
+                SetProcess(false);
+                var main=GetParent<Main>();
+                Callable.From(() => main.RefreshGeneration(this)).CallDeferred();
+            }
+            return;
+        }
         if (_change.Active)
         {
             _change.Tick((float)delta);
+            if (Life.Phase==LifePhase.EggGift) _refresh=true;
             return;
         }
         SyncGrowth();
@@ -299,6 +330,15 @@ public partial class NestView : CanvasLayer
         if (_frozen) _player.Advance(dt);
         switch (Life.Phase)
         {
+            case LifePhase.EggGift:
+                if (_gift!.Advance(dt,_lens))
+                {
+                    _gift=null;
+                    _session.ChangeLife(Succession.Land);
+                    OnCue("M");
+                    Speak("N21");
+                }
+                break;
             case LifePhase.Intro when _intro != null && !_ui.Confirming:
                 var before = _intro.Time;
                 _controls = Mathf.Max(0,_controls-dt);
@@ -317,7 +357,9 @@ public partial class NestView : CanvasLayer
         }
         if (_ui.Hearts>0) _ui.Pet = _world.Camera.UnprojectPosition(_world.Pet.GlobalPosition+Vector3.Up*.65f);
         _ui.Life = Life;
-        bool visible = _frozen || _ui.Card || _ui.Hearts>0;
+        _memory?.Tick(dt,_shell==null ? null : _lens,_ui.Card);
+        bool visible = (_frozen || _ui.Card || _ui.Hearts>0) && Life.Phase!=LifePhase.EggGift &&
+            Life.Visitors?.Garden!=true && _memory?.Modal!=true;
         _ui.Visible = visible;
         if (visible) _ui.QueueRedraw();
     }
@@ -356,13 +398,20 @@ public partial class NestView : CanvasLayer
         {
             _gesture.Cancel();
             _change?.Interrupt();
+            _memory?.Cancel();
             _pressed = ButtonId.None;
         }
     }
 
     public override void _Input(InputEvent input)
     {
-        if (GetTree().Paused || _saves.Blocked) return;
+        if (GetTree().Paused || _saves.Blocked || _refresh || _world.Album.Opened) return;
+        if (_memory!=null && _memory.Handle(input,_clock.GetGlobalRect()))
+        {
+            _gesture.Cancel();
+            if (input is not InputEventMouseMotion) GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_ui.Confirming && (input.IsActionPressed("back") || input.IsActionPressed("cancel")))
         {
             Select(ButtonId.Resume);

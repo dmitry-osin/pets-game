@@ -23,7 +23,8 @@ public static class WorldCodec
                 if (info.Type == typeof(Volume) && property.Name == nameof(Volume.Gain)) info.Properties.RemoveAt(i);
                 else if (info.Type == typeof(ChangeReadiness) && property.Name is nameof(ChangeReadiness.Ready)
                     or nameof(ChangeReadiness.Pending)) info.Properties.RemoveAt(i);
-                else if (info.Type == typeof(LifeState) && property.Name is nameof(LifeState.Readiness) or nameof(LifeState.Change) or nameof(LifeState.Rewards)) continue;
+                else if (info.Type == typeof(Grant) && property.Name == nameof(Grant.Ending)) continue;
+                else if (info.Type == typeof(LifeState) && property.Name is nameof(LifeState.Visitors) or nameof(LifeState.Readiness) or nameof(LifeState.Change) or nameof(LifeState.Rewards)) continue;
                 // The first test revision of format 23 contained imported worlds only.
                 else if (info.Type == typeof(LifeState) && property.Name is nameof(LifeState.Native) or
                     nameof(LifeState.Egg) or nameof(LifeState.Name) or nameof(LifeState.Discoveries)) continue;

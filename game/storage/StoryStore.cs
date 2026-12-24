@@ -54,6 +54,38 @@ internal sealed class StoryStore
         Keep(life.FirstPage + ".reserve",bytes,checkpoint);
     }
 
+    internal void PrepareEnd(WorldSnapshot previous, Grant entry, Action<WriteStage,string>? checkpoint)
+    {
+        var data=StoryEnding.From(previous).Encode();
+        string key=Key(data);
+        if (entry.Ending!=key) throw new IOException("Unexpected story ending.");
+        Directory.CreateDirectory(_folder);
+        Keep(key + ".ending", data, checkpoint);
+        Keep(key + ".backup", data, checkpoint);
+    }
+
+    // The verified grant is the compact index. Read a story only when its book opens.
+    internal StoryEnding? ReadEnd(Grant entry)
+    {
+        if (entry.Photo == null) return null;
+        if (entry.Ending is not { Length:64 } key || key.AsSpan().ContainsAnyExcept("0123456789ABCDEF".AsSpan())) return null;
+        foreach (var suffix in new[] { ".ending", ".backup" })
+        {
+            try
+            {
+                var bytes = ReadFile(Path.Combine(_folder, key + suffix));
+                if (bytes == null || Key(bytes)!=key) continue;
+                var page = JsonSerializer.Deserialize<StoryEnding>(bytes);
+                if (page is { FirstPage.Length:64, Change:not null, Preferences:not null } &&
+                    page.Story == entry.Offer.Story && page.Gift == entry with { Ending=null } && Enum.IsDefined(page.Name) &&
+                    JsonSerializer.SerializeToUtf8Bytes(page).AsSpan().SequenceEqual(bytes) &&
+                    Read(page.Story, page.FirstPage) != null) return page;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
+        }
+        return null;
+    }
+
     internal bool Complete(WorldSnapshot state)
     {
         if (!_art.CanRestore(state)) return false;

@@ -49,6 +49,7 @@ public static class LifeFlow
 public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Phase, int NightsAtImport,
     LeafColor Color, Preferences Preferences, string FirstPage, NarrationMode Narration, Volume Speech, Volume Music)
 {
+    public VisitorsBook? Visitors { get; init; }
     public RewardLedger? Rewards { get; init; }
     public ChangeState? Change { get; init; }
     public ChangeReadiness Readiness { get; init; }
@@ -76,6 +77,7 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
 
     public bool CanFollow(LifeState prior)
     {
+        if (Story != prior.Story) return Succession.Follows(prior,this);
         if (prior.Phase != Phase && !LifeFlow.Allows(prior.Phase,Phase)) return false;
         if (!RewardLedger.Follows(prior,this) || !ChangeState.Follows(prior.Change,Change) || !Readiness.Follows(prior.Readiness)) return false;
         if (Native != prior.Native || Story != prior.Story || Color != prior.Color ||
@@ -108,29 +110,34 @@ public sealed record LifeState(StoryId Story, long NextGeneration, LifePhase Pha
         if (Story.ProfileId!=world.ProfileId || Story.Generation is <1 or >=long.MaxValue ||
             NextGeneration!=Story.Generation+1 || !Enum.IsDefined(Phase) ||
             (Rewards==null ? Story.Generation!=1 || Phase>=LifePhase.Boxes : !Rewards.Valid(this))) return false;
+        if (Visitors != null && !Visitors.Valid(this)) return false;
         if (Change != null && !Change.Valid(world,this)) return false;
         if (!Readiness.Valid(world) || !Enum.IsDefined(Name) ||
             !Enum.IsDefined(Color) || !Enum.IsDefined(Narration) || Speech.Percent is < 0 or > 100 ||
-            Music.Percent is < 0 or > 100 || Preferences is not { Toy: BallId.Original } p ||
+            Music.Percent is < 0 or > 100 || Preferences is not { } p ||
+            !Succession.Available(Rewards, Story.Generation, p.Toy) ||
             !Enum.IsDefined(p.Food) || !Enum.IsDefined(p.Activity) ||
             p.FoodDiscovered != (Discoveries.Food != Guid.Empty) ||
             p.ToyDiscovered != (Discoveries.Toy != Guid.Empty) ||
             p.ActivityDiscovered != (Discoveries.Activity != Guid.Empty)) return false;
         if (Native)
         {
-            if (NightsAtImport != 0 || !world.Route.Visited(new(Location.Grove))) return false;
+            if (NightsAtImport < 0 || NightsAtImport > world.DaysLived || Story.Generation==1 && NightsAtImport!=0 ||
+                !world.Route.Visited(new(Location.Grove))) return false;
         }
         else if (Color != LeafColor.Spring || p.Food != FruitKind.Apple || NightsAtImport < 0 ||
             NightsAtImport > world.DaysLived || !world.Route.Visited(new(Location.Meadow))) return false;
         if (Egg is { } egg)
         {
             if (!Native || egg.Story != Story || FirstPage != "" || Name != PetName.None || Discoveries != default ||
-                world.Pet != default || world.DaysLived != 0 || world.ActiveSeconds != 0 || world.Ate || world.Drank ||
-                world.Route != Birth.AtNest || world.Mode != MeadowMode.Explore || world.Choice != MeadowChoice.None ||
-                world.Bed != default || world.Draft != null || world.Album.Open || world.Fatigue != 0) return false;
+                world.Pet != default || world.DaysLived != NightsAtImport || world.ActiveSeconds != 0 || world.Ate || world.Drank ||
+                (Story.Generation == 1 ? world.Route != Birth.AtNest || world.Draft != null : !Transformation.InGrove(world)) ||
+                world.Mode != MeadowMode.Explore || world.Choice != MeadowChoice.None ||
+                world.Bed != default || world.Album.Open || world.Fatigue != 0) return false;
             return Phase switch
             {
-                LifePhase.Intro => egg.Steps == 0,
+                LifePhase.Intro => Story.Generation == 1 && egg.Steps == 0,
+                LifePhase.EggGift => Story.Generation > 1 && egg.Steps == 0,
                 LifePhase.Nest => egg.Steps is >= 0 and <= 2,
                 LifePhase.Hatching => egg.Steps == 3,
                 _ => false

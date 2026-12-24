@@ -32,6 +32,7 @@ public static class Birth
 
     public static WorldSnapshot Stroke(WorldSnapshot state)
     {
+        if (state.Life is { Phase: LifePhase.Nest, Visitors.Garden: true }) return state;
         if (state.Life is not { Phase: LifePhase.Nest, Egg: { Steps: < 3 } egg } life) return state;
         var step = egg.Steps + 1;
         return state with { Life = life with { Egg = egg with { Steps = step },
@@ -40,14 +41,15 @@ public static class Birth
 
     public static WorldSnapshot Hatch(WorldSnapshot state, string page) =>
         state.Life is { Phase: LifePhase.Hatching, Egg.Steps: 3 } life
-            ? state with { Pet = SessionStart.AtAge(1),
-                Life = life with { Phase = LifePhase.Naming, Egg = null, FirstPage = page } }
+            ? Succession.Morning(state) with { Pet = SessionStart.AtAge(1),
+                Life = life with { Phase = LifePhase.Naming, Egg = null, FirstPage = page,
+                    Visitors = life.Visitors?.Leave(birth:true) } }
             : state;
 
     public static WorldSnapshot OpenNames(WorldSnapshot state) =>
         state.Life is { Phase: LifePhase.Living } life && !state.Route.InTransit &&
         state.Mode == MeadowMode.Explore && !state.Bed.InBed && !state.Album.Open && state.Draft?.AtEasel != true
-            ? state with { Life = life with { Phase = LifePhase.Naming } } : state;
+            ? state with { Life = life with { Phase = LifePhase.Naming, Visitors=life.Visitors?.CloseView() } } : state;
 
     public static WorldSnapshot FinishNaming(WorldSnapshot state, PetName? choice) =>
         state.Life is { Phase: LifePhase.Naming } life

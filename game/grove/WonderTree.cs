@@ -104,7 +104,70 @@ public partial class WonderTree : Node3D
         return node;
     }
 
-    public void Present(string profile, long generation, int day, int color, bool ready, bool flew)
+    private StandardMaterial3D? _wood;
+    private bool _highlight;
+    internal bool Highlight
+    {
+        get => _highlight;
+        set
+        {
+            _highlight=value;
+            if (_wood!=null) _wood.EmissionEnabled=value;
+            foreach (var material in _memories)
+                material.EmissionEnergyMultiplier=value ? 1.65f : Evening ? 1.1f : .45f;
+        }
+    }
+
+    private void BuildBough()
+    {
+        if (_wood!=null) return;
+        _wood=new StandardMaterial3D { AlbedoColor=new("9f572d"),Emission=new("ffc045") };
+        var stem=GetNode<Node3D>("Memory");
+        for (int i=0;i<7;i++)
+        {
+            var a=stem.GetNode<Node3D>($"Bud{i}").Position;
+            var b=stem.GetNode<Node3D>($"Bud{i+1}").Position;
+            var twig=_toys.Orb(stem,"965429",(a+b)*.5f+new Vector3(0,-.08f,-.09f),
+                new(.115f,a.DistanceTo(b)+.19f,.11f));
+            twig.Quaternion=new(Vector3.Up,a.DirectionTo(b));
+            twig.MaterialOverride=_wood;
+        }
+    }
+
+    internal Vector3 Seat(int i) => GetNode<Node3D>($"Memory/Bud{i}").GlobalPosition;
+
+    internal void RestoreBranch(LifeState life, int day, int selected=0)
+    {
+        long count=life.Story.Generation-1;
+        int branch=selected!=0 ? selected : VisitorsBook.BranchOf(life.Egg!=null && count>0 ? count : count+1);
+        foreach (var flower in _flowers.Values)
+        {
+            flower.Node.Hide();
+            flower.Node.QueueFree();
+        }
+        _flowers.Clear();
+        _memories.Clear();
+        var story=life.Story;
+        if (count>0) BuildBough();
+        for (long i=(branch-1L)*8+1;i<=Math.Min(count,branch*8L);i++)
+        {
+            var grant=life.Rewards!.Grants[i-1];
+            ShowMemory(MemorySlot.For(grant.Offer.Story,10,grant.Color,true));
+        }
+        Present(story.ProfileId.ToString(),story.Generation,day,(int)life.Color,life.Readiness.Ready,false,
+            selected==0 && life.Egg==null && branch==VisitorsBook.BranchOf(story.Generation));
+        if (selected!=0)
+        {
+            _blooms.Hide();
+            foreach (var tip in _twigs) tip.Hide();
+        }
+        Highlight=false;
+    }
+
+    public void Present(string profile, long generation, int day, int color, bool ready, bool flew) =>
+        Present(profile,generation,day,color,ready,flew,true);
+
+    private void Present(string profile,long generation,int day,int color,bool ready,bool flew,bool current)
     {
         var growth = Growth.At(day,generation);
         Stage = (int)growth.Tree;
@@ -121,6 +184,7 @@ public partial class WonderTree : Node3D
         bool lights = growth.Tree >= WonderStage.Fireflies;
         foreach (var mote in _lights) mote.Visible = lights;
         SetProcess(lights);
+        if (!current) return;
         var slot = MemorySlot.For(new(Guid.Parse(profile),generation),day,(LeafColor)color,flew);
         ShowMemory(slot);
     }
@@ -136,7 +200,7 @@ public partial class WonderTree : Node3D
         }
         var branch = GetNode<Node3D>("Memory");
         var seat = branch.GetNode<Node3D>($"Bud{slot.Index}");
-        var flower = new Node3D { Position = new(0,.39f*slot.Branch,0) };
+        var flower = new Node3D();
         seat.AddChild(flower);
         _flowers[slot.Story] = (flower,slot.Bloom);
         string tint = slot.Color switch { LeafColor.Spring=>"d5ff62",LeafColor.Summer=>"58efbd",_=>"ffac40" };
@@ -176,6 +240,6 @@ public partial class WonderTree : Node3D
             float glow = .66f+.32f*Mathf.Sin(_time*3);
             foreach (var material in _petals) material.EmissionEnergyMultiplier = glow;
         }
-        foreach (var material in _memories) material.EmissionEnergyMultiplier = Evening ? 1.1f : .45f;
+        foreach (var material in _memories) material.EmissionEnergyMultiplier = Highlight ? 1.65f : Evening ? 1.1f : .45f;
     }
 }

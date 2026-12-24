@@ -6,7 +6,11 @@ namespace Pets.Rules;
 
 public readonly record struct Outfit(BallId Ball,bool Quilt,bool Rug,bool Lamp);
 public sealed record Portrait(Guid Id,int Spot);
-public sealed record Grant(RewardOffer Offer,int Box,int Item,LeafColor Color,Guid Flower,Portrait? Photo);
+public sealed record Grant(RewardOffer Offer,int Box,int Item,LeafColor Color,Guid Flower,Portrait? Photo)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Ending { get; init; }
+}
 
 public sealed record RewardLedger(RewardOffer? Offer,Grant[] Grants,Outfit Wear,Placement[] Places,bool Editing=false)
 {
@@ -30,8 +34,8 @@ public sealed record RewardLedger(RewardOffer? Offer,Grant[] Grants,Outfit Wear,
 
     internal bool Valid(LifeState life)
     {
-        if(Editing && life.Phase is not (LifePhase.Gift or LifePhase.PersonalFlower or LifePhase.StoryEnd)) return false;
-        bool given=life.Phase>=LifePhase.Gift;
+        if(Editing && life.Visitors?.Garden!=true && life.Phase is not (LifePhase.Gift or LifePhase.PersonalFlower or LifePhase.StoryEnd)) return false;
+        bool given=life.Phase is >=LifePhase.Gift and <=LifePhase.StoryEnd;
         if (Grants==null || Places==null || Grants.Length!=life.Story.Generation-(given ? 0 : 1) ||
             Places.Length>24 || Places.DistinctBy(x=>x.Spot).Count()!=Places.Length ||
             Places.Count(p=>p.Kind.Owner>0)>8 || Places.Count(p=>p.Kind.Owner==0)>16) return false;
@@ -45,6 +49,8 @@ public sealed record RewardLedger(RewardOffer? Offer,Grant[] Grants,Outfit Wear,
                 entry.Id==Guid.Empty || !ids.Add(entry.Id) || !Enum.IsDefined(grant.Color) ||
                 current && grant.Color!=life.Color || grant.Box is <0 or >2 || entry.Boxes!=Catalog.Plan(owned) ||
                 !Catalog.Items.Any(x=>x.Id==grant.Item)) return false;
+            if (grant.Ending is { } key && (current || key.Length!=64 ||
+                key.AsSpan().ContainsAnyExcept("0123456789ABCDEF".AsSpan()))) return false;
             var expected=entry.Boxes.At(grant.Box);
             if (entry.Boxes.Direct ? expected!=grant.Item :
                 owned.Contains(grant.Item) || expected!=(int)Catalog.Find(grant.Item).Group) return false;

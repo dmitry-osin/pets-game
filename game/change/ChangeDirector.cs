@@ -22,6 +22,7 @@ public partial class ChangeDirector : Control
     private RewardView? _rewards;
     private CollectionView _collection=null!;
     private DecorEditor _garden=null!;
+    internal DecorEditor Garden => _garden;
     internal float ScaleUnit=>Unit;
     public long Visitor=>_rewards?.Visitor ?? 0;
     public int Hover=>_rewards?.Hover ?? -1;
@@ -65,7 +66,11 @@ public partial class ChangeDirector : Control
     internal void InGarden(bool enabled)
     {
         _canPick=enabled;
-        if(Life.Rewards!=null) _garden.Update(Life.Rewards,_tree.Evening,0);
+        if (Life.Rewards is { } rewards)
+        {
+            _garden.Update(rewards,_tree.Evening,0);
+            _collection.Apply(rewards.Wear);
+        }
         Size=GetViewport().GetVisibleRect().Size;
         Visible=Previewing;
         if (Visible)

@@ -2,6 +2,10 @@ using Pets.Checks;
 
 var checks = new (string Group, Action Run)[]
 {
+    ("03-07", SuccessionTests.HandOff),
+    ("03-07", SuccessionTests.Restart),
+    ("03-07", SuccessionTests.AfterVisit),
+    ("03-07", SuccessionTests.Branches),
     ("03-06", RewardTests.Resume),
     ("03-06", RewardTests.Choices),
     ("03-06", RewardTests.Disk),

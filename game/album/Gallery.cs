@@ -9,6 +9,7 @@ namespace Pets;
 public partial class Gallery : Control
 {
     internal static readonly Rect2 Paper = new(188,94,1224,680);
+    internal bool Between { get; set; }
     internal static readonly Vector2 Heart = new(800,907), Previous = new(68,434), Next = new(1532,434);
     private static readonly Color Cream = new("fff6d8");
     private readonly Texture2D _house = GD.Load<Texture2D>("res://ui/home.svg");
@@ -187,8 +188,11 @@ public partial class Gallery : Control
             DrawTextureRect(_leaf,new(7,373,-122,122),false);
             DrawTextureRect(_leaf,new(1471,373,122,122),false);
         }
-        FinishDrawing.Badge(this,House,68,FinishIcon.House);
-        DrawTextureRect(_house,new(House-Vector2.One*54,Vector2.One*108),false);
+        if (!Between)
+        {
+            FinishDrawing.Badge(this,House,68,FinishIcon.House);
+            DrawTextureRect(_house,new(House-Vector2.One*54,Vector2.One*108),false);
+        }
         if (OnWall)
         {
             FinishDrawing.Badge(this,Replace,68,FinishIcon.Book);

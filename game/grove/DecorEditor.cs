@@ -206,7 +206,9 @@ internal sealed class DecorEditor
         _=>id is 26 or 37 or 38 or 39 or 42
     };
 
-    internal void Draw(ChangeDirector c,float u)
+    internal void Draw(ChangeDirector c,float u) => Draw(c,u,c.Point);
+
+    internal void Draw(Control c,float u,Func<int,Vector2> button)
     {
         foreach(var point in _points)
         {
@@ -220,7 +222,7 @@ internal sealed class DecorEditor
         for(int i=37;i<=40;i++)
         {
             if(!Button(i)) continue;
-            var p=c.Point(i);
+            var p=button(i);
             var kind=i==40 ? new Ornament(0,_owner) : new Ornament(i-30,0);
             int count=_book.Available(kind);
             if (_kind==kind) c.DrawCircle(p,58*u,Colors.White);

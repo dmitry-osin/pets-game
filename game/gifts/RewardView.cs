@@ -20,7 +20,7 @@ internal sealed class RewardView
     private Vector2 Size=>_c.Size;
     private bool _reading,_shelf;
     private int _try=-1,_down;
-    private float _time,_hold;
+    private float _time,_hold,_quiet;
     private LifePhase _shown;
     private Vector2 _press;
     private RewardOffer? _pressedOffer;
@@ -74,6 +74,12 @@ internal sealed class RewardView
         Book=Life.Rewards ?? RewardLedger.Empty;
         _time+=dt;
         _garden.Update(Book,WorldClock.PhaseAt(_session.State.ActiveSeconds)==DayPhase.Evening,dt);
+        if (!Garden || _garden.Editing || _shelf || _try>=0 || _down!=0) _quiet=0;
+        else if ((_quiet+=dt)>=5)
+        {
+            _session.OfferEgg();
+            return;
+        }
         if(Garden && !_garden.Editing && _down>=50 && (_hold+=dt)>.38f)
         {
             int from=_down-50;
@@ -168,6 +174,7 @@ internal sealed class RewardView
     internal bool Handle(InputEventMouse mouse)
     {
         var at=mouse.Position;
+        if (mouse is InputEventMouseButton) _quiet=0;
         if(mouse is InputEventMouseMotion)
         {
             if(_garden.Editing) _garden.Move(at);
