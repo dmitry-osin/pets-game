@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Pets.Rules;
+
+namespace Pets.Storage;
+
+internal sealed record StoryPage(StoryId Story, StoryEvent Opening, Guid[] Drawings);
+
+// Immutable pages are addressed by their content. The world is the commit point.
+// A failed import can leave a complete but unreferenced file, never a partial page.
+internal sealed class StoryStore
+{
+    private readonly string _folder;
+    private readonly ArtStore _art;
+
+    private StoryStore(string root)
+    {
+        _folder = Path.Combine(root, "stories");
+        _art = new(root);
+    }
+
+    internal static StoryStore? ForTest(string root)
+    {
+        var world = new DirectoryInfo(root);
+        if (world.Name != "world" || world.Parent is not { } profile ||
+            !File.Exists(Path.Combine(profile.FullName, ".pets-v23"))) return null;
+        return StorageRoot.ValidateTestPath(profile.FullName) == null ? null : new StoryStore(root);
+    }
+
+    private static string Key(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+
+    internal bool Complete(WorldSnapshot state)
+    {
+        if (!_art.CanRestore(state)) return false;
+        if (state.Life is not { } life) return true;
+        var page = Read(life.Story, life.FirstPage);
+        return page != null && state.Catalog.Originals.AsSpan().StartsWith(page.Drawings);
+    }
+
+    internal StoryPage? Read(StoryId story, string key)
+    {
+        if (key.Length != 64 || key.AsSpan().ContainsAnyExcept("0123456789ABCDEF".AsSpan())) return null;
+        foreach (string extension in new[] { ".page", ".reserve" })
+        {
+            var bytes = ReadFile(Path.Combine(_folder, key + extension));
+            if (bytes == null || Key(bytes) != key) continue;
+            try
+            {
+                var page = JsonSerializer.Deserialize<StoryPage>(bytes);
+                if (page is { Opening: StoryEvent.FirstMeeting, Drawings: not null } &&
+                    page.Story == story && JsonSerializer.SerializeToUtf8Bytes(page).AsSpan().SequenceEqual(bytes))
+                    return page;
+            }
+            catch (JsonException) { }
+        }
+        return null;
+    }
+
+    internal WorldSnapshot Prepare(string primary, WorldSnapshot old, Action<WriteStage,string>? checkpoint)
+    {
+        byte[] source = File.ReadAllBytes(primary);
+        if (WorldCodec.Decode(source).State != old) throw new IOException("Import source changed.");
+        var page = new StoryPage(new(old.ProfileId, 1), StoryEvent.FirstMeeting, old.Catalog.Originals.ToArray());
+        byte[] data = JsonSerializer.SerializeToUtf8Bytes(page);
+        string key = Key(data);
+        Directory.CreateDirectory(_folder);
+        Keep("source-" + Key(source) + ".json", source, checkpoint);
+        Keep(key + ".page", data, checkpoint);
+        Keep(key + ".reserve", data, checkpoint);
+        return LifeState.Import(old, key);
+    }
+
+    // The pinned pre-import root retains its draft after the normal three-copy rotation.
+    internal bool CheckSources(ref Guid? profile, HashSet<Guid>? expired = null)
+    {
+        if (!Directory.Exists(_folder)) return true;
+        foreach (var path in Directory.EnumerateFiles(_folder, "source-*.json"))
+        {
+            var source = File.ReadAllBytes(path);
+            if (Path.GetFileName(path) != "source-" + Key(source) + ".json" ||
+                WorldCodec.Decode(source).State is not { } state ||
+                profile.HasValue && state.ProfileId != profile) return false;
+            profile = state.ProfileId;
+            if (state.Draft is { } draft) expired?.Remove(draft.Id);
+        }
+        return true;
+    }
+
+    // Even when the schema is invalid, an intact ID must veto another world's backups.
+    internal static Guid? ReadIdentity(string path)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllBytes(path),
+                new JsonDocumentOptions { AllowDuplicateProperties = false });
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("ProfileId", out var value) &&
+                value.ValueKind == JsonValueKind.String && value.TryGetGuid(out var id))
+                return id;
+        }
+        catch (JsonException) { }
+        return null;
+    }
+
+    private static byte[]? ReadFile(string path)
+    {
+        try { return File.ReadAllBytes(path); }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+    }
+
+    private void Keep(string name, byte[] bytes, Action<WriteStage,string>? checkpoint)
+    {
+        string path = Path.Combine(_folder, name);
+        if (ReadFile(path) is { } existing)
+        {
+            if (!existing.AsSpan().SequenceEqual(bytes)) throw new IOException("Conflicting story file.");
+            return;
+        }
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        bool owned = false;
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                owned = true;
+                stream.Write(bytes);
+                stream.Flush(true);
+            }
+            if (!File.ReadAllBytes(temp).AsSpan().SequenceEqual(bytes)) throw new IOException("Story verification failed.");
+            File.Move(temp, path);
+            owned = false;
+            checkpoint?.Invoke(WriteStage.Flushed, path);
+        }
+        finally
+        {
+            if (owned) File.Delete(temp);
+        }
+    }
+}

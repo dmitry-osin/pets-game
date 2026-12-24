@@ -50,7 +50,47 @@ def legacy(root):
     (root / 'settings.cfg').write_text(json.dumps(settings), encoding='utf-8')
 
 
+def generation_copy(root, source, name):
+    """Use a real v22 world and its images, never a migration as the oracle."""
+    state = read_world(source)
+    if not (root / '.pets-test').is_file():
+        raise ValueError('Missing destination marker')
+    shutil.copytree(source / 'world', root / 'world')
+    shutil.copyfile(source / 'world/world.json', root / 'reference.json')
+    if name != 'base03':
+        (root / '.pets-v23').touch()
+    if name == 'guard03':
+        state['Version'] = 24
+        (root / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
+
+
+def verify_import(root):
+    """Check durable data independently after the engine process has exited."""
+    reference = (root / 'reference.json').read_bytes()
+    old = json.loads(reference)
+    world = root / 'world'
+    state = load(world / 'world.json')
+    stories = world / 'stories'
+    sources = list(stories.glob('source-*.json'))
+    if len(sources) != 1 or sources[0].read_bytes() != reference:
+        raise ValueError('Pre-import source changed or missing')
+    pages = list(stories.glob('*.page'))
+    if len(pages) != 1 or state['Version'] != 23:
+        raise ValueError('Expected a single migrated story')
+    data = pages[0].read_bytes()
+    key = hashlib.sha256(data).hexdigest().upper()
+    if state['Life']['FirstPage'] != key or pages[0].stem != key or (stories / (key + '.reserve')).read_bytes() != data:
+        raise ValueError('Story page and independent reserve must match the published index')
+    page = json.loads(data)
+    if (page['Story'] != dict(ProfileId=old['ProfileId'], Generation=1)
+            or page['Drawings'] != old['Catalog']['Originals']):
+        raise ValueError('Original drawings attached to the wrong generation')
+
+
 def prepare(root, fixture, seed, rehearsal):
+    if fixture in ('base03', 'import03', 'store03', 'guard03'):
+        generation_copy(root, seed('trip49'), fixture)
+        return
     if not fixture:
         return
     if fixture == 'legacy':

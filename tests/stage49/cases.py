@@ -155,3 +155,5 @@ register('stage49/Mornings', 'mornings49', 2)
 register('Foliage', 'plants07', window=True)
 register('stage49/NaturalVisitor', 'visitors07')
 register('Partner', 'partner07')
+for name in ('base03', 'import03', 'store03', 'guard03'):
+    register('World03', name, 2 if name in ('import03', 'store03') else 1, fixture=name)

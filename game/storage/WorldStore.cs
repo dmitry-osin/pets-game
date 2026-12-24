@@ -15,20 +15,24 @@ internal sealed class WorldStore : IDisposable
     private readonly object _gate = new();
     private readonly string _primary;
     private readonly WorldHistory _history;
+    private readonly StoryStore? _stories;
     internal ArtStore Art { get; }
     private WorldLease? _lease;
     private WorldSnapshot? _published;
 
-    private WorldStore(string primary, WorldLease lease, WorldSnapshot? state, WorldHistory history)
+    private WorldStore(string primary, WorldLease lease, WorldSnapshot? state, WorldHistory history, StoryStore? stories)
     {
         _primary = primary;
         Art = new ArtStore(Path.GetDirectoryName(primary)!);
         _history = history;
+        _stories = stories;
         _lease = lease;
         _published = state;
     }
 
-    internal static OpenResult Open(string root)
+    internal static OpenResult Open(string root) => OpenWithCheckpoint(root, null);
+
+    internal static OpenResult OpenWithCheckpoint(string root, Action<WriteStage,string>? importCheckpoint)
     {
         WorldLease? lease = null;
         try
@@ -38,11 +42,21 @@ internal sealed class WorldStore : IDisposable
             if (lease == null) return new(LoadStatus.Locked);
 
             var primary = Path.Combine(root, FileName);
-            var history = new WorldHistory(root);
+            var stories = StoryStore.ForTest(root);
+            var history = new WorldHistory(root, stories);
             var result = history.Recover();
             if (result.Status is not (LoadStatus.Empty or LoadStatus.Success)) return result;
 
-            var store = new WorldStore(primary, lease, result.State, history);
+            var store = new WorldStore(primary, lease, result.State, history, stories);
+            if (stories != null && result.State is { Version: WorldSnapshot.CurrentVersion } prior)
+            {
+                if (prior.Revision >= long.MaxValue - 2) return new(LoadStatus.Invalid);
+                if (!store.Art.PrepareMigration(prior)) return new(LoadStatus.Invalid);
+                var imported = stories.Prepare(primary, prior, importCheckpoint);
+                if (store.Commit(imported, importCheckpoint) != WriteResult.Success)
+                    return new(LoadStatus.Denied);
+                result = result with { State = imported };
+            }
             var link = result.State?.Draft;
             var draft = link == null ? null : store.Art.ReadDraft(link.Id);
             lease = null; // Ownership passes to the store only on a successful open.
@@ -58,11 +72,11 @@ internal sealed class WorldStore : IDisposable
         }
     }
 
-    internal static OpenResult Read(string path)
+    internal static OpenResult Read(string path, bool allowGeneration = false)
     {
         try
         {
-            var decoded = WorldCodec.Decode(File.ReadAllBytes(path));
+            var decoded = WorldCodec.Decode(File.ReadAllBytes(path), allowGeneration);
             return decoded.Status switch
             {
                 ReadStatus.Success => new(LoadStatus.Success, State: decoded.State),
@@ -91,7 +105,13 @@ internal sealed class WorldStore : IDisposable
         lock (_gate)
         {
             if (_lease == null) return WriteResult.Closed;
-            if (!state.IsValid()) return WriteResult.Invalid;
+            if (!state.IsValid() || state.Life != null && _stories == null) return WriteResult.Invalid;
+            if (_published?.Life is { } previousLife &&
+                (state.Life == null || state.Life.FirstPage != previousLife.FirstPage ||
+                 (previousLife.Phase != state.Life.Phase && !LifeFlow.Allows(previousLife.Phase, state.Life.Phase)) ||
+                 state.Life.NightsAtImport != previousLife.NightsAtImport ||
+                 state.Life.Preferences.Activity != previousLife.Preferences.Activity ||
+                 state.DaysLived < _published.DaysLived)) return WriteResult.Conflict;
             if (_published != null &&
                 (state.ProfileId != _published.ProfileId || state.Revision <= _published.Revision))
                 return WriteResult.Conflict;
@@ -119,6 +139,7 @@ internal sealed class WorldStore : IDisposable
                     var result = Art.PutDraft(draft);
                     if (result != WriteResult.Success) return result;
                 }
+                if (state.Life != null && !_stories!.Complete(state)) return WriteResult.Invalid;
                 _history.Prepare(_published, state, localDate);
                 Publish(_primary, state, _published != null, checkpoint);
                 _published = state;
@@ -157,7 +178,7 @@ internal sealed class WorldStore : IDisposable
             using var input = new FileStream(temporary, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             if (input.Length != data.Length) throw new IOException("Incomplete world snapshot.");
             input.ReadExactly(data);
-            var verified = WorldCodec.Decode(data);
+            var verified = WorldCodec.Decode(data, state.Life != null);
             if (verified.Status != ReadStatus.Success || verified.State != state)
                 throw new IOException("Snapshot verification failed.");
             checkpoint?.Invoke(WriteStage.BeforePublish, temporary);

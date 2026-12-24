@@ -8,6 +8,36 @@ from fixtures import corrupt, read_world, orchard, overflow
 
 
 class RunnerTests(unittest.TestCase):
+    def test_generation_fixture_is_opt_in(self):
+        from fixtures import prepare
+        with tempfile.TemporaryDirectory() as location:
+            src = new_world('trip49', location)
+            (src / 'world/art').mkdir(parents=True)
+            data = b'{"Version":22,"Revision":12}'
+            (src / 'world/world.json').write_bytes(data)
+            (src / 'world/art/one.original').write_bytes(b'pixels')
+            for name in ('base03', 'store03', 'import03', 'guard03'):
+                dst = new_world(name, location)
+                prepare(dst, name, lambda case: src, None)
+                self.assertEqual((dst / '.pets-v23').exists(), name != 'base03')
+                self.assertEqual((dst / 'world/art/one.original').read_bytes(), b'pixels')
+                self.assertEqual((dst / 'reference.json').read_bytes(), data)
+                if name == 'guard03':
+                    self.assertIn(b'"Version": 24', (dst / 'world/world.json').read_bytes())
+            self.assertEqual((src / 'world/world.json').read_bytes(), data)
+            self.assertFalse((src / '.pets-v23').exists())
+
+    def test_import_must_keep_its_page_and_original_file(self):
+        import fixtures
+        with tempfile.TemporaryDirectory() as location:
+            root = new_world('import03', location)
+            (root / '.pets-v23').touch()
+            (root / 'world/stories').mkdir(parents=True)
+            (root / 'world/world.json').write_text('{"Version":23}')
+            (root / 'reference.json').write_text('{"Version":22}')
+            with self.assertRaises(ValueError):
+                fixtures.verify_import(root)
+
     def test_limit_world_starts_outside_each_full_destination(self):
         for place, limit in enumerate((3, 6, 3, 8, 14, 6)):
             data = dict(Route=dict(Origin=dict(Place=5)), Basket=dict(Counts=['3']*14, Outside=[]))

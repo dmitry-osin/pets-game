@@ -47,11 +47,17 @@ public sealed class Night
                 return world with
                 {
                     Bed = bed with { Stage = NightStage.Waking, LampOn = false },
+                    Life = world.Life is { } life ? life with { Phase = LifePhase.Waking } : null,
+                    Pet = world.Life == null ? world.Pet : SessionStart.AtAge(checked(world.Pet.Day + 1)),
                     DaysLived = checked(world.DaysLived + 1), ActiveSeconds = 0, Fatigue = 0,
                     Orchard = OrchardState.Initial, Invitations = default, Prompts = default, Ate = false, Drank = false
                 };
             case NightStage.Waking:
-                return world with { Bed = default };
+                return world with
+                {
+                    Bed = default,
+                    Life = world.Life is { } waking ? waking with { Phase = LifePhase.Living } : null
+                };
             default:
                 return world;
         }

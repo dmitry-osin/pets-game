@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 from cases import CASES
-from fixtures import fingerprints, prepare
+from fixtures import fingerprints, prepare, verify_import
 
 HERE = Path(__file__).resolve().parent
 TESTS = HERE.parent
@@ -106,7 +106,7 @@ class Runner:
     def run_prepared(self, case, root, view):
         if not (root / '.pets-test').is_file() or root.parent != Path(tempfile.gettempdir()).resolve():
             raise ValueError('Expected a marked temporary world')
-        if case.name == 'bad49':
+        if case.name in ('bad49', 'guard03'):
             before = fingerprints(root)
         if self.stage:
             configure(self.stage, case)
@@ -124,8 +124,14 @@ class Runner:
             text = log.read_text(encoding='utf-8', errors='replace') if log.exists() else ''
             if not passed(proc.returncode, text):
                 raise RuntimeError(f'{case.name} launch {index}, exit {proc.returncode}: {log}, {console}')
+            if case.name in ('import03', 'store03'):
+                verify_import(root)
+            if case.name == 'store03' and index == 1:
+                primary = root / 'world/world.json'
+                shutil.copyfile(primary, root / 'expected.json')
+                primary.write_bytes(b'{interrupted')
             print(f'  OK {case.name} {index}/{case.runs}', flush=True)
-        if case.name == 'bad49' and fingerprints(root) != before:
+        if case.name in ('bad49', 'guard03') and fingerprints(root) != before:
             raise RuntimeError('Damaged saves were overwritten')
         return root
 

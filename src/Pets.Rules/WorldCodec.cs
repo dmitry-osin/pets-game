@@ -21,7 +21,8 @@ public static class WorldCodec
             {
                 var property = info.Properties[i];
                 if (info.Type == typeof(Volume) && property.Name == nameof(Volume.Gain)) info.Properties.RemoveAt(i);
-                else property.IsRequired = true;
+                else if (info.Type != typeof(WorldSnapshot) || property.Name != nameof(WorldSnapshot.Life))
+                    property.IsRequired = true;
             }
         })
     };
@@ -32,7 +33,9 @@ public static class WorldCodec
         return JsonSerializer.SerializeToUtf8Bytes(state, Options);
     }
 
-    public static ReadResult Decode(byte[] data)
+    public static ReadResult Decode(byte[] data) => Decode(data, false);
+
+    public static ReadResult Decode(byte[] data, bool allowGeneration)
     {
         try
         {
@@ -42,7 +45,10 @@ public static class WorldCodec
                 || field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out int version) || version < 1)
                 return new(ReadStatus.Invalid);
 
-            if (version > WorldSnapshot.CurrentVersion) return new(ReadStatus.Unsupported);
+            int limit = allowGeneration ? WorldSnapshot.GenerationVersion : WorldSnapshot.CurrentVersion;
+            if (version > limit) return new(ReadStatus.Unsupported);
+            if ((version == WorldSnapshot.GenerationVersion) != root.TryGetProperty(nameof(WorldSnapshot.Life), out _))
+                return new(ReadStatus.Invalid);
             WorldSnapshot? state;
             if (version < WorldSnapshot.CurrentVersion)
             {

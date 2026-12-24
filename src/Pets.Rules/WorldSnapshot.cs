@@ -85,6 +85,10 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
     PantrySnapshot Basket, CupSnapshot Cup, MeadowChoice Choice, bool Ate, bool Drank)
 {
     public const int CurrentVersion = 22;
+    public const int GenerationVersion = 23;
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LifeState? Life { get; init; }
     public SkillProgress Skills { get; init; }
     public InvitationHistory Invitations { get; init; }
     public PictureState Pictures { get; init; }
@@ -111,8 +115,10 @@ public sealed record WorldSnapshot(int Version, long Revision, Guid ProfileId, i
             new(Rules.Cup.Portions, null), MeadowChoice.None, false, false);
     }
 
-    public bool IsValid() => Version == CurrentVersion && Revision is >= 0 and < long.MaxValue &&
-        ProfileId != Guid.Empty && DaysLived >= 0 && Pet == SessionStart.New() &&
+    public bool IsValid() => Revision is >= 0 and < long.MaxValue &&
+        ProfileId != Guid.Empty && DaysLived >= 0 && (Version == CurrentVersion
+            ? Life == null && Pet == SessionStart.New()
+            : Version == GenerationVersion && Life != null && Life.Valid(this)) &&
         double.IsFinite(ActiveSeconds) && ActiveSeconds >= 0 && Route is { Valid: true } &&
         Catalog is { Valid: true } && Album.Valid(this) && Pictures.Valid(this) && Skills.Valid && Invitations.Valid(ActiveSeconds) &&
         (Draft == null || Draft.Id != Guid.Empty && !Catalog.Originals.Contains(Draft.Id) && (!Draft.AtEasel ||

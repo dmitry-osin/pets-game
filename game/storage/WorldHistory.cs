@@ -9,7 +9,7 @@ namespace Pets.Storage;
 
 // Each successful publication adds an immutable pair. Directory and file names are
 // the index, so a torn rewrite of a shared catalogue cannot hide the older copies.
-internal sealed class WorldHistory(string root)
+internal sealed class WorldHistory(string root, StoryStore? stories = null)
 {
     private sealed record Copy(string Path, long Revision, DateOnly? Day);
     private sealed record Batch(string Directory, Guid Profile, long Revision, DateOnly Day);
@@ -18,6 +18,7 @@ internal sealed class WorldHistory(string root)
     private readonly HashSet<string> _rejected = [];
     private Batch? _writing;
     private Batch? _committed;
+    private bool _hasGeneration;
 
     private string Pending(Guid profile) => Path.Combine(root, $"pending-{profile:N}");
 
@@ -117,7 +118,7 @@ internal sealed class WorldHistory(string root)
                 : revisions.Count < 3 && revisions.Add(copy.Revision);
             if (keep) continue;
             if (Directory.Exists(Path.Combine(root,"art")) &&
-                WorldStore.Read(copy.Path).State?.Draft is { } draft) expired.Add(draft.Id);
+                WorldStore.Read(copy.Path, stories != null).State?.Draft is { } draft) expired.Add(draft.Id);
             File.Delete(copy.Path);
             RemoveEmptyFolder(copy.Path);
         }
@@ -130,10 +131,12 @@ internal sealed class WorldHistory(string root)
         // infer ownership from orphan files or prune through an unreadable index.
         foreach (var path in Copies(profile).Select(c => c.Path).Prepend(_primary))
         {
-            if (WorldStore.Read(path).State is not { } state || state.ProfileId != profile) return;
+            if (WorldStore.Read(path, stories != null).State is not { } state || state.ProfileId != profile) return;
             if (state.Draft != null) expired.Remove(state.Draft.Id);
             if (expired.Count == 0) return;
         }
+        Guid? sourceProfile = profile;
+        if (stories != null && !stories.CheckSources(ref sourceProfile, expired)) return;
         var art = new ArtStore(root);
         foreach (var id in expired) art.RetireDraft(id);
     }
@@ -162,11 +165,25 @@ internal sealed class WorldHistory(string root)
         }
     }
 
+    private OpenResult Read(string path)
+    {
+        var result = WorldStore.Read(path, stories != null);
+        _hasGeneration |= result.State?.Life != null;
+        if (stories != null && result.State is { } state && !stories.Complete(state))
+            return new(LoadStatus.Invalid);
+        return result;
+    }
+
     internal OpenResult Recover()
     {
-        var primary = WorldStore.Read(_primary);
+        var primary = Read(_primary);
         if (primary.Status == LoadStatus.Unsupported) return primary;
         Guid? profile = primary.State?.ProfileId;
+        if (stories != null && (primary.Status is LoadStatus.Invalid or LoadStatus.Empty))
+        {
+            if (primary.Status == LoadStatus.Invalid) profile = StoryStore.ReadIdentity(_primary);
+            if (!stories.CheckSources(ref profile)) return new(LoadStatus.Invalid);
+        }
         foreach (var folder in Directory.EnumerateDirectories(root, "history-*"))
         {
             var fields = Path.GetFileName(folder).Split('-');
@@ -179,7 +196,8 @@ internal sealed class WorldHistory(string root)
         if (profile == null)
         {
             // A missing index must not turn a child's surviving work into a new profile.
-            if (Directory.EnumerateDirectories(root, "pending-*").Any() ||
+            if (Directory.Exists(Path.Combine(root, "stories")) ||
+                Directory.EnumerateDirectories(root, "pending-*").Any() ||
                 Directory.EnumerateFiles(root, "damaged-*.json").Any() ||
                 Directory.EnumerateDirectories(root, "art").Any(folder =>
                     Directory.EnumerateFileSystemEntries(folder).Any()))
@@ -191,7 +209,7 @@ internal sealed class WorldHistory(string root)
         bool indexed = false;
         foreach (var copy in Copies(profile.Value))
         {
-            var candidate = WorldStore.Read(copy.Path);
+            var candidate = Read(copy.Path);
             if (candidate.Status == LoadStatus.Unsupported) return candidate;
             if (candidate.State is not { } state || state.ProfileId != profile || state.Revision != copy.Revision)
             {
@@ -209,7 +227,10 @@ internal sealed class WorldHistory(string root)
             else Prune(primary.State.ProfileId);
             return primary;
         }
-        if (best == null) return new(LoadStatus.Invalid);
+        // A pre-import copy cannot replace a broken story. Its missing pages and
+        // later progress cannot be reconstructed by running the import again.
+        if (best == null || best.Life == null && (_hasGeneration || Directory.Exists(Path.Combine(root, "stories"))))
+            return new(LoadStatus.Invalid);
 
         string? damaged = primary.Status == LoadStatus.Invalid ? ArchivePath() : null;
         WorldStore.Publish(_primary, best, false, damaged: damaged);
@@ -227,7 +248,7 @@ internal sealed class WorldHistory(string root)
         DateOnly? date = null;
         foreach (var copy in CopiesIn(folder))
         {
-            var candidate = WorldStore.Read(copy.Path).State;
+            var candidate = Read(copy.Path).State;
             if (candidate == null || candidate.ProfileId != current.ProfileId || candidate.Revision != copy.Revision)
                 return null;
             if (copy.Day.HasValue)

@@ -109,7 +109,36 @@ internal sealed class ArtStore(string root)
     // Header identifies the exact revision and payload type, even if two files are swapped.
     private static string Header(Guid id,string kind) => $"PetsArt/1/{id:N}/{kind}";
 
-    private byte[]? Load(Guid id, string kind, int pixels)
+    // Migration requires two independent verified files. Complete a missing pair
+    // without modifying the surviving file. Never overwrite an unreadable sibling.
+    internal bool PrepareMigration(WorldSnapshot state)
+    {
+        foreach (var id in state.Catalog.Originals)
+        {
+            var bytes = Load(id, "original", Pixels, true) ?? Load(id, "reserve", Pixels, true);
+            if (bytes == null || Put(id, bytes) != WriteResult.Success) return false;
+        }
+        if (state.Draft is not { } link) return true;
+        var draft = Load(link.Id, "draft", 0, true) ?? Load(link.Id, "backup", 0, true);
+        return draft != null && DraftCodec.Decode(link.Id, draft) != null &&
+            PutPair(link.Id, draft, "draft", "backup") == WriteResult.Success;
+    }
+
+    // Do not generate previews while evaluating a recovery candidate. A sharing or
+    // permission error must block recovery, not make an older revision look newer.
+    internal bool CanRestore(WorldSnapshot state)
+    {
+        foreach (var id in state.Catalog.Originals)
+            if (Load(id, "original", Pixels, true) == null && Load(id, "reserve", Pixels, true) == null)
+                return false;
+        if (state.Draft is not { } link) return true;
+        foreach (var kind in new[] { "draft", "backup" })
+            if (Load(link.Id, kind, 0, true) is { } data && DraftCodec.Decode(link.Id, data) != null)
+                return true;
+        return false;
+    }
+
+    private byte[]? Load(Guid id, string kind, int pixels, bool strict = false)
     {
         try
         {
@@ -122,7 +151,8 @@ internal sealed class ArtStore(string root)
             if (data.Length==0 || !SHA256.HashData(data).AsSpan().SequenceEqual(expected)) return null;
             return pixels==0 || ValidPixels(data,pixels) ? data : null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or
+            EndOfStreamException or FormatException || !strict && (e is IOException or UnauthorizedAccessException))
         {
             return null;
         }

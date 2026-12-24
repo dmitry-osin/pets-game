@@ -19,6 +19,11 @@ internal static class StorageRoot
             path = arg[(key.Length + 1)..];
         }
         if (path == null) return live;
+        return ValidateTestPath(path);
+    }
+
+    internal static string? ValidateTestPath(string path)
+    {
         if (!Path.IsPathFullyQualified(path)) return null;
         try
         {
