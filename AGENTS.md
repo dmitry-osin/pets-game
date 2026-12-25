@@ -117,6 +117,25 @@ installing anything. Never claim a skipped procedure was completed.
 Use this workflow for new or changed 3D assets. For a small edit, check the
 affected properties and their dependents. Do not rebuild an unrelated model.
 
+### New models in every release
+
+- Always generate new 3D models through Hyper3D MCP. Follow the
+  [production and acceptance workflow](docs/ART.md#создание-новых-моделей).
+  Check access, permitted inputs, usage rights and the approved cost limit
+  before generation or retries. If unavailable, report the blocker and keep
+  the model pending. Do not silently substitute another generator, hand-built
+  Blender geometry or Godot primitives. Mark any prototype geometry as temporary.
+- Use Blender MCP to inspect and repair the source, optimize triangle count
+  and materials, and verify deformation and animations before integration.
+  Compare the candidate GLB in an isolated Godot scene with the existing
+  asset at gameplay scale. Record defects, fixes, before/after measurements
+  and the author's visual decision. Integrate the accepted candidate, then
+  retest in the game. Keep technical checks and final art acceptance separate.
+- Preserve existing models when adjusting their rig, morphs, materials or
+  animation. Use an author-supplied reference locally unless sharing is
+  explicitly approved. Any exception for a new model needs the author's
+  explicit decision.
+
 ### Before editing
 
 - Describe the asset's role, intended size, viewing distance, moving parts,
