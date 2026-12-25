@@ -22,6 +22,8 @@ class ReportTests(unittest.TestCase):
             path.write_text(csv, encoding='utf-8')
             groups, days = group_frames(path, data)
             self.assertEqual(days, {1: {1}, 2: {2}, 3: {3}})
+            self.assertEqual(groups['Постановки и сон'], [13000])
+            self.assertEqual(groups['Обычная игра'], [10000, 12000, 15000, 14000])
             self.assertEqual(groups['Запись'], [12000, 15000])
             self.assertEqual(groups['Переходы с записью'], [12000])
             self.assertEqual(groups['Все круги'], [12000, 15000, 14000])

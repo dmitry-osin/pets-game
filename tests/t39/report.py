@@ -8,7 +8,7 @@ import re
 from statistics import median
 
 from display import CASES, validate
-from metrics import frames, verdict
+from metrics import frames, verdict, interval_group
 
 
 def validate_run(data, log):
@@ -39,6 +39,7 @@ def group_frames(path, summary):
                 continue
             section = row['section']
             groups['Весь маршрут'].append(us)
+            groups['Постановки и сон' if interval_group(row['phase']) == 'presentation' else 'Обычная игра'].append(us)
             if section == 'first':
                 groups['Первый проход'].append(us)
             elif section.startswith('lap'):
@@ -78,6 +79,31 @@ def memory(rows, aggregate=median):
             for key in ('working', 'private', 'video_bytes')]
 
 
+def compare_albums(old, new):
+    # Identical sequence on both routes, starting with the second warm lap.
+    sessions = []
+    for folder in (old, new):
+        data = json.loads((folder / 'summary.json').read_text())
+        log = (folder / 'engine0.log').read_text(encoding='utf-8')
+        validate_run(data, log)
+        settings = json.loads((folder / 'device.cfg').read_text())
+        signature = [s for s in log.splitlines() if s.startswith(('Godot Engine', 'Vulkan ', 'T39 display '))]
+        if len(signature) != 3 or data['laps'] < 11:
+            raise ValueError('Missing display or lap evidence')
+        sessions.append((settings, signature))
+    if sessions[0] != sessions[1]:
+        raise ValueError('Different game settings or renderer')
+    for folder in (old, new):
+        laps = {f'lap{i}': [] for i in range(2, 12)}
+        with (folder / 'frames.csv').open() as stream:
+            for row in csv.DictReader(stream):
+                if row['section'] in laps and row['phase'] == 'album':
+                    laps[row['section']].append(int(row['us']))
+        if not all(laps.values()):
+            raise ValueError('Missing album interval')
+        yield frames([us for group in laps.values() for us in group])
+
+
 def tables(folder, display):
     data = json.loads((folder / 'summary.json').read_text(encoding='utf-8'))
     validate_run(data, (folder / 'engine0.log').read_text(encoding='utf-8'))
@@ -97,7 +123,7 @@ def tables(folder, display):
     yield ''
     yield line('Участок', 'Интервалы', 'Средний FPS', 'Медиана, мс', 'p99, мс', 'Максимум, мс', '> 33,33 мс')
     yield line(*(['---']*7))
-    for label in ('Весь маршрут', 'Первый проход', 'Все круги', *(f'День {d}' for d in sorted(days)),
+    for label in ('Весь маршрут', 'Обычная игра', 'Постановки и сон', 'Первый проход', 'Все круги', *(f'День {d}' for d in sorted(days)),
                   'Между кругами', 'Вечера и сон', 'Запись', 'Без записи', 'Переходы с записью'):
         if not groups[label]:
             yield line(label, 0, '—', '—', '—', '—', '—')
@@ -140,8 +166,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--display', type=Path, help='results.json for all seven modes')
+    parser.add_argument('--compare', type=Path, help='Full 0.2 measurement with matching display settings')
     options = parser.parse_args()
     try:
         print('\n'.join(tables(options.folder, options.display)))
+        if options.compare:
+            for stats in compare_albums(options.compare, options.folder):
+                print('album 2..11', stats)
     except (OSError, KeyError, ValueError, TypeError) as error:
         parser.exit(1, f'Invalid T39 data: {error}\n')

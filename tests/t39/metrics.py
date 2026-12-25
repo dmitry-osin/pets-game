@@ -3,6 +3,20 @@ from math import ceil
 from statistics import median
 
 
+def interval_group(phase):
+    return 'presentation' if phase in ('intro', 'egg', 'hatch', 'naming', 'sleep', 'waking') else 'play'
+
+
+def verify_egg(state, previous):
+    if state.get('Version') != 23 or not state.get('ProfileId'):
+        return False
+    life = state['Life']
+    if life['Phase'] not in (0, 1) or life['Egg']['Steps'] != 0 or life['Story']['Generation'] != 1:
+        return False
+    return previous is None or (state['ProfileId'] == previous['ProfileId'] and
+        all(life[k] == previous['Life'][k] for k in ('Story','Egg','Color','Preferences')))
+
+
 def nearest_sample(samples, event):
     def offset(row):
         return int(row['epoch_ms']) - int(event['epoch_ms'])

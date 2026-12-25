@@ -23,7 +23,7 @@ internal sealed class StoryStore
     private readonly string _folder;
     private readonly ArtStore _art;
 
-    private StoryStore(string root)
+    internal StoryStore(string root)
     {
         _folder = Path.Combine(root, "stories");
         _art = new(root);

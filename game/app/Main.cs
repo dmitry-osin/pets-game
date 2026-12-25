@@ -26,7 +26,7 @@ public partial class Main : Node3D
         var live = DisplayServer.GetName() == "headless" ? null : ProjectSettings.GlobalizePath("user://");
         _root = GetTree().CurrentScene == this
             ? StorageRoot.Resolve(live, OS.GetCmdlineArgs(), OS.GetCmdlineUserArgs()) : null;
-        if (_root != null) _opened = WorldStore.Open(Path.Combine(_root, "world"));
+        if (_root != null) _opened = WorldStore.OpenProfile(_root, live);
         if (_opened.Store != null)
         {
             _settings.Load(_root!, _opened.State);

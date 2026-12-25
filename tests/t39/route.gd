@@ -36,7 +36,8 @@ func _ready() -> void:
         tree.quit(2)
         return
     folder = args[0].trim_prefix("--pets-test-root=")
-    if not FileAccess.file_exists(folder.path_join(".pets-test")) or FileAccess.file_exists(folder.path_join("world/world.json")):
+    # Main._enter_tree has already committed the egg. The runner checks freshness before launch.
+    if not FileAccess.file_exists(folder.path_join(".pets-test")) or not FileAccess.file_exists(folder.path_join(".pets-v23")):
         tree.quit(2)
         return
     frames_file = FileAccess.open(folder.path_join("frames.csv"), FileAccess.WRITE)
@@ -64,6 +65,9 @@ func _ready() -> void:
 func check_display() -> void:
     await require(root.size == Vector2i(1280,800) and root.get_texture().get_size() == Vector2(2560,1600), "resolution")
     await require(Engine.max_fps == 60 and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED, "timing")
+    await require(world.Detail==2 and main.get_node("Nest").Phase==0, "shadows and initial egg")
+    print("T39 shadows=", world.Detail, " blur=", camera.get("_blur"))
+    await require(camera.get("_blur")==true, "blur")
 
 func first_draw() -> void:
     print("T39 first draw ms ", Time.get_ticks_msec())
@@ -105,7 +109,8 @@ func sample() -> void:
             print("T39 pipelines ",phase," ms=",now/1000," frame_us=",now-last if last else 0," totals=",counts)
             pipelines = counts
     var t: float = world.ActiveSeconds
-    active += maxf(0, t - prior)
+    if phase not in ["intro","egg","hatch","naming","sleep","waking"]:
+        active += maxf(0, t - prior)
     prior = t
     var saving: bool = saves.Writing
     if last:
@@ -123,6 +128,7 @@ func ticks(count: int) -> void:
 func until(test: Callable, label: String, limit := 420) -> void:
     for i in limit:
         if test.call(): return
+        if mode=="rehearse" and saves.Writing: OS.delay_msec(3)
         await tree.process_frame
     await require(false, label)
 
@@ -328,6 +334,8 @@ func navigate() -> void:
     await require(route.Page(1) > 0, "continue")
     await ticks(7)
     await require(route.Page(-1) > 0, "reverse")
+    await arrive(6)
+    await require(route.Page(1) > 0, "bedroom after grove")
     await arrive(0)
     phase = "house"
     house.OpenHome()
@@ -335,7 +343,7 @@ func navigate() -> void:
     click(house.RoomPoint(1))
     await arrive(1)
     phase = "fast"
-    for i in 7:
+    for i in 8:
         await require(route.Page(-1) > 0, "fast lap")
     await require(route.InTransit, "fast lap started")
     await arrive(1)
@@ -345,9 +353,9 @@ func circuit() -> void:
     section = "lap" + str(laps+1)
     for direction in [1,-1]:
         phase = "forward" if direction == 1 else "back"
-        for i in 7:
+        for i in 8:
             var spring: bool = !route.AtSpring and route.Current==(3 if direction==1 else 4)
-            var target: int = route.Current if spring else posmod(route.Current + direction,6)
+            var target: int = route.Current if spring else posmod(route.Current + direction,7)
             await require(route.Page(direction) > 0, "page")
             await arrive(target)
             await require(route.AtSpring==spring, "spring page")
@@ -381,10 +389,12 @@ func evening() -> void:
     await ticks(32)
     await tuck_in()
     await until(func(): return world.ActiveSeconds < 60, "sunrise", 950)
+    phase = "waking"
     await ticks(225)
     await durable(5)
     days += 1
     await until(func(): return saved().get("DaysLived",0) == days, "morning save")
+    await require(saved().Pet.Day==days+1 and saved().Life.Phase==4, "one morning per night")
     mark("morning" + str(days))
     await travel(5)
 
@@ -425,9 +435,39 @@ func tuck_in() -> void:
     move(Vector2(160,700))
     await until(func(): return room.get_node("Night").Seconds > 0, "tuck")
 
-func run_route() -> void:
-    await until(func(): return world.ActiveSeconds > .1, "greeting", 1800)
+func birth() -> void:
+    var nest := main.get_node("Nest")
+    await require(nest.Phase==0 and route.Current==6, "first flight")
+    await until(func(): return nest.Phase==1 and not saves.Writing, "intro", 2000)
+    phase = "egg"
+    await ticks(100)
+    for i in 3:
+        var p: Vector2 = nest.EggPoint
+        var stroke := root.get_visible_rect().size.y*.05
+        button(p,true)
+        move(p+Vector2.RIGHT*stroke,true)
+        move(p-Vector2.RIGHT*stroke,true)
+        button(p,false)
+        await ticks(28)
+        await until(func(): return nest.Steps==i+1 and not saves.Writing, "stroke "+str(i+1))
+    phase = "hatch"
+    await until(func(): return nest.Phase==3 and not saves.Writing, "hatch", 900)
+    phase = "naming"
+    await ticks(25)
+    click(nest.Point(1))
+    await ticks(55)
+    click(nest.Point(4))
+    await until(func(): return nest.Phase==4 and world.ActiveSeconds>.1 and not saves.Writing, "morning")
+    await require(saved().Life.Name==1 and saved().Pet.Day==1, "first name")
     mark("intro_end")
+    phase = "grove"
+    await ticks(90)
+    hud("Previous")
+    await arrive(5)
+    await ticks(50)
+
+func run_route() -> void:
+    await birth()
     await garden()
     if mode != "smoke":
         await draw()

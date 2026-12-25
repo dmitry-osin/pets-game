@@ -2,6 +2,7 @@ using Pets.Checks;
 
 var checks = new (string Group, Action Run)[]
 {
+    ("03-11", GenerationTests.ReleaseProfile),
     ("03-10", Resume03Tests.Boundaries),
     ("03-10", Resume03Tests.Interruptions),
     ("03-09", NarrationTests.Modes),

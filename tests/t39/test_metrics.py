@@ -7,6 +7,20 @@ from run import finish_route
 
 
 class Measurements(unittest.TestCase):
+    def test_only_play_counts_towards_live_budget(self):
+        from metrics import interval_group, verify_egg
+        for phase in ('intro','egg','hatch','naming','sleep','waking'):
+            self.assertEqual(interval_group(phase), 'presentation')
+        for phase in ('forward','fireflies','bed','rest','album'):
+            self.assertEqual(interval_group(phase), 'play')
+        egg = dict(Version=23, ProfileId='id', Life=dict(Phase=0, Egg=dict(Steps=0),
+                   Story=dict(Generation=1), Color=1, Preferences=dict(Toy=0)))
+        self.assertTrue(verify_egg(egg, None))
+        self.assertTrue(verify_egg(dict(egg, Life=dict(egg['Life'],Phase=1)), egg))
+        self.assertFalse(verify_egg(dict(egg, ProfileId='other'), egg))
+        self.assertFalse(verify_egg(dict(egg, Life=dict(egg['Life'], Color=2)), egg))
+        self.assertFalse(verify_egg(dict(Version=22), None))
+
     def test_missing_frame_log_rejects_success(self):
         with TemporaryDirectory() as root:
             self.assertFalse(finish_route(Path(root), 'full', True))

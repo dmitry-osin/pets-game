@@ -16,26 +16,37 @@ internal sealed class CloseForeground
 
     // Prime the basket burst, partly empty gauge and map highlight without
     // selecting an item or changing the saved garden. Removed after one draw.
-    private static Node3D GardenEffects(Meadow meadow)
+    private static Node3D GardenEffects(LocationView place)
     {
         var samples = new Node3D { Scale = Vector3.One * .001f };
         var glow = new FruitGlow();
         glow.Draw(0, Vector3.Zero, null, Basis.Identity, false);
         samples.AddChild(new MeshInstance3D
         {
-            Mesh = glow.Mesh, MaterialOverride = meadow.GetNode<MeshInstance3D>("Basket/Glow").MaterialOverride,
+            Mesh = glow.Mesh, MaterialOverride = place.GetNode<MeshInstance3D>("Basket/Glow").MaterialOverride,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
-        var gauge = meadow.Stage.Spring.Can.GetNode<MeshInstance3D>("Model/Drop0");
+        var gauge = place.Stage.Spring.Can.GetNode<MeshInstance3D>("Model/Drop0");
         samples.AddChild(new MeshInstance3D
         {
             Mesh = gauge.Mesh, MaterialOverride = gauge.MaterialOverride, Transparency = .82f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         var arc = new Node2D();
-        arc.Draw += () => arc.DrawArc(Vector2.One, 1, 0, Mathf.Pi, 6, new Color(1,1,1,.005f), 1, true);
+        arc.Draw += () =>
+        {
+            var faint = new Color(1,1,1,.005f);
+            arc.DrawArc(Vector2.One, 1, 0, Mathf.Pi, 6, faint, 1, true);
+            // The first name card uses a rounded canvas panel after the hatch.
+            if (place is GroveView)
+            {
+                var panel = new StyleBoxFlat { BgColor = faint };
+                panel.SetCornerRadiusAll(2);
+                arc.DrawStyleBox(panel, new Rect2(0, 0, 6, 6));
+            }
+        };
         samples.AddChild(arc);
-        meadow.AddChild(samples);
+        place.AddChild(samples);
         return samples;
     }
 
@@ -48,7 +59,7 @@ internal sealed class CloseForeground
 
         const float initialFade = 0.005f;
         var prepared = new List<MeshInstance3D>();
-        var effects = meadow is Meadow field ? GardenEffects(field) : null;
+        var effects = meadow is Meadow or GroveView ? GardenEffects(meadow) : null;
         string[] groups = ["PlayArea/Obstacles", "Basket", "Cup", "Ball", "Visitors",
             "Background", "Scenery", "House", "Foliage"];
         foreach (var group in groups)

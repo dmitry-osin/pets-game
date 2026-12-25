@@ -279,6 +279,33 @@ class RunnerTests(unittest.TestCase):
                 self.assertNotEqual((dst / 'world' / name).read_bytes(),
                                     (src / 'world' / name).read_bytes())
 
+    def test_rehearsal_keeps_generation_format(self):
+        with tempfile.TemporaryDirectory() as location:
+            src, dst = (new_world(k, Path(location)) for k in ('t39', 'rescueart49'))
+            (src / '.pets-v23').touch()
+            (src / 'world').mkdir()
+            for name in ('world.json', 'previous-1.json'):
+                (src / 'world' / name).write_text('{"Version":23,"Revision":3}')
+            corrupt(src, dst, daily=True)
+            self.assertTrue((dst / '.pets-v23').is_file())
+            self.assertEqual((dst / 'expected.txt').read_text(), '3')
+            with self.assertRaises(ValueError):
+                read_world(src)
+
+    def test_only_empty_export_snapshots_allowed(self):
+        import os
+        from review03 import unused
+        if os.name != 'nt':
+            self.skipTest('Windows review build')
+        with tempfile.TemporaryDirectory() as location:
+            profile = Path(location) / 'Review'
+            self.assertTrue(unused(profile))
+            snapshots = profile / 'objectdb_snapshots'
+            snapshots.mkdir(parents=True)
+            self.assertTrue(unused(profile))
+            (profile / 'world').mkdir()
+            self.assertFalse(unused(profile))
+
     def test_refuse_instrumented_release(self):
         with tempfile.TemporaryDirectory() as location:
             release = Path(location)

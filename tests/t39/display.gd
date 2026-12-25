@@ -208,9 +208,12 @@ func timing_route() -> void:
     var night := world.get_node("Layout/Bedroom/Night")
     await until(func(): return night.Seconds >= 8, "night", 900)
     measured["night_ms"] = (Time.get_ticks_usec()-night_start)/1000.0
+    phase = "waking"
     await until(func(): return saved().get("DaysLived",0) == 1, "day saved")
+    await ticks(225)
+    await until(func(): return saved().get("Life",{}).get("Phase",-1)==4, "awake")
     var state := saved()
-    await require(not state.Ate and not state.Drank, "daily reset")
+    await require(state.Pet.Day==2 and not state.Ate and not state.Drank, "daily reset")
     days = 1
     measured["days"] = days
     await travel(5)
@@ -221,9 +224,7 @@ func button(at: Vector2, down: bool) -> void:
     super.button(at,down)
 
 func run_route() -> void:
-    await ticks(85)
-    click(root.get_visible_rect().size * Vector2(.3,.4))
-    await until(func(): return world.ActiveSeconds > .1, "greeting")
+    await birth()
     await ticks(70)
     await pointer_samples()
     if Engine.max_fps != 60:

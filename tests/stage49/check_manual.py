@@ -5,17 +5,18 @@ from pathlib import Path
 import re
 import subprocess
 
-from fixtures import read_world
+from fixtures import load
 from run import new_world
 
 
 def check(build):
-    if not re.fullmatch('Pets-0[.]2-Review-[a-zA-Z0-9][a-zA-Z0-9-]{0,47}', build.name):
+    if not re.fullmatch('Pets-0[.]3-Review-[a-zA-Z0-9][a-zA-Z0-9-]{0,47}', build.name):
         raise ValueError('Expected the original manual build folder name')
     profile = Path(os.environ['APPDATA']) / build.name
     if (build / 'override.cfg').exists() or (profile / 'world').exists():
         raise ValueError('Expected a clean manual release before its first play session')
     root = new_world('review')
+    (root / '.pets-v23').touch()
     print('Disposable world:', root, flush=True)
     log = profile / 'logs/godot.log'
     for attempt in (1, 2):
@@ -28,12 +29,15 @@ def check(build):
         text = log.read_text(encoding='utf-8-sig')
         if 'PETS_READY' not in text or any(s in text for s in ('ERROR:', 'WARNING:', 'Exception')):
             raise RuntimeError(f'Check {log}')
-        saved = read_world(root)
+        saved = load(root / 'world/world.json')
+        if saved['Version'] != 23 or saved['Life']['Egg']['Steps'] != 0:
+            raise RuntimeError('Expected an intact 0.3 egg')
         if (profile / 'world').exists():
             raise RuntimeError('Manual profile unexpectedly contains a world')
         if attempt == 1:
             first = saved
-        elif saved['ProfileId'] != first['ProfileId'] or saved['Revision'] < first['Revision']:
+        elif saved['ProfileId'] != first['ProfileId'] or saved['Revision'] < first['Revision'] or any(
+                saved['Life'][k] != first['Life'][k] for k in ('Egg', 'Color', 'Preferences')):
             raise RuntimeError('Failed to reopen the test world')
         print('OK', attempt, 'version', saved['Version'], 'revision', saved['Revision'])
     print('Ready for first play:', profile)

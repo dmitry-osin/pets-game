@@ -55,6 +55,28 @@ internal static class GenerationTests
         public void Dispose() => Directory.Delete(Parent, true);
     }
 
+    public static void ReleaseProfile()
+    {
+        using var box = new Sandbox();
+        File.Delete(box.Flag);
+        File.Delete(Path.Combine(box.Parent,".pets-test"));
+        using (var empty = WorldStore.OpenProfile(box.Parent, box.Parent).Store)
+            Check(empty?.CanCreateEgg == true, "Ordinary release starts with an egg");
+        var old = box.Seed();
+        var bytes = File.ReadAllBytes(box.Main);
+        var migrated = WorldStore.OpenProfile(box.Parent, box.Parent);
+        using (migrated.Store)
+        {
+            Check(migrated.State is { Version:23, Pet.Day:7 } state && state.ProfileId==old.ProfileId &&
+                state.Catalog==old.Catalog && migrated.Draft!=null, "Live profile upgrade");
+            Check(Directory.GetFiles(Path.Combine(box.Root,"stories"), "source-*.json")
+                .Any(path => File.ReadAllBytes(path).SequenceEqual(bytes)), "Original preserved");
+        }
+        var reopened = WorldStore.OpenProfile(box.Parent, box.Parent);
+        using (reopened.Store)
+            Check(reopened.State==migrated.State, "Only migrate once");
+    }
+
     public static void ReferenceWorld()
     {
         using var box = new Sandbox();

@@ -14,11 +14,11 @@ class ManualRelease(unittest.TestCase):
             project = root / 'project.godot'
             project.write_bytes(original)
             profile = prepare.isolate(project, 'abc1234', root)
-            self.assertEqual(profile.name, 'Pets-0.2-Review-abc1234')
+            self.assertEqual(profile.name, 'Pets-0.3-Review-abc1234')
             self.assertFalse(profile.exists())
             text = project.read_text(encoding='utf-8')
             self.assertIn('config/use_custom_user_dir=true', text)
-            self.assertIn('config/custom_user_dir_name="Pets-0.2-Review-abc1234"', text)
+            self.assertIn('config/custom_user_dir_name="Pets-0.3-Review-abc1234"', text)
             self.assertEqual(original, source.read_bytes())
             with self.assertRaises(ValueError):
                 prepare.isolate(project, 'different', root)
@@ -27,9 +27,9 @@ class ManualRelease(unittest.TestCase):
         with TemporaryDirectory() as temp:
             root = Path(temp)
             project = root / 'project.godot'
-            original = '[application]\nconfig/version="0.2"\n'
+            original = '[application]\nconfig/version="0.3"\n'
             project.write_text(original)
-            (root / 'Pets-0.2-Review-existing').mkdir()
+            (root / 'Pets-0.3-Review-existing').mkdir()
             for name in ('existing', '', '../../live', 'x/y', 'x"'):
                 with self.assertRaises(ValueError):
                     prepare.isolate(project, name, root)

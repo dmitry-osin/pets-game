@@ -32,9 +32,14 @@ internal sealed class WorldStore : IDisposable
         _published = state;
     }
 
+    // Only the ordinary user directory enables generations without a test marker.
+    internal static OpenResult OpenProfile(string profile, string? live) =>
+        OpenWithCheckpoint(Path.Combine(profile, "world"), null, profile == live);
+
     internal static OpenResult Open(string root) => OpenWithCheckpoint(root, null);
 
-    internal static OpenResult OpenWithCheckpoint(string root, Action<WriteStage,string>? importCheckpoint)
+    internal static OpenResult OpenWithCheckpoint(string root, Action<WriteStage,string>? importCheckpoint,
+        bool live = false)
     {
         WorldLease? lease = null;
         try
@@ -44,7 +49,7 @@ internal sealed class WorldStore : IDisposable
             if (lease == null) return new(LoadStatus.Locked);
 
             var primary = Path.Combine(root, FileName);
-            var stories = StoryStore.ForTest(root);
+            var stories = live ? new StoryStore(root) : StoryStore.ForTest(root);
             var history = new WorldHistory(root, stories);
             var result = history.Recover();
             if (result.Status is not (LoadStatus.Empty or LoadStatus.Success)) return result;

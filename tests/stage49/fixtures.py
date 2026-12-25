@@ -9,11 +9,11 @@ def load(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
-def read_world(root):
+def read_world(root, version=22):
     if not (root / '.pets-test').is_file():
         raise ValueError('Missing test marker')
     world = load(root / 'world/world.json')
-    if world['Version'] != 22:
+    if world['Version'] != version:
         raise ValueError('Review fixtures for this save version')
     return world
 
@@ -28,9 +28,12 @@ def fingerprints(root):
 
 
 def corrupt(source, target, all_copies=False, daily=False):
-    read_world(source)
+    generations = daily and (source / '.pets-v23').is_file()
+    read_world(source, 23 if generations else 22)
     if not (target / '.pets-test').is_file():
         raise ValueError('Missing destination marker')
+    if generations:
+        (target / '.pets-v23').touch()
     shutil.copytree(source / 'world', target / 'world')
     intact = []
     for path in saves(target):
@@ -168,7 +171,7 @@ def reward_copy(root, source, name):
     life = state['Life']
     toy = {'rainbow03': 1, 'floral03': 2, 'stars03': 3}.get(name)
     count = 9 if toy else dict(roomgift03=5, ballgift03=2, boxes03=8, direct03=9, use03=9, place03=10, limit03=24).get(name, 0)
-    archive = {'book03': 10, 'visit03': 10, 'crown03': 1000, 'buds8': 8, 'buds9': 9, 'buds16': 16, 'buds17': 17}
+    archive = {'book03': 10, 'visit03': 10, 'crown03': 1000, 'load03': 1000, 'buds8': 8, 'buds9': 9, 'buds16': 16, 'buds17': 17}
     count = archive.get(name, count)
     life['Story']['Generation'] = count+1
     life['NextGeneration'] = count+2
@@ -216,7 +219,7 @@ def reward_copy(root, source, name):
                 (pages / (key+ext)).write_bytes(raw)
             for ext in ('.ending', '.backup'):
                 (pages / (stem+ext)).write_bytes(encoded)
-    if name == 'limit03':
+    if name in ('limit03', 'load03'):
         for spot in [*range(16), *range(20, 28)]:
             kind = dict(Item=7, Owner=0) if spot < 20 else dict(Item=0, Owner=spot-19)
             places.append(dict(Spot=spot, Kind=kind, Switched=False))
@@ -224,6 +227,9 @@ def reward_copy(root, source, name):
                            Wear=dict(Ball=1 if count else 0, Quilt=count>=4, Rug=False, Lamp=False))
     if name in archive:
         life.update(Phase=4, Change=None)
+    if name == 'orbitload03':
+        life['Phase'] = 11
+        life['Change']['FirstFlight'] = str(uuid.UUID(int=0))
     if name == 'next03':
         state['Cup'].update(Portions=1, Position=None, AtSink=False)
         state['Garden']['First'] = state['Garden']['Second'].copy()
@@ -312,7 +318,7 @@ def prepare(root, fixture, seed, rehearsal):
             shutil.copyfile(original / 'world/art' / filename, root / 'world/art' / filename)
         path.write_text(json.dumps(state), encoding='utf-8')
         return
-    if fixture in ('book03', 'visit03', 'crown03', 'buds8', 'buds9', 'buds16', 'buds17', 'rainbow03', 'floral03', 'stars03', 'boxes03', 'grant03', 'direct03', 'use03', 'portrait03', 'keep03', 'place03', 'limit03'):
+    if fixture in ('load03', 'orbitload03', 'book03', 'visit03', 'crown03', 'buds8', 'buds9', 'buds16', 'buds17', 'rainbow03', 'floral03', 'stars03', 'boxes03', 'grant03', 'direct03', 'use03', 'portrait03', 'keep03', 'place03', 'limit03'):
         reward_copy(root, seed('morning03'), fixture)
         return
     if fixture in ('branch03', 'picture03', 'flight03', 'dew03', 'star03', 'shell03', 'dewcut03', 'starcut03',

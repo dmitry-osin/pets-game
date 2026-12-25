@@ -17,11 +17,11 @@ WINDOWS_SHA256 = 'd5d52e21721b9e49ad3ce770e65fe28b280daebc5b13c8cd29f396d522c0d6
 def isolate(project, tag, appdata):
     if not re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9-]{0,47}', tag):
         raise ValueError('Use a short alphanumeric review tag, optionally with hyphens')
-    profile = appdata / ('Pets-0.2-Review-' + tag)
+    profile = appdata / ('Pets-0.3-Review-' + tag)
     if os.path.lexists(profile):
         raise ValueError('Review profile already exists. Use a fresh tag for a new build.')
     text = project.read_text(encoding='utf-8')
-    if (text.count('[application]') != 1 or 'config/version="0.2"' not in text
+    if (text.count('[application]') != 1 or 'config/version="0.3"' not in text
             or 'custom_user_dir' in text):
         raise ValueError('Review project version and user directory settings')
     settings = ('[application]\n\nconfig/use_custom_user_dir=true\n'

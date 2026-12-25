@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import time
 
-from metrics import frames, verdict, nearest_sample
+from metrics import frames, verdict, nearest_sample, interval_group, verify_egg
 
 HERE = Path(__file__).resolve().parent
 
@@ -42,7 +42,7 @@ def report(folder, mode, ok):
             us = int(row['us'])
             if us <= 0:
                 continue
-            for key in ['total', row['section'], row['phase']]:
+            for key in {'total', row['section'], row['phase'], interval_group(row['phase'])}:
                 data.setdefault(key, []).append(us)
             if us > 33330:
                 slow.append(row)
@@ -114,6 +114,7 @@ def launch(release, mode, case=None, *, fresh_profile=False):
     folder = Path(tempfile.mkdtemp(prefix='Pets-test-t39-')).resolve()
     print(folder, flush=True)
     (folder / '.pets-test').touch(exist_ok=False)
+    (folder / '.pets-v23').touch(exist_ok=False)
     game = folder / 'copy'
     shutil.copytree(release, game)
     configure(folder, mode, case, fresh_profile=fresh_profile)
@@ -129,11 +130,14 @@ def launch(release, mode, case=None, *, fresh_profile=False):
         args += ['--quit-after', '300']
     with (game / 'Pets.pck').open('rb') as pck:
         (folder / 'pck.sha256').write_text(hashlib.file_digest(pck, 'sha256').hexdigest())
+    previous = None
+    if (folder / 'world').exists():
+        raise RuntimeError('Expected an unused world before launch')
     for attempt in range(2 if mode == 'startup' else 1):
         log = folder / f'engine{attempt}.log'
         command = args + ['--log-file', log, '--', '--pets-test-root=' + str(folder)]
-        timeout = {'startup': 60, 'rehearse': 150, 'smoke': 75, 'full': 3900,
-                   'display': 240 if case and case.fps != 60 else 90}[mode]
+        timeout = {'startup': 60, 'rehearse': 180, 'smoke': 120, 'full': 3900,
+                   'display': 300 if case and case.fps != 60 else 120}[mode]
         with (folder / 'memory.csv').open('w', newline='') as stream:
             writer = csv.writer(stream)
             writer.writerow(['epoch_ms', 'working', 'private', 'peak'])
@@ -158,9 +162,7 @@ def launch(release, mode, case=None, *, fresh_profile=False):
         ok = process.returncode == 0 and not errors and 'PETS_READY' in text
         if mode == 'startup':
             state = json.loads((folder / 'world/world.json').read_text(encoding='utf-8-sig'))
-            ok = ok and state['Version'] == 22
-            if attempt and state != previous:
-                ok = False
+            ok = ok and verify_egg(state, previous)
             previous = state
             print('startup', attempt + 1, 'version', state['Version'], 'revision', state['Revision'])
         else:
