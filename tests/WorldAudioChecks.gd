@@ -18,7 +18,10 @@ func title_sample() -> void:
     recording.format = AudioStreamWAV.FORMAT_16_BITS
     AudioServer.add_bus_effect(0,recording)
     await sample("start","Start",40)
-    check(layers.get_node("Crickets").volume_linear>.2,"saved evening on title")
+    if FileAccess.file_exists(folder.path_join(".first-active")):
+        check(layers.get_node("Crickets").volume_linear<.2,"saved morning on title")
+    else:
+        check(layers.get_node("Crickets").volume_linear>.2,"saved evening on title")
     detach()
 
 func detach() -> void:
@@ -246,7 +249,7 @@ func cycle() -> void:
     for phase in ["morning","day","evening"]:
         if phase=="day": current_scene._process(183)
         if phase=="evening": current_scene._process(435)
-        for place in 6:
+        for place in (7 if folder.contains("-active03-") else 6):
             await map_to(place)
             await sample(phase+str(place),"Location",80)
             if place==1 and phase=="morning":

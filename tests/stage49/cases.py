@@ -167,6 +167,30 @@ register('stage49/Mornings', 'mornings49', 2)
 register('Foliage', 'plants07', window=True)
 register('stage49/NaturalVisitor', 'visitors07')
 register('Partner', 'partner07')
+
+# Keep the original suite reproducible, including pause03 (stage 03 of 0.2).
+LEGACY = frozenset(name for name, case in CASES.items() if case.script not in ('Story','Succession'))
+# Repeat transferable 0.2 scenarios from the first morning after naming.
+ACTIVE = frozenset(name + '-active03' for name in (
+    'holdpet49 loupe49 ballhand49 ballfly49 stroke49 care49 draw49 levels49 '
+    'bed32 tuck32 half50 art37 frame41 paint36 sun36 drag24 pick26 burst27 '
+    'pond28 edge23 cycle44 voices44 sound44 sleep44 '
+    'look28 compact28 wide28 potcan49 treecan49 window44').split())
+for name in sorted(ACTIVE):
+    original = CASES[name.removesuffix('-active03')]
+    register(original.script, name, original.runs, fixture='active03', window=original.window)
+register('stage49/Focus', 'focus03', fixture='body03', window=True)
+for age in ('body03', 'six03', 'spring03', 'ready03'):
+    register('Pond', 'look28-' + age, fixture=age)
+    if age != 'body03':
+        register('Bed', 'half50-active03-' + age, 2, fixture='active03-' + age)
+register('Resume', 'resume03', 4, fixture='grant03')
+register('Lifecycle', 'loop03', 3, fixture='birth03')
+register('Lifecycle', 'likes03', 2, fixture='likes03')
+register('Lifecycle', 'migrate03', 2, fixture='import03')
+register('Lifecycle', 'repeat03', 4, fixture='boxes03')
+for name in ('old03', 'small03', 'large03'):
+    register('stage49/Trip', name, 2, fixture=name)
 for name in ('ring03', 'dry03', 'map03', 'oldtrip03'):
     register('Route03', name, fixture=name)
 register('Birth', 'egg03 houseflight03 gardenflight03 treeflight03 closeflight03 name03', 2, fixture='birth03')

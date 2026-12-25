@@ -11,8 +11,20 @@ func check_copy(house: Node, id: String, label: String) -> void:
 func exercise(previous: Dictionary) -> void:
     suite = "49/MutedTrip"
     check(AudioServer.is_bus_mute(0),"muted")
-    if !previous.is_empty():
-        check(previous.DaysLived==1 and previous.Pictures.Bedroom==previous.Catalog.Originals[0] and previous.Garden.Second.Kind==1 and previous.Can.Portions==3,"morning save")
+    var active := previous.has("Life")
+    var start := 6 if folder.contains("-old03-") else 9 if folder.contains("-large03-") else 0
+    if active:
+        check(previous.Version==23 and previous.Life.Phase==4,"active generation")
+        if DisplayServer.get_name()!="headless":
+            root.mode = Window.MODE_WINDOWED
+            await frames(4)
+            var size := Vector2i(1024,640) if start==0 else Vector2i(1600,900) if start==9 else Vector2i(1280,800)
+            root.size = size
+            await frames(24)
+            print("trip day=",previous.Pet.Day," size=",root.size)
+            check(root.size==size,"requested window size")
+    if !previous.is_empty() and (!active or previous.DaysLived!=start):
+        check(previous.DaysLived==start+1 and previous.Pictures.Bedroom==previous.Catalog.Originals[0] and previous.Garden.Second.Kind==1 and previous.Can.Portions==3,"morning save")
         return
     move(Vector2(155, 700))
     meadow = world.get_node("Meadow")
@@ -26,9 +38,9 @@ func exercise(previous: Dictionary) -> void:
     await frames(75)
     for k in 2:
         for direction in [1, -1]:
-            for i in 7:
+            for i in (8 if active else 7):
                 var spring: bool = !route.AtSpring and route.Current==(3 if direction==1 else 4)
-                var dest = route.Current if spring else posmod(route.Current+direction, 6)
+                var dest = route.Current if spring else posmod(route.Current+direction, 7 if active else 6)
                 press("Next" if direction==1 else "Previous")
                 await travel(dest)
                 check(route.AtSpring==spring,"one stop per arrow")
@@ -85,6 +97,6 @@ func exercise(previous: Dictionary) -> void:
     for i in 200:
         OS.delay_msec(8)
         await process_frame
-        if read_save().get("DaysLived", 0)==1: break
-    check(read_save().get("DaysLived", 0)==1,"next day")
+        if read_save().get("DaysLived", 0)==start+1: break
+    check(read_save().get("DaysLived", 0)==start+1,"next day")
     check(AudioServer.is_bus_mute(0),"still muted")

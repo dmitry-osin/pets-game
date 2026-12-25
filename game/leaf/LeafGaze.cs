@@ -141,6 +141,9 @@ public partial class LeafGaze : Node
         if (BasketAim == null && FruitAim == null && BallTarget == null)
         {
             var glance = GardenTarget is Vector3 plant ? Track(plant) : Curiosity;
+            // From the near bank the same jump subtends a smaller vertical angle.
+            if (FrogRise is float arc && glance.Y > 0)
+                glance.Y = Mathf.Max(glance.Y, .9f * arc);
             aim += (HomeGlance != Vector2.Zero ? HomeGlance : glance) * (1 - interest);
         }
         aim.X += Glance * (1 - interest);

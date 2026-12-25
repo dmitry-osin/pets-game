@@ -191,11 +191,67 @@ class RunnerTests(unittest.TestCase):
         for log in ('', 'failures=01', 'PETS_READY', 'PASSIVE'):
             self.assertFalse(passed(0, log))
 
+    def test_route_requires_each_recorded_event_once_in_order(self):
+        from lifecycle import check_frames
+        expected = [[18, 1], [20, 1]]
+        frames = [dict(Action=18, Day=1), dict(Action=20, Day=1)]
+        check_frames(frames, expected)
+        for actual in [frames[::-1], frames[1:], frames*2, [frames[0], dict(Action=20, Day=2)]]:
+            with self.assertRaises(ValueError):
+                check_frames(actual, expected)
+
+    def test_bad_book_does_not_skip_the_rest_of_the_suite(self):
+        import run
+        from unittest.mock import patch
+        selected = {name: CASES[name] for name in ('loop03', 'migrate03')}
+        with patch.object(run, 'CASES', selected), patch.object(run.Runner, 'run',
+                side_effect=[ValueError('bad book'), None]) as driver, patch('builtins.print'), \
+                patch('sys.argv', ['run.py', '--godot', 'test', '--suite', '--rehearsal', 'test']), \
+                patch('sys.stderr'):
+            with self.assertRaises(SystemExit) as result:
+                run.main()
+            self.assertEqual(result.exception.code, 1)
+            self.assertEqual([call.args[0].name for call in driver.call_args_list], list(selected))
+
+    def test_legacy_suite_is_separate_from_active_generation(self):
+        import cases
+        self.assertTrue({'pause03', 'trip49', 'intro49', 'focus49', 'skip01'} <= cases.LEGACY)
+        self.assertTrue(cases.LEGACY.isdisjoint({'focus03','resume03','next03','book03','morning03'}))
+        self.assertIn('--max-fps', command(CASES['focus03'], Path('logs'), 1, True))
+
+    def test_active_cases_repeat_existing_drivers(self):
+        import cases
+        self.assertTrue(cases.ACTIVE.isdisjoint(cases.LEGACY))
+        for name in ('holdpet49', 'ballfly49', 'art37', 'cycle44', 'sound44', 'compact28'):
+            copy = CASES[name+'-active03']
+            self.assertIn(copy.name, cases.ACTIVE)
+            original = CASES[name]
+            self.assertEqual((copy.script, copy.runs, copy.window, copy.fixture),
+                             (original.script, original.runs, original.window, 'active03'))
+
     def test_catalog(self):
         for case in CASES.values():
             self.assertTrue(script_for(case).is_file(), case)
         self.assertEqual(CASES['trip49'].runs, 2)
         self.assertEqual(CASES['apple19'].runs, 3)
+
+    def test_known_preferences_only_change_fixture_egg(self):
+        import json
+        from fixtures import load, prepare
+        with tempfile.TemporaryDirectory() as location:
+            src = new_world('egg03', location)
+            (src / '.pets-v23').touch()
+            (src / 'world').mkdir()
+            seed = dict(Version=23, Life=dict(Phase=1, Egg=dict(Steps=0),
+                        Preferences=dict(Food=5, Toy=0, Activity=3)))
+            path = src / 'world/world.json'
+            path.write_text(json.dumps(seed))
+            root = new_world('likes03', location)
+            prepare(root, 'likes03', lambda _: src, None)
+            self.assertEqual(load(path), seed)
+            self.assertEqual(load(root / 'world/world.json')['Life']['Preferences'],
+                             dict(Food=12, Toy=0, Activity=2))
+            self.assertTrue((root / '.pets-v23').is_file())
 
     def test_profile_is_fresh_and_flags_are_user_arguments(self):
         with tempfile.TemporaryDirectory() as location:

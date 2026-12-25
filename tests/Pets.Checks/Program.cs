@@ -2,6 +2,8 @@ using Pets.Checks;
 
 var checks = new (string Group, Action Run)[]
 {
+    ("03-10", Resume03Tests.Boundaries),
+    ("03-10", Resume03Tests.Interruptions),
     ("03-09", NarrationTests.Modes),
     ("03-09", NarrationTests.Queue),
     ("03-09", NarrationTests.Music),

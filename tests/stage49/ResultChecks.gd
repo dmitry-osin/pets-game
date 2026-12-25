@@ -107,11 +107,17 @@ func drawing() -> void:
     book = world.get_node("Album")
     gallery = book.get_node("Gallery")
     if !await enter(): return
+    var discovers: bool = !active_seed.is_empty() and active_seed.Life.Preferences.Activity==0
+    if discovers:
+        # A first mark discovers a preference only for a pet that loves drawing.
+        begin_action()
+        click(paper(.2,.4))
+        if !await committed("first mark", first_mark): return
     for i in 4:
         click(paper(.3+.08*i,.4))
         await frames(3)
     begin_action()
-    if !await committed("paint", func(s): return s.Draft!=null and s.Draft.AtEasel,true): return
+    if !await committed("paint", func(s): return s.Draft!=null and s.Draft.AtEasel and (!discovers or changed_draft(s)),true): return
     click(palette.ToolPoint(11))
     click(paper(.3,.4))
     begin_action()
@@ -153,6 +159,9 @@ func drawing() -> void:
     begin_action()
     click(gallery.HeartPoint())
     await committed("favorite", func(s): return s.Catalog.Favorites==[id])
+
+func first_mark(data: Dictionary) -> bool:
+    return data.Draft!=null and data.Draft.AtEasel and data.Life.Journal.Frames.any(func(f): return f.Action==26)
 
 func changed_draft(data: Dictionary) -> bool:
     return data.Draft!=null and data.Draft.Id!=snapshot.Draft.Id

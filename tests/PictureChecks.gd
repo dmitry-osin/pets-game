@@ -14,7 +14,11 @@ func check_copy(house: Node, id: String, label: String) -> void:
 func frames(count: int) -> void:
     await super.frames(count)
     if count==90 and current_scene.get_node("Start").visible:
-        check_copy(current_scene.get_node("World/Meadow/House/Cottage"),read_save().Catalog.Originals[0],"title")
+        var originals: Array = read_save().Catalog.Originals
+        if originals.is_empty() and read_save().get("Version")==23:
+            check(read_save().Pictures.Bedroom==null,"no frame before first drawing")
+            return
+        check_copy(current_scene.get_node("World/Meadow/House/Cottage"),originals[0],"title")
         await shot("title")
 
 func exercise(previous: Dictionary) -> void:

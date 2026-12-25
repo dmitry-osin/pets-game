@@ -17,6 +17,7 @@ func _initialize() -> void:
 
 var suite := "02-19/Transfer"
 var captures := {}
+var active_seed := {}
 
 func check(ok: bool, label: String) -> void:
     if ok: return
@@ -78,6 +79,12 @@ func run() -> void:
     kitchen = world.get_node("Layout/Kitchen")
     atlas = world.get_node("WorldMap")
     head = world.get_node("Target").find_child("Head", true, false)
+    # Legacy drivers use an empty argument to distinguish the first interaction from a restart.
+    if folder.contains("-active03-"):
+        check(previous.get("Version")==23 and previous.Life.Phase==4, "active 0.3 world")
+        if FileAccess.file_exists(folder.path_join(".first-active")):
+            active_seed = previous
+            previous = {}
     await exercise(previous)
     for label in captures:
         captures[label].save_png(folder.path_join(label+".png"))

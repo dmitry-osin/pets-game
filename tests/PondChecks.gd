@@ -166,7 +166,9 @@ func residents() -> void:
         if name=="Dragonfly":
             await frames(50)
             check(actor.global_position.distance_to(head.global_position)<1.8,"visit")
-            check(point(actor).distance_to(point(head))>root.get_visible_rect().size.y*.073,"clear face")
+            var gap := point(actor).distance_to(point(head))/root.get_visible_rect().size.y
+            print("dragonfly gap=",gap)
+            check(gap>.073,"clear face")
             await shot("visit")
         await frames(69)
     await dock(false)
@@ -208,5 +210,6 @@ func follow_jump(frog: Node3D, pad: Vector2) -> void:
         if i>48 and left.get_blend_shape_value(down)>.15:
             followed_pointer = true
         await process_frame
+    print("jump day=",pet.AgeDay," high=",high," peak=",peak)
     check(high>=14,"sustained upward gaze with both eyes, frames="+str(high))
     check(followed_pointer,"pointer after landing")

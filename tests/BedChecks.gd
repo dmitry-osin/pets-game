@@ -255,7 +255,10 @@ func ready_for_sleep() -> void:
     await frames(14)
     var face := bed.to_local(head.global_position)
     var shoulders := bed.to_local(pet.find_child("Body02",true,false).global_position)
-    check(shoulders.x-face.x>.59 and face.z-shoulders.z>.48,"cheek clears body while looking at quilt")
+    # Measure in day-seven model units. Keep the original bounds at full size.
+    var gap: Vector3 = (shoulders-face)/pet.get_node("Model").scale
+    print("pillow day=",pet.AgeDay," gap=",gap)
+    check(gap.x>.59 and -gap.z>.48,"cheek clears body while looking at quilt")
     await shot("look")
     move(Vector2(160,700))
     if folder.contains("half50-"):

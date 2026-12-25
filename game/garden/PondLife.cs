@@ -14,6 +14,7 @@ public partial class PondLife : Node3D
     private PondReflection? _reflection;
     private LeafFace _face = null!;
     private LeafGaze _gaze = null!;
+    private Node3D _head = null!;
     private LeafActivity _activity = null!;
     private float _mirror, _blinkDelay;
     private Vector2 _lastSplash;
@@ -49,6 +50,7 @@ public partial class PondLife : Node3D
         _spring = spring;
         _face = World.Pet.GetNode<LeafFace>("Face");
         _gaze = World.Pet.GetNode<LeafGaze>("Gaze");
+        _head = (Node3D)World.Pet.GetNode("Model").FindChild("Head", true, false);
         _activity = World.Pet.GetNode<LeafActivity>("Activity");
         _pad = lilies[2];
         lilies[0].Position = new(-1.83f,.31f,.18f);
@@ -273,6 +275,9 @@ public partial class PondLife : Node3D
         _visit += dt;
         var home = new Vector3(-.25f+.78f*Mathf.Sin(.95f*_time),1.68f+.21f*Mathf.Sin(2.7f*_time),.36f);
         var nose = ToLocal(_gaze.Nose)+new Vector3(.89f,.32f,.58f);
+        // A left-facing nose would bring the wings back across the cheek.
+        if (_visit < 2.32f)
+            nose.X = Mathf.Max(nose.X, ToLocal(_head.GlobalPosition).X + .9f);
         if (_visit<.85f)
             _fly.Position = _approach.Lerp(nose,Mathf.SmoothStep(0,.85f,_visit))+Vector3.Up*.63f*Mathf.Sin(_visit*Mathf.Pi/.85f);
         else if (_visit<2.32f)

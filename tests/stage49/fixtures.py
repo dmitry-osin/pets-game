@@ -239,6 +239,31 @@ def reward_copy(root, source, name):
 
 
 def prepare(root, fixture, seed, rehearsal):
+    if fixture == 'likes03':
+        source = seed('egg03')
+        if not (root / '.pets-test').is_file() or not (source / '.pets-v23').is_file() or not (source / '.pets-test').is_file():
+            raise ValueError('Expected marked egg profiles')
+        state = load(source / 'world/world.json')
+        life = state['Life']
+        if state['Version'] != 23 or life['Phase'] != 1 or life['Egg']['Steps'] != 0:
+            raise ValueError('Expected an untouched egg')
+        life['Preferences'].update(Food=12, Toy=0, Activity=2)
+        (root / '.pets-v23').touch()
+        (root / 'world').mkdir()
+        (root / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
+        return
+    if fixture.startswith('active03'):
+        age = fixture.partition('-')[2] or 'body03'
+        growth_copy(root, seed('morning03'), age)
+        (root / '.first-active').touch()
+        return
+    if fixture in ('old03', 'small03', 'large03'):
+        age = {'old03':'spring03', 'small03':'body03', 'large03':'ready03'}[fixture]
+        growth_copy(root, seed('morning03'), age)
+        state = load(root / 'world/world.json')
+        state['Audio']['Master']['Muted'] = True
+        (root / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
+        return
     if fixture == 'finalbook03':
         # A real saved portrait, supplemented with earlier chapters to exercise paging.
         shutil.copytree(seed('portrait03') / 'world', root / 'world')

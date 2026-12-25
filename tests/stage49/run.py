@@ -9,7 +9,8 @@ import shutil
 import subprocess
 import tempfile
 
-from cases import CASES
+from cases import ACTIVE, CASES, LEGACY
+from lifecycle import verify_route
 from fixtures import fingerprints, prepare, verify_import
 
 HERE = Path(__file__).resolve().parent
@@ -34,13 +35,14 @@ def script_for(case, tests=TESTS):
 
 
 def command(case, root, index, view):
+    limit = '50000' if case.script == 'Lifecycle' else '24000'
     args = ['--windowed', '--resolution', '1280x800']
     if not view:
         args += ['--headless']
-    elif case.name != 'window44':
+    elif case.name not in ('window44', 'window44-active03'):
         args += ['--disable-vsync', '--audio-driver', 'Dummy']
-    args += ['--max-fps' if case.name in ('window44', 'focus49') else '--fixed-fps',
-             '120' if case.name == 'walk120' else '60', '--quit-after', '24000',
+    args += ['--max-fps' if case.name in ('window44', 'window44-active03', 'focus49', 'focus03') else '--fixed-fps',
+             '120' if case.name == 'walk120' else '60', '--quit-after', limit,
              '--log-file', str(root / f'test{index}.log'), '--', f'--pets-test-root={root}']
     if case.name == 'skip01':
         args.append(args[-1])  # StorageRoot rejects duplicate flags for the no-storage check.
@@ -120,10 +122,13 @@ class Runner:
             console = root / f'console{index}.log'
             with console.open('wb') as stream:
                 proc = subprocess.run(launch + command(case, root, index, view), cwd=cwd,
-                                      stdout=stream, stderr=subprocess.STDOUT, timeout=150)
+                                      stdout=stream, stderr=subprocess.STDOUT,
+                                      timeout=900 if case.script == 'Lifecycle' else 150)
             text = log.read_text(encoding='utf-8', errors='replace') if log.exists() else ''
             if not passed(proc.returncode, text):
                 raise RuntimeError(f'{case.name} launch {index}, exit {proc.returncode}: {log}, {console}')
+            if case.fixture.startswith('active03') and index == 1:
+                (root / '.first-active').unlink()
             if case.name in ('import03', 'store03'):
                 verify_import(root)
             if case.name == 'store03' and index == 1:
@@ -131,6 +136,8 @@ class Runner:
                 shutil.copyfile(primary, root / 'expected.json')
                 primary.write_bytes(b'{interrupted')
             print(f'  OK {case.name} {index}/{case.runs}', flush=True)
+        if case.script == 'Lifecycle':
+            verify_route(root, case.name)
         if case.name in ('bad49', 'guard03') and fingerprints(root) != before:
             raise RuntimeError('Damaged saves were overwritten')
         return root
@@ -142,6 +149,9 @@ def main():
     source.add_argument('--godot', type=Path)
     source.add_argument('--release', type=Path)
     parser.add_argument('--list', action='store_true')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--legacy', action='store_true', help='Limit --suite to the original 0.2 cases')
+    group.add_argument('--active', action='store_true', help='Repeat interactions on an active 0.3 world')
     parser.add_argument('--suite', action='store_true',
                         help='Run all headless cases, or all window cases with --view. Report all failures.')
     parser.add_argument('--view', action='store_true', help='Use a real window for requested cases')
@@ -153,12 +163,15 @@ def main():
             print(f'{name:24} {case.runs}x {case.script} {case.fixture}',
                   '--view' if case.window else '')
         return
+    if (args.legacy or args.active) and not args.suite:
+        parser.error('--legacy and --active require --suite')
     if args.suite:
         if args.names:
             parser.error('Choose --suite or a list of names')
-        if not args.view and not args.rehearsal:
+        if not args.active and not args.view and not args.rehearsal:
             parser.error('The headless suite requires --rehearsal for rescueart49')
-        args.names = [name for name, case in CASES.items() if case.window == args.view]
+        selected = ACTIVE if args.active else LEGACY if args.legacy else CASES
+        args.names = [name for name in CASES if name in selected and CASES[name].window == args.view]
     if not (args.godot or args.release) or not args.names:
         parser.error('Choose --godot or --release and one or more names from --list')
     for name in args.names:
@@ -174,7 +187,7 @@ def main():
         for name in args.names:
             try:
                 runner.run(CASES[name], args.view)
-            except (RuntimeError, subprocess.TimeoutExpired) as exc:
+            except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
                 if not args.suite:
                     raise
                 print(f'FAIL {name}: {exc}', flush=True)
