@@ -39,6 +39,9 @@ func exercise(previous: Dictionary) -> void:
         if folder.contains("-boxes03-"):
             check(offer.Boxes.Left==2 and offer.Boxes.Middle==2 and offer.Boxes.Right==2,"last group")
     if nest.Phase==13:
+        if entry==13 and direct:
+            check(change.Boxes and read_save().Life.Rewards.Offer.Boxes.Direct,"resume transparent boxes")
+            await shot("boxes")
         var count:int=read_save().Life.Rewards.Grants.size()
         saves.set_process(false)
         click(change.Point(22))

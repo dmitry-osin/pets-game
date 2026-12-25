@@ -20,6 +20,7 @@ class RunnerTests(unittest.TestCase):
             state = {'Version': 23, 'Pet': {'Day': 1}, 'Prompts': {},
                      'Route': {'Origin': {'Place': 5}, 'Target': {'Place': 5}},
                      'Life': {'Phase': 4, 'Readiness': {}, 'FirstPage': 'first', 'Color': 0,
+                              'Preferences': {}, 'Discoveries': 0,
                               'Story': {'ProfileId': 'example', 'Generation': 1}}}
             (src / 'world/world.json').write_text(json.dumps(state), encoding='utf-8')
             for name, count in [('ballgift03', 2), ('roomgift03', 5), ('direct03', 9), ('limit03', 24)]:
@@ -34,6 +35,24 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(life['Rewards']['Wear']['Quilt'], any(g['Item'] == 4 for g in history))
                 self.assertTrue(all(g['Offer']['Story']['ProfileId']=='example' for g in history))
                 self.assertEqual(len(life['Rewards']['Places']), 24 if name == 'limit03' else 0)
+            for name, phase in [('buds9', 4), ('reviewgifts03', 13)]:
+                dst = new_world(name, location)
+                reward_copy(dst, src, name)
+                life = load(dst / 'world/world.json')['Life']
+                ledger = life['Rewards']
+                self.assertEqual(life['Phase'], phase)
+                self.assertEqual(life['Story']['Generation'], 10)
+                self.assertEqual([g['Item'] for g in ledger['Grants']], list(range(1, 10)))
+                for i, grant in enumerate(ledger['Grants'], 1):
+                    end = dst / 'world/stories' / (grant['Ending'] + '.ending')
+                    self.assertEqual(load(end)['Story']['Generation'], i)
+                    self.assertEqual(end.read_bytes(), end.with_suffix('.backup').read_bytes())
+                if phase == 13:
+                    self.assertEqual(ledger['Offer']['Story'], life['Story'])
+                    self.assertEqual(ledger['Offer']['Boxes'], dict(Direct=True, Left=7, Middle=8, Right=9))
+                    self.assertFalse(any(ledger['Wear'].values()))
+                else:
+                    self.assertIsNone(ledger['Offer'])
             self.assertEqual(load(src / 'world/world.json'), state)
 
     def test_change_palettes_keep_birth_page_consistent(self):
@@ -303,8 +322,13 @@ class RunnerTests(unittest.TestCase):
             snapshots = profile / 'objectdb_snapshots'
             snapshots.mkdir(parents=True)
             self.assertTrue(unused(profile))
+            for name in ('shader_cache', 'vulkan'):
+                (profile / name).mkdir()
+            self.assertFalse(unused(profile))
+            self.assertTrue(unused(profile, allow_cache=True))
             (profile / 'world').mkdir()
             self.assertFalse(unused(profile))
+            self.assertFalse(unused(profile, allow_cache=True))
 
     def test_refuse_instrumented_release(self):
         with tempfile.TemporaryDirectory() as location:

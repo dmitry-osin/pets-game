@@ -122,9 +122,11 @@ func visitors(old: Dictionary) -> void:
         await memory_tap(3)
         var last := ceili(count/8.0)
         check(m.Branch==last and tree.Memories==(count-1)%8+1, "full or partial branch")
+        if count==9: await shot("ninth")
         if last>1:
             await memory_tap(6)
             check(tree.Memories==8 and m.Branch==last-1,"earlier group still intact")
+            if count==9: await shot("first-eight")
             await memory_tap(7)
         await memory_tap(20)
         check(read_save().Life.Visitors.Focus==8*(last-1)+1,"first on selected branch")

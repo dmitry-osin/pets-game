@@ -42,7 +42,7 @@ def ready(state):
             and not state['Life'].get('Change') and state['Life']['Readiness']['Day'] == 10)
 
 
-def unused(profile):
+def unused(profile, *, allow_cache=False):
     # Headless import creates an empty snapshot directory even before first play.
     if not os.path.lexists(profile):
         return True
@@ -50,28 +50,37 @@ def unused(profile):
     for folder in (profile, snapshots):
         if not folder.is_dir() or folder.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
             return False
-    return list(profile.iterdir()) == [snapshots] and not any(snapshots.iterdir())
+    # The windowed checks on disposable worlds can create renderer caches.
+    allowed = {'shader_cache', 'vulkan'} if allow_cache else set()
+    for entry in profile.iterdir():
+        if entry == snapshots:
+            continue
+        if entry.name not in allowed or not entry.is_dir():
+            return False
+        if entry.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            return False
+    return not any(snapshots.iterdir())
 
 
-def install(args):
-    if not re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9-]{0,39}', args.tag):
+def install_set(tag, packages, worlds=None):
+    if not re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9-]{0,39}', tag):
         raise ValueError('Invalid review tag')
-    parent = Path(os.environ['LOCALAPPDATA']) / 'Pets-0.3-Review' / args.tag
+    parent = Path(os.environ['LOCALAPPDATA']) / 'Pets-0.3-Review' / tag
     desktop = Path(subprocess.check_output(['powershell.exe', '-NoProfile', '-Command',
         '[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath("Desktop")'],
         encoding='utf-8-sig').strip())
     if not desktop.is_absolute() or not desktop.is_dir() or os.path.lexists(parent):
-        raise ValueError('Expected a desktop and a new pair of profiles')
-    builds = [parent / ('Pets-0.3-Review-' + args.tag + '-' + role) for role in ('Family','Tree')]
-    links = [desktop / (label + ' 0.3.lnk') for label in ('Мои гусенички','Дерево чудес')]
+        raise ValueError('Expected a desktop and a new set of profiles')
+    builds = [parent / ('Pets-0.3-Review-' + tag + '-' + role) for role in packages]
+    links = [desktop / (label + '.lnk') for label, _ in packages.values()]
     for build in builds:
         profile = Path(os.environ['APPDATA']) / build.name
-        if not unused(profile):
+        if not unused(profile, allow_cache=worlds is not None):
             raise FileExistsError(profile)
     for path in links:
         if os.path.lexists(path):
             raise FileExistsError(path)
-    for source, build in zip([args.family, args.tree], builds):
+    for (_, source), build in zip(packages.values(), builds):
         if (source / 'override.cfg').exists():
             raise ValueError('Expected clean manual releases')
         shutil.copytree(source, build)
@@ -79,9 +88,18 @@ def install(args):
             if file.is_file() and digest(file) != digest(build / file.relative_to(source)):
                 raise RuntimeError(file.name)
         check(build)
-    tree(builds[1])
-    if (Path(os.environ['APPDATA']) / builds[0].name / 'world').exists():
-        raise RuntimeError('Family world already exists')
+    if worlds is None:
+        tree(builds[1])
+        if (Path(os.environ['APPDATA']) / builds[0].name / 'world').exists():
+            raise RuntimeError('Family world already exists')
+    else:
+        for role, build in zip(packages, builds):
+            source = worlds[role] / 'world'
+            target = Path(os.environ['APPDATA']) / build.name / 'world'
+            shutil.copytree(source, target)
+            for file in source.rglob('*'):
+                if file.is_file() and digest(file) != digest(target / file.relative_to(source)):
+                    raise RuntimeError(file.name)
     for build, link in zip(builds, links):
         env = dict(os.environ, PETS_BUILD=str(build), PETS_LINK=str(link))
         subprocess.run(['pwsh.exe', '-NoProfile', '-Command', """
@@ -107,4 +125,6 @@ if __name__ == '__main__':
     parser.add_argument('tag')
     parser.add_argument('family', type=Path)
     parser.add_argument('tree', type=Path)
-    install(parser.parse_args())
+    args = parser.parse_args()
+    install_set(args.tag, {'Family': ('Мои гусенички 0.3', args.family),
+                           'Tree': ('Дерево чудес 0.3', args.tree)})
