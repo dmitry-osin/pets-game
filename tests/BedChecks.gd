@@ -330,6 +330,18 @@ func check_back_covered() -> void:
         var part := pet.find_child("Plush0"+str(i),true,false) as MeshInstance3D
         originals[part] = part.material_override
         part.material_override = marker
+    # The new forms use one continuous surface. UV2.x tracks the back in rest space.
+    for coat in pet.find_children("Coat*", "MeshInstance3D", true, false):
+        if not coat.is_visible_in_tree() or coat.layers == 0: continue
+        var mask := ShaderMaterial.new()
+        mask.shader = Shader.new()
+        mask.shader.code = """shader_type spatial;
+render_mode unshaded;
+void fragment() {
+    ALBEDO = UV2.x > .10 ? vec3(1.,0.,1.) : vec3(0.);
+}"""
+        originals[coat] = coat.material_override
+        coat.material_override = mask
     await process_frame
     await RenderingServer.frame_post_draw
     var image := root.get_texture().get_image()

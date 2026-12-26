@@ -342,10 +342,13 @@ public partial class BedView : Node3D
         float extraHeight = .06f * tucked + .4f * Mathf.Sin(Mathf.Pi * tucked);
         float size = ((LeafPalette)_world.Pet).BodySize;
         extraHeight += Mathf.Max(0,size-1)*4*tucked;
-        _quilt.Scale = new(1,1 + extraHeight,1);
+        // Keep the foot of the quilt fixed. The shorter body leaves the
+        // hatchling's cheek closer to the centre of the mattress.
+        float inset = .128f * Mathf.SmoothStep(.95f,.65f,size) * tucked;
+        _quilt.Scale = new(1-inset,1 + extraHeight,1);
         // Follow the actual Nest pose, including its phase after a pause or reload.
         float breath = Mathf.Clamp((_chest.Position.Y - _restHeight + .04f)*1.5f,-.027f,.027f);
-        _quilt.Position = Vector3.Up*(breath*_fold - hemHeight*extraHeight + (State.Selected ? .085f : 0));
+        _quilt.Position = new(1.72f*inset,breath*_fold - hemHeight*extraHeight + (State.Selected ? .085f : 0),0);
         if (!State.InBed) return;
         float peek = Mathf.SmoothStep(0,.47f,_peek)*Mathf.SmoothStep(1.38f,.9f,_peek);
         _motion.Nestle(_press*(1-.83f*peek), tucked);

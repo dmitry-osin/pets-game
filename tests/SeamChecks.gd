@@ -1,4 +1,4 @@
-# Render only the five original torso meshes against a contrasting background.
+# Render the active torso against a contrasting background, including the original five-piece mesh.
 extends "TransferChecks.gd"
 
 func exercise(previous: Dictionary) -> void:
@@ -27,7 +27,6 @@ func exercise(previous: Dictionary) -> void:
     for i in range(1,6):
         var mesh := pet.find_child("Plush0"+str(i),true,false) as MeshInstance3D
         segments.append(mesh)
-        mesh.layers = lens.cull_mask
         markers.append(pet.find_child("Body0"+str(i),true,false))
     pet.get_node("Motion").active = false
     var player := pet.get_node("Model/AnimationPlayer") as AnimationPlayer
@@ -37,9 +36,18 @@ func exercise(previous: Dictionary) -> void:
         player.seek(player.current_animation_length*.35,true)
         for day in [1,4,7,10]:
             pet.SetAge(day,1.0)
+            var targets := segments.duplicate()
+            if day != 7:
+                var coat := pet.find_child("Coat" + str(day), true, false) as MeshInstance3D
+                check(coat != null and coat.is_visible_in_tree() and coat.layers > 0, "active mesh")
+                targets.assign([coat])
+            var original := {}
+            for mesh in targets:
+                original[mesh] = mesh.material_override
+                mesh.layers = lens.cull_mask
             for tint in [-1,0,1,2]:
-                for mesh in segments:
-                    mesh.material_override = outside if tint==-1 else null
+                for mesh in targets:
+                    mesh.material_override = outside if tint==-1 else original[mesh]
                 if tint>=0: pet.SetVariant(tint)
                 await frames(2)
                 var front := markers[0].global_position

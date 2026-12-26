@@ -26,7 +26,8 @@ public partial class LeafPalette : Node3D
 
     private readonly Dictionary<(bool Textured, bool Face, bool Feet), ShaderMaterial> _materials = new();
 
-    private readonly LeafFace.Shape _baby = new("Hatchling"), _young = new("Young"), _adult = new("Adult");
+    internal bool ButterflyFace { get; init; }
+    private LeafAges? _ages;
     private LeafGrowthPose? _growth;
     private Node3D _model = null!;
     private Vector3 _baseSize;
@@ -38,16 +39,12 @@ public partial class LeafPalette : Node3D
     {
         _model = GetNode<Node3D>("Model");
         _baseSize = _model.Scale;
+        // Keep the animated nose marker for the ball, gaze, treats and touch.
+        ((MeshInstance3D)_model.FindChild("ButtonNose",true,false)).Layers = 0;
         var shader = GD.Load<Shader>("res://leaf/LeafPalette.gdshader");
         var weights = GD.Load<Texture2D>("res://leaf/palette.png");
         foreach (MeshInstance3D part in GetNode("Model").FindChildren("*", "MeshInstance3D", true, false))
         {
-            if (part.Name.ToString().StartsWith("Plush",System.StringComparison.Ordinal))
-            {
-                _baby.Bind(part);
-                _young.Bind(part);
-                _adult.Bind(part);
-            }
             for (int slot = 0; slot < part.Mesh.GetSurfaceCount(); slot++)
             {
                 var source = (StandardMaterial3D)part.Mesh.SurfaceGetMaterial(slot);
@@ -98,14 +95,14 @@ public partial class LeafPalette : Node3D
             _growth = new LeafGrowthPose { Name="Growth" };
             _model.FindChild("Skeleton3D",true,false).AddChild(_growth);
         }
+        if (!ButterflyFace)
+        {
+            _ages ??= new LeafAges(this, _model);
+            _ages.Show(growth,reveal,_growth);
+        }
         _growth.Form = form;
         _model.Scale = _baseSize * form.Size;
         _growth.Active = form != Rules.Growth.At(7).Body;
-        // The middle control is the neutral day-seven mesh.
-        float baby = Mathf.Clamp((-.027f-form.Roundness)/.028f,0,1);
-        _baby.Set(baby);
-        _young.Set(Mathf.Clamp(-form.Roundness/.027f,0,1)-baby);
-        _adult.Set(Mathf.Clamp(form.Roundness/.065f,0,1));
         foreach (var material in _materials.Values)
             material.SetShaderParameter("embroidery",form.Pattern);
     }
@@ -123,6 +120,7 @@ public partial class LeafPalette : Node3D
 
     public void Apply()
     {
+        _ages?.Tint(Body);
         SetTint(nameof(Body), Body, DefaultBody);
         SetTint(nameof(Belly), Belly, DefaultBelly);
         SetTint(nameof(Feet), Feet, DefaultFeet);

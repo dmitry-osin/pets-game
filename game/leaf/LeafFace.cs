@@ -15,11 +15,14 @@ public partial class LeafFace : Node
         public void Bind(MeshInstance3D part)
         {
             // Catchlights have a numeric suffix after the eye side.
-            if (leftEye.HasValue && ((string)part.Name).TrimEnd('0', '1').EndsWith('L') != leftEye.Value)
+            if (leftEye.HasValue && !part.Name.ToString().StartsWith("Coat") && ((string)part.Name).TrimEnd('0', '1').EndsWith('L') != leftEye.Value)
                 return;
             int index = part.FindBlendShapeByName(name);
             if (index >= 0)
+            {
                 _parts.Add((part, index));
+                Apply(part, index);
+            }
         }
 
         public void Set(float value)
@@ -28,7 +31,14 @@ public partial class LeafFace : Node
                 return;
             _weight = value;
             foreach (var (mesh, index) in _parts)
-                mesh.SetBlendShapeValue(index, value);
+                Apply(mesh, index);
+        }
+
+        private void Apply(MeshInstance3D mesh, int index)
+        {
+            mesh.SetBlendShapeValue(index, _weight);
+            if (name == "Blink" && mesh.MaterialOverride is ShaderMaterial coat)
+                coat.SetShaderParameter("blink", _weight);
         }
     }
 
@@ -88,6 +98,12 @@ public partial class LeafFace : Node
         foreach (MeshInstance3D part in model.FindChildren("*", "MeshInstance3D", true, false))
             foreach (var shape in shapes)
                 shape.Bind(part);
+    }
+
+    internal void BindAge(MeshInstance3D mesh)
+    {
+        Shape[] shapes = [_leftOut, _leftIn, _up, _down, _lids, _brows, _smile, _surprise, _open, _chew, _puff, _lick, _sip];
+        foreach (var shape in shapes) shape.Bind(mesh);
     }
 
     internal void EndGreeting()

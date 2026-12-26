@@ -8,7 +8,7 @@ namespace Pets;
 internal sealed class ButterflyView
 {
     internal Node3D Actor { get; } = new() { Name="FirstButterfly" };
-    private readonly LeafPalette _leaf = new() { Name="Leaf", Position=new(.52f,-.96f,-.53f) };
+    private readonly LeafPalette _leaf = new() { Name="Leaf", ButterflyFace=true, Position=new(.52f,-.96f,-.53f) };
     private readonly Node3D _thorax=new() { Name="Body" };
     private readonly Node3D[] _wings=[new(),new()];
     private readonly List<MeshInstance3D> _fleece=[];

@@ -27,12 +27,36 @@ vec3 tint_delta(vec3 base, vec4 tint, float mask, float detail) {
     return (tint.rgb * detail - base) * mask * tint.a;
 }
 
+instance uniform float age_light = 0.0;
+
+// A stray line in the left sclera of the 1024 px spring atlas follows a
+// short arc below the lash. Sample adjacent white on the same UV island.
+float sclera_patch(vec2 uv) {
+    vec2 p = uv * 1024.;
+    vec2 a = p - vec2(34.,79.);
+    vec2 b = p - vec2(39.,76.);
+    vec2 d = vec2(5.,-3.);
+    vec2 e = vec2(5.,-7.);
+    float dist = min(length(a-d*clamp(dot(a,d)/dot(d,d),0.,1.)),
+                     length(b-e*clamp(dot(b,e)/dot(e,e),0.,1.)));
+    // The tip of the same stroke continues across the atlas seam.
+    dist = min(dist,length((p-vec2(734.,56.5))*vec2(.65,1.)));
+    return 1.-smoothstep(1.65,3.55,dist);
+}
+
 void fragment() {
     vec3 base = COLOR.rgb;
     vec4 mask = vec4(0.0);
     if (textured) {
         base *= texture(albedo_map, UV).rgb;
-        NORMAL_MAP = texture(normal_map, UV).rgb;
+        vec3 normal = texture(normal_map, UV).rgb;
+        if (face) {
+            float patch_weight = sclera_patch(UV);
+            vec3 white = textureLod(albedo_map,vec2(42.,77.)/1024.,0.).rgb;
+            base = mix(base,white,patch_weight);
+            normal = mix(normal,vec3(.5,.5,1.),patch_weight);
+        }
+        NORMAL_MAP = normal;
         vec3 packed = texture(orm, UV).rgb;
         ROUGHNESS = packed.g;
         METALLIC = packed.b;
@@ -50,7 +74,13 @@ void fragment() {
         // Face UVs hold hood, sprout, iris (including highlights), blush.
         float glint = smoothstep(0.65, 0.88, base.b) * mask.b;
         float stem = min(mask.r, mask.g);
-        color += tint_delta(base, Body, textured ? mask.r - stem : 1.0, light * 1.45);
+        // The original hood extends into the cream mask at the temples.
+        float olive = smoothstep(-.21,-.05,(base.g-base.r)/max(.08,base.r))
+            * smoothstep(.34,.55,1.-base.b/max(.01,base.g)) * smoothstep(.07,.17,base.g);
+        float hood = (mask.r - stem) * smoothstep(.34,.55,mask.r - stem);
+        // Keep the muzzle cream where yellow-green fibres extend past the dye.
+        color += (vec3(1.38,1.,.58)*base.g-base) * olive * (1.-max(hood,mask.g)) * Body.a;
+        color += tint_delta(base, Body, textured ? hood : 1.0, light * 1.45);
         color += tint_delta(base, Stem, stem, light * 2.4);
         color += tint_delta(base, Leaves, mask.g - stem, light * 2.0);
         color += tint_delta(base, Iris, mask.b - glint, min(light * 5.0, 1.1));
@@ -72,6 +102,8 @@ void fragment() {
         }
     }
     ALBEDO = color;
+    ALBEDO = mix(ALBEDO, vec3(1.,.94,.76), age_light);
+    EMISSION += vec3(1.35,1.04,.62) * age_light;
     RIM = rim_strength;
     RIM_TINT = 0.45;
 }

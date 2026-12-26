@@ -68,7 +68,7 @@ internal sealed class MemoryPlayer
             _clips=model.GetNode<AnimationPlayer>("AnimationPlayer");
             _clips.Play(code is 0 or 2 ? "GreetingWave" : "Idle");
             _clips.Pause();
-            foreach(MeshInstance3D mesh in model.FindChildren("SoftFace*","MeshInstance3D",true,false))
+            foreach(MeshInstance3D mesh in model.FindChildren("*","MeshInstance3D",true,false))
             {
                 _smile.Bind(mesh); _eyes.Bind(mesh); _mouth.Bind(mesh);
             }

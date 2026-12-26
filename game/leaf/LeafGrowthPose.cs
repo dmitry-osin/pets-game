@@ -9,6 +9,7 @@ internal partial class LeafGrowthPose : SkeletonModifier3D
 {
     private readonly int[] _segments = new int[5], _left = new int[5], _right = new int[5];
     private int _head, _a, _b;
+    internal MeshInstance3D? WavePaw;
     internal BodyForm Form = Growth.At(7).Body;
 
     public override void _Ready()
@@ -38,6 +39,20 @@ internal partial class LeafGrowthPose : SkeletonModifier3D
             Shift(_segments[i],offset);
             Shift(_left[i],offset);
             Shift(_right[i],offset);
+        }
+        if (WavePaw != null)
+        {
+            // Keep the separate waving paw outside the cheek. The folded paw
+            // on the continuous mesh stays tucked beneath the shoulder.
+            var paw = rig.GetBoneGlobalPose(_left[0]);
+            float raised = Mathf.SmoothStep(.035f,.34f,paw.Origin.Y-first.Y);
+            WavePaw.Layers = raised > 0 ? 1u : 0u;
+            if (raised > 0)
+            {
+                paw.Origin += new Vector3(-.218f,-.275f,-.115f)*raised;
+                paw.Basis = paw.Basis.Scaled(Vector3.One*raised);
+                rig.SetBoneGlobalPose(_left[0],paw);
+            }
         }
         var skull = rig.GetBoneGlobalPose(_head);
         skull.Origin += (skull.Origin-first).Normalized()*(Form.Head-1)*.52f;
