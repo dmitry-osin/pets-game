@@ -53,6 +53,9 @@ void fragment() {
     foliage *= 1. - smoothstep(.85,.91,base.r);
     // Warm white and compressed highlights can pass the fleece colour test.
     float hue = (base.g-base.r)/max(.08,base.r);
+    // At low luminance a chestnut brow and pale fur can have the same
+    // absolute channel difference. Only dye the comparatively green fibres.
+    foliage *= smoothstep(-.32,-.20,hue);
     float saturation = smoothstep(.35,.55,1.-base.b/max(.01,base.g)) * smoothstep(.07,.17,base.g);
     float olive = smoothstep(-.20,-.045,hue) * saturation;
     float protect = smoothstep(.72,.93,COLOR.b);
@@ -82,9 +85,16 @@ void fragment() {
     float glint = smoothstep(.59,.83,base.b) * socket;
     float iris = socket * (1.-smoothstep(.055,.175,luma));
     color = mix(color, vec3(.005,.014,.028) + base * .5, iris);
-    float lid = smoothstep(.35,.91,blink) * socket;
-    float crease = abs(eye.y + .05 - eye.x * eye.x);
-    float lash = (1.-smoothstep(.17,.218,abs(eye.x))) * (1.-smoothstep(.009,.025,crease));
+    // Move the lash with the upper lid. Cross-fading the closed eye used to
+    // draw a second dark line across the pupil in the middle of a blink.
+    float arc = eye.x * eye.x;
+    float seam = arc - .05;
+    float opening = (1.-blink) * max(0.,1.-arc/.054);
+    float upper = seam + .25 * opening;
+    float lower = seam - .23 * opening;
+    float edge = max(eye.y - upper, lower - eye.y);
+    float lid = smoothstep(-.025,.0,edge) * smoothstep(.0,.34,blink) * socket;
+    float lash = (1.-smoothstep(.17,.218,abs(eye.x))) * (1.-smoothstep(.009,.025,abs(eye.y-upper)));
     vec3 closed = mix(vec3(.94,.77,.49), vec3(.12,.046,.023), lash);
     float access = min(1., COLOR.b / .72);
     ALBEDO = mix(color * access, closed, lid);

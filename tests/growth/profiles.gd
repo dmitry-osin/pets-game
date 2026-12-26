@@ -77,6 +77,22 @@ func check_palettes() -> void:
                     print("FAIL palette day=",day," tint=",tint," region=",i," expected=",target," actual=",actual)
                     failed = true
 
+func temple(before: Image, after: Image, centre: Vector2i, radius: int, direction: int) -> Vector2i:
+    var counts := Vector2i.ZERO
+    for dx in range(int(radius*1.1),int(radius*1.80)):
+        for dy in range(-radius,radius):
+            var p := centre + Vector2i(dx*direction,dy)
+            var c := after.get_pixelv(p)
+            var spring := before.get_pixelv(p)
+            if absf(spring.b-c.b) >= .012 or absf(spring.r-c.r) >= .012: continue
+            if c.g > .35 and c.g-c.b > .16 and absf(c.r-c.g) < .043:
+                # Clipping red to 255 compresses the hue of bright cream.
+                if c.r == 1. and c.r > c.g and c.b > .7:
+                    counts.y += 1
+                else:
+                    counts.x += 1
+    return counts
+
 func check_tints(actor: Node3D, day: int) -> void:
     var before := root.get_texture().get_image()
     sample_palette(day,0,before)
@@ -108,25 +124,12 @@ func check_tints(actor: Node3D, day: int) -> void:
         print("eye changes ",day," ",tint," ",counts)
         if counts != [0,0]: failed = true
         # Inspect the temples between lashes and hood in both non-spring coats.
-        var fringe := 0
-        var highlights := 0
+        var fringe := Vector2i.ZERO
         for side in 2:
             var centre := Vector2i(EYES[day][side] * scale)
-            for dx in range(int(radius*1.1),int(radius*1.80)):
-                for dy in range(-radius,radius):
-                    var p := centre + Vector2i(dx if side else -dx,dy)
-                    var c := after.get_pixelv(p)
-                    var spring := before.get_pixelv(p)
-                    if absf(spring.b-c.b) >= .012 or absf(spring.r-c.r) >= .012: continue
-                    if c.g > .35 and c.g-c.b > .16 and absf(c.r-c.g) < .043:
-                        # Clipping red to 255 compresses the hue of bright cream.
-                        # Count these separately and verify a warm highlight.
-                        if c.r == 1. and c.r > c.g and c.b > .7:
-                            highlights += 1
-                        else:
-                            fringe += 1
-        print("green fringe ",day," ",tint," ",fringe," bright cream ",highlights)
-        if fringe > 0: failed = true
+            fringe += temple(before,after,centre,radius,1 if side else -1)
+        print("green fringe ",day," ",tint," ",fringe.x," bright cream ",fringe.y)
+        if fringe.x > 0: failed = true
         if day == 7 or day == 1:
             # Both source atlases have a stray stroke inside the left sclera.
             var inner := Vector2(284.75,221) if day == 7 else Vector2(316.25,262)
@@ -167,14 +170,14 @@ func capture(label: String, direction: Vector3) -> Rect2i:
         failed = true
     return bounds
 
-func run() -> void:
+func prepare_actor() -> Node3D:
     if OS.get_cmdline_user_args().size() != 1:
         quit(2)
-        return
+        return null
     output = OS.get_cmdline_user_args()[0].trim_prefix("--pets-test-root=")
     if !FileAccess.file_exists(output.path_join(".pets-test")) or DisplayServer.get_name() == "headless":
         quit(2)
-        return
+        return null
     root.add_child(camera)
     camera.set_orthogonal(2.42, .05, 30)
     camera.environment = Environment.new()
@@ -199,6 +202,12 @@ func run() -> void:
     player.speed_scale = 0
     actor.get_node("Face").set_process(false)
     actor.SetVariant(0)
+    return actor
+
+func run() -> void:
+    var actor := prepare_actor()
+    if not actor: return
+    var player := actor.get_node("Model/AnimationPlayer") as AnimationPlayer
     var side := Vector3(.6, .10, .8)
     var widths: Array[int] = []
     var first := Rect2i()

@@ -257,8 +257,9 @@ func forms(day: int) -> void:
                 for i in 3: check(plush.get_blend_shape_value(i)==0,"neutral shape")
             if tint==0 or age in [1,4,7,10]:
                 await shot("body-"+str(tint)+"-"+str(age))
-            if mode=="body03" and tint==0 and DisplayServer.get_name()!="headless":
-                await portraits(age)
+            if mode=="body03" and DisplayServer.get_name()!="headless":
+                if tint==0: await portraits(age)
+                if age in [1,4,7,10]: await close_face(age,tint,face)
     pet.SetVariant(int(life.Color))
     pet.SetAge(day,1.0)
     check(pet.Body.is_equal_approx(old_color),"palette restored")
@@ -301,6 +302,61 @@ func forms(day: int) -> void:
     await until_time(8)
     await frames(20)
     check(pet.AgeDay==day+1 and pet.position.y<.03,"awake")
+
+func close_face(age: int, tint: int, face: MeshInstance3D) -> void:
+    var lens := Camera3D.new()
+    current_scene.add_child(lens)
+    lens.set_orthogonal(1.75,.05,30)
+    lens.make_current()
+    var centre := head.global_position
+    lens.look_at_from_position(centre+Vector3(-.76,.38,.65)*4.6,centre,Vector3.UP)
+    await frames(3)
+    if expression(face,"Blink")>.01: await frames(15)
+    await shot("close-%d-%d" % [age,tint])
+    if age==7 and tint==2:
+        await follow_pointer(lens,face)
+    camera.make_current()
+    lens.queue_free()
+
+func expression(face: MeshInstance3D, key: String) -> float:
+    return face.get_blend_shape_value(face.find_blend_shape_by_name(key))
+
+func follow_pointer(lens: Camera3D, face: MeshInstance3D) -> void:
+    var nose := pet.find_child("Nose",true,false) as Node3D
+    var start := lens.unproject_position(nose.global_position)
+    var directions := [Vector2.LEFT,Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]
+    var previous := 0.
+    # Finish a blink first to avoid a random closure during the vertical sweep.
+    pet.get_node("Face").React("Blink")
+    await frames(16)
+    for i in directions.size():
+        var target: Vector2 = start + directions[i]*490.
+        # Stay clear of the magnifying glass, which consumes hover events.
+        if i >= 3: target.y = root.get_visible_rect().size.y * (.16 if i==3 else .88)
+        move(target)
+        await frames(26)
+        var horizontal := expression(face,"LookRight") - expression(face,"LookLeft")
+        var vertical := expression(face,"LookUp") - expression(face,"LookDown")
+        print("gaze ",i," ",horizontal," ",vertical)
+        if i < 3:
+            check(absf(horizontal)>.1 and (i==0 or horizontal*previous<0),"horizontal gaze "+str(i))
+            previous = horizontal
+        else:
+            check(vertical*directions[i].y < -.1,"vertical gaze "+str(i))
+        await shot("gaze-"+str(i))
+    move(start)
+    pet.get_node("Face").React("Smile")
+    await frames(15)
+    check(expression(face,"Smile")>.8,"smile")
+    await shot("gaze-smile")
+    pet.get_node("Face").React("Blink")
+    await frames(6)
+    check(expression(face,"Blink")>.8,"blink")
+    await shot("gaze-blink")
+    await frames(15)
+    check(expression(face,"Blink")<.1,"reopen")
+    await shot("gaze-open")
+    move(Vector2(160,700))
 
 func portraits(age: int) -> void:
     var lens := Camera3D.new()

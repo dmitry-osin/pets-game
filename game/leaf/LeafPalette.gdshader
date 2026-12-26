@@ -58,6 +58,17 @@ vec3 muzzle_tone(vec3 base, vec4 mask, float light) {
     return mix(base,mix(skin_color,cheek,blush),skin);
 }
 
+// A narrow triangle can straddle a sample even when the pixel centre falls
+// outside the lid's UV island. Keep the dye confined to fur-bearing triangles.
+varying float fur_region;
+void vertex() {
+    fur_region = 1.;
+    if (face && textured) {
+        vec2 fur = textureLod(weights,UV,0.).rg;
+        fur_region = smoothstep(0.,.10,max(fur.r,fur.g));
+    }
+}
+
 void fragment() {
     vec3 base = COLOR.rgb;
     vec4 mask = vec4(0.0);
@@ -75,6 +86,7 @@ void fragment() {
         ROUGHNESS = packed.g;
         METALLIC = packed.b;
         mask = texture(weights, UV);
+        mask.rg *= fur_region;
     } else {
         ROUGHNESS = 0.977;
         METALLIC = 0.02;
