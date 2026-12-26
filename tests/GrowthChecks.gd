@@ -372,15 +372,40 @@ func portraits(age: int) -> void:
     camera.make_current()
     lens.queue_free()
 
+func measure_tree() -> void:
+    if DisplayServer.get_name()=="headless": return
+    await frames(36)
+    var times: Array[float] = []
+    var last := Time.get_ticks_usec()
+    for i in 60:
+        await process_frame
+        var now := Time.get_ticks_usec()
+        times.append((now-last)/1000.0)
+        last=now
+    times.sort()
+    print("R03 window=",root.size," median_ms=",times[29]," p95_ms=",times[56]," max_ms=",times[59],
+        " draws=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+        " primitives=",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+
 func buds() -> void:
     check(!tree_view.Lit and tree_view.get_node("Star").visible,"visible but locked")
     await map_to(6)
+    await measure_tree()
     await shot("branches")
     for day in [1,3,6,9,10]:
         tree_view.Present(life.Story.ProfileId,1,day,0,false,false)
         await frames(8)
         check(tree_view.Stage==mini(3,int(day/3)) and tree_view.Memories==0,"tree stage")
         await shot("tree-"+str(day))
+    press("Map")
+    await frames(40)
+    for day in [1,3,6,9]:
+        map_tree.Present(life.Story.ProfileId,1,day,0,false,false)
+        await frames(8)
+        check(atlas.Opened and map_tree.Stage==mini(3,int(day/3)),"map stage")
+        await shot("map-tree-"+str(day))
+    click(atlas.Point(6))
+    await travel(6)
     for j in 2: tree_view.Present(life.Story.ProfileId,1,10,0,true,true)
     check(tree_view.Memories==1 and !tree_view.Lit,"first permanent")
     tree_view.Present(life.Story.ProfileId,2,1,1,false,false)

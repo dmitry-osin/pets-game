@@ -34,9 +34,13 @@ internal sealed class ChangeStage
         _tip=tip+new Vector3(0,-.94f,1.02f);
         _close=_tip+new Vector3(0,.52f,4.96f);
         scene.AddChild(_cradle);
-        var pad=toys.Orb(_cradle,"93cb36",Vector3.Zero,new(1.95f,.16f,.92f));
-        pad.RotationDegrees=new(0,20,3);
-        toys.Orb(_cradle,"cae951",new(.02f,.075f,0),new(1.86f,.046f,.059f)).Rotation=pad.Rotation;
+        var leaf = GroveArt.Load("cradle");
+        _cradle.AddChild(leaf);
+        var blade = leaf as MeshInstance3D ?? leaf.GetNode<MeshInstance3D>("Cradle");
+        var paint = (StandardMaterial3D)blade.Mesh.SurfaceGetMaterial(0);
+        var surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://grove/Cradle.gdshader") };
+        surface.SetShaderParameter("leaf_map",paint.AlbedoTexture);
+        blade.MaterialOverride = surface;
         _initialFov=world.Camera.Fov;
         _wide=world.Camera.GlobalPosition;
         _wideRotation=world.Camera.GlobalBasis.GetRotationQuaternion();
@@ -54,6 +58,20 @@ internal sealed class ChangeStage
             toys.Orb(Daisies,"ffbc28",seat.GlobalPosition+Vector3.Up*.19f,new(.42f,.18f,.42f));
         }
         Lens.MakeCurrent();
+    }
+
+    private void SupportLeaf(float seconds,Node3D actor,float climb)
+    {
+        _cradle.Visible=seconds<9;
+        if (!_cradle.Visible) return;
+        // The pad rests under the same local footprint throughout the curl.
+        float fade = Mathf.SmoothStep(7.85f,9,seconds);
+        var rest = actor.GlobalTransform * new Vector3(.59f,-.974f,-.735f);
+        var turn = actor.Quaternion * new Quaternion(Vector3.Up,.59f);
+        _cradle.Position = (_tip+new Vector3(.33f,-.58f,-.42f)).Lerp(rest,Mathf.SmoothStep(.86f,1,climb))
+            + Vector3.Down*(.22f*fade);
+        _cradle.Quaternion = new Quaternion(Vector3.Up,.59f).Slerp(turn,climb);
+        _cradle.Scale = Vector3.One*Mathf.Max(.001f,Mathf.SmoothStep(0,2.7f,seconds)*(1-fade));
     }
 
     internal void Enter(LifePhase phase) => _pet.Crawl(phase==LifePhase.Cocoon);
@@ -83,9 +101,7 @@ internal sealed class ChangeStage
         actor.Rotation=new(-.11f*curl+.028f*breath,-.31f*(1-climb),-.14f*curl*(1-emerge)+.016f*breath);
         if (phase==LifePhase.Cocoon && t>=4.6f && t-dt<4.6f) _pet.Crawl(false);
         if (seconds>=4.8f && seconds<17.1f) _pet.Curl(curl*(1-emerge));
-        _cradle.Visible=seconds<9;
-        _cradle.Position=_tip+new Vector3(.26f,-.58f,-.38f);
-        _cradle.Scale=Vector3.One*Mathf.Max(.001f,Rise(0,2.7f)*(1-Rise(7,9)));
+        SupportLeaf(seconds,actor,climb);
         _pet.Pose(emerge,spread,.13f*Mathf.Sin(5*age)*spread,Rise(5.1f,6.6f)*(1-Rise(20,21)),
             Rise(4.5f,5.3f)*(1-Rise(5.5f,6.3f)),Rise(20,22),breath);
         _shell.Root.GlobalPosition=_tip+sway+new Vector3(.21f*(1-emerge),-.12f,-.21f);

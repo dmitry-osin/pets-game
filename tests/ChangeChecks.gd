@@ -140,6 +140,41 @@ func cancel_at(at: Vector2) -> void:
         event.pressed=down
         root.push_input(event,true)
 
+func check_leaf() -> void:
+    if DisplayServer.get_name()=="headless": return
+    var pad := scene.get_node("Metamorphosis/LeafCradle") as Node3D
+    var actor := scene.get_node("Metamorphosis/FirstButterfly") as Node3D
+    var blade := pad.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+    var inv := blade.global_transform.affine_inverse()
+    var faces := blade.mesh.get_faces()
+    var front := INF
+    var rear := INF
+    var belly := INF
+    var count := 0
+    for part in actor.find_children("*","MeshInstance3D",true,false):
+        var foot := part.name.begins_with("Foot")
+        if !(foot or part.name.begins_with("Plush")) or !part.visible: continue
+        var model := part as MeshInstance3D
+        var surface := model.bake_mesh_from_current_skeleton_pose() as Mesh if model.skin else model.mesh
+        var points: PackedVector3Array = (inv*model.global_transform)*surface.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+        var low := points[0]
+        for p in points:
+            if p.y<low.y: low=p
+        var top := -INF
+        for i in range(0,faces.size(),3):
+            var hit = Geometry3D.segment_intersects_triangle(low+Vector3.UP,low-Vector3.UP,faces[i],faces[i+1],faces[i+2])
+            if hit!=null: top=maxf(top,hit.y)
+        var gap := low.y-top
+        if !foot:
+            belly=minf(belly,gap)
+        else:
+            count+=1
+            if part.name.begins_with("Foot01"): front=minf(front,gap)
+            if part.name.begins_with("Foot05"): rear=minf(rear,gap)
+            check(gap>=-.005 and gap<.085,"paw above blade "+str(part.name))
+    print("R04 t=",scene.Seconds," front=",front," rear=",rear," belly=",belly)
+    check(count==8 and front<.042 and rear<.042 and belly>=0 and belly<.12,"support during curl")
+
 func sequence(phase: int) -> void:
     var duration := 7 if phase==11 else 10
     var paused_once := false
@@ -150,6 +185,10 @@ func sequence(phase: int) -> void:
             voiced=true
             var line:=load("res://audio/narration/"+nest.CurrentCue+".wav") as AudioStream
             check(scene.Seconds+line.get_length()+.1<duration,"narration fits phase "+str(phase))
+        if phase==6 and i in [275,296,310,320,340,355,375,395,415,435,455]:
+            if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
+            check_leaf()
+            if i in [296,320,375,435]: await shot("cradle-"+str(i))
         if i==12: click(Vector2(170,340))
         if i in [90,290,540]: await shot("phase-"+str(phase)+"-"+str(i))
         if scene.Seconds>=3 and !paused_once:
