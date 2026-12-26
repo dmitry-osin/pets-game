@@ -29,24 +29,25 @@ func check_gift_flight() -> void:
     var parent := cradle.get_node("EggGift/FirstButterfly") as Node3D
     var parts: Array[MeshInstance3D] = []
     for part in parent.find_children("*","MeshInstance3D",true,false):
-        if part.mesh is SphereMesh: parts.append(part)
-    check(parts.size() >= 4,"wing and body samples")
+        if part.name.begins_with("Butterfly"): parts.append(part)
+    check(parts.size()==7,"both wings, chest and four limbs")
     var gap := INF
     var count := 0
     for i in 390:
         await process_frame
         if !is_instance_valid(parent) or !shell.visible: continue
         count += 1
-        # A separating plane normal to the line from shell to each ellipsoid.
+        # A separating plane normal to the line from the shell to each transformed mesh box.
         # Sample in nest coordinates so camera framing cannot hide penetration.
         var inv: Transform3D = cradle.global_transform.affine_inverse()
         var radius := shell.scale.x
         gap = minf(gap,parent.position.distance_to(shell.position)-.26-.62*radius)
         for part in parts:
             var xf := inv * part.global_transform
-            var delta := xf.origin-shell.position
+            var bounds := part.get_aabb()
+            var delta := xf*bounds.get_center()-shell.position
             var axis := delta.normalized()
-            var extent := (xf.basis.transposed()*axis).length()*.5
+            var extent := (xf.basis.transposed()*axis).abs().dot(bounds.size)*.5
             var local := shell.basis.transposed()*axis
             var support := (local*Vector3(.46,.62,.46)).length()
             gap = minf(gap,delta.length()-extent-support)
@@ -141,6 +142,23 @@ func memory_tap(id: int) -> void:
     await flush()
     await frames(4)
 
+func garden_clearance(tree: Node) -> void:
+    var friends := tree.get_node("Friends")
+    var min_gap := INF
+    var initial := pet.position
+    for i in 240:
+        # Move through the lower row of the previous flight path and back.
+        if i>=60: pet.position=initial+Vector3.RIGHT*sin((i-60)*TAU/180.0)*1.25
+        await process_frame
+        for actor in friends.get_children():
+            var center: Vector3=actor.global_position
+            var delta := center-pet.global_position
+            if Vector2(delta.x,delta.z).length() < 1.45:
+                min_gap=minf(min_gap,delta.y-1.95-actor.scale.x*1.35)
+    pet.position=initial
+    print("R06 clearance above Leaf ",min_gap)
+    check(min_gap>=0 and min_gap<INF,"friends clear moving Leaf")
+
 func visitors(old: Dictionary) -> void:
     check(nest.has_node("Memories"),"visitors and branch controls")
     if !nest.has_node("Memories"): return
@@ -191,6 +209,15 @@ func visitors(old: Dictionary) -> void:
         check(read_save().Route.Origin.Place==5 and read_save().Life.Visitors.Guest==0, "map departure clears visitor")
         return
     check(m.Friends==8, "eight originals")
+    await garden_clearance(tree)
+    await memory_tap(74)
+    await frames(64)
+    var caller := tree.get_node("Friends/Friend3") as Node3D
+    var pos := root.get_camera_3d().unproject_position(caller.global_position)
+    var unit_at_flower := minf(m.size.x/1100.0,m.size.y/740.0)
+    check(read_save().Life.Visitors.Focus==3 and pos.distance_to(m.Point(8))>130*unit_at_flower,"cloud clear of visitor")
+    await shot("flower-visit")
+    await frames(270)
     await memory_tap(32)
     await memory_tap(35)
     check(read_save().Life.Rewards.Wear.Ball==2,"previously earned toy available to new pet")

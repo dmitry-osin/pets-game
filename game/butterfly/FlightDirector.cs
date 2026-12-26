@@ -52,7 +52,7 @@ internal sealed class FlightDirector
         for (int i=0;i<_seats.Length;i++)
             if (cursor.DistanceTo(Seat(i))<size.Y*.071f) _flower=i;
         var local=_lens.ProjectPosition(cursor,-_lens.ToLocal(Home).Z)-_center;
-        _target=_center+new Vector3(Mathf.Clamp(local.X,-4.8f,4.8f),Mathf.Clamp(local.Y,.67f,4.27f),local.Z);
+        _target=_center+new Vector3(Mathf.Clamp(local.X,-4.8f,4.8f),Mathf.Clamp(local.Y,1.03f,4.27f),local.Z);
     }
 
     internal void Leave() { _idle=4; _flower=-1; _cursor=Vector2.Inf; }
@@ -67,7 +67,7 @@ internal sealed class FlightDirector
             _flower=-1;
             _target=Home+new Vector3(Mathf.Sin(t*.86f)*2.65f,.48f+Mathf.Sin(t*1.52f)*.72f,.45f*Mathf.Cos(t));
         }
-        else if (_flower>=0 && _idle>.25f) _target=_seats[_flower]+Vector3.Up*.53f;
+        else if (_flower>=0 && _idle>.25f) _target=_seats[_flower]+Vector3.Up*.903f;
         var previous=_position;
         _position=_position.Lerp(_target,1-Mathf.Exp(-dt*5.4f));
         Speed=_position.DistanceTo(previous)/Mathf.Max(.00001f,dt);

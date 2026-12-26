@@ -60,6 +60,7 @@ register('Story', 'legacybook03', 2, fixture='import03')
 register('Story', 'legacybook03-voice', 2, fixture='spokenbook03')
 register('Succession', 'next03', 4, fixture='next03')
 register('Succession', 'visit03', 2, fixture='visit03')
+register('TenFlights', 'tenflights03', fixture='buds9')
 for name in ('crown03','buds8','buds9','buds16','buds17'):
     register('Succession', name, fixture=name)
 register('House', 'houseview')
@@ -212,7 +213,7 @@ for name in ('boxes03', 'grant03', 'direct03', 'use03', 'portrait03', 'keep03'):
     register('Reward', name, {'grant03': 3, 'portrait03': 3, 'keep03': 2}.get(name, 1), fixture=name)
 for name in ('rainbow03','floral03','stars03'):
     register('Growth', name, fixture=name)
-for name in ('place03', 'limit03'):
+for name in ('place03', 'limit03', 'emptyhearts03', 'fewhearts03'):
     register('Decor', name, 2, fixture=name)
 register('Audio03', 'speech03', 2, fixture='birth03')
 register('Audio03', 'music03', fixture='birth03')

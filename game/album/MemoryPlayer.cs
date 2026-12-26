@@ -16,7 +16,7 @@ internal sealed class MemoryPlayer
     private readonly AnimationPlayer? _clips;
     private readonly ButterflyView? _butterfly;
     private readonly ChrysalisView? _shell;
-    private readonly Node3D? _cradle;
+    private readonly LeafCradle? _cradle;
     private readonly EggShell? _egg;
     private readonly Node3D? _prop;
     private Node3D? _can;
@@ -43,13 +43,9 @@ internal sealed class MemoryPlayer
         Scenery(toys);
         if(code>=52 || code==50 && frame.Branch!=BranchChoice.None)
         {
-            _butterfly=new(_set,toys,frame.Color);
-            _shell=new(_set,toys);
-            _cradle=new Node3D();
-            _set.AddChild(_cradle);
-            var pad=toys.Orb(_cradle,"93cb36",Vector3.Zero,new(1.95f,.16f,.92f));
-            pad.RotationDegrees=new(0,20,3);
-            toys.Orb(_cradle,"cae951",new(.02f,.075f,0),new(1.86f,.046f,.059f)).Rotation=pad.Rotation;
+            _butterfly=new(_set,frame.Color);
+            _shell=new(_set);
+            _cradle=new(_set);
             var tint=frame.Branch switch {BranchChoice.Dew=>"9ace4c",BranchChoice.Star=>"ffc635",_=>"ff9fb2"};
             var limb=toys.Orb(_set,"945d38",new(0,2.38f,-.58f),new(4.5f,.14f,.2f));
             limb.RotationDegrees=new(0,0,4);
@@ -73,7 +69,7 @@ internal sealed class MemoryPlayer
                 _smile.Bind(mesh); _eyes.Bind(mesh); _mouth.Bind(mesh);
             }
             if(code==1) _egg=new(_set,frame.Color);
-            if(code==49) _butterfly=new(_set,toys,(LeafColor)frame.Detail);
+            if(code==49) _butterfly=new(_set,(LeafColor)frame.Detail);
         }
         _prop=Prop(toys);
         Pose(still ? code==1 ? .9f : 2.4f : 0);
@@ -241,13 +237,11 @@ internal sealed class MemoryPlayer
         float orbit=Mathf.Tau*Rise(31,38);
         pet.Actor.Position=new(1.13f*Mathf.Sin(orbit),1.1f+.1f*Mathf.Sin(3*time)+.28f*Mathf.Sin(orbit*2),0);
         pet.Actor.Scale=Vector3.One*.58f;
-        _cradle!.Visible=s<9;
-        _cradle.Position=pet.Actor.Position+new Vector3(.26f,-.58f,-.38f);
-        _cradle.Scale=Vector3.One*Mathf.Max(.001f,1-Rise(7,9));
+        _cradle!.Pose(s,pet.Actor,pet.Actor.Position);
         if(s<17) pet.Curl(Rise(4,8)*(1-grow));
         pet.Pose(grow,wings,.48f*beat*wings,Rise(5,7)*(1-open),0,open,beat);
-        _shell!.Root.Position=new(.21f*(1-grow),1,-.21f);
-        _shell.Pose(Rise(6,10),open,beat);
+        _shell!.Root.Position=pet.Actor.Position+new Vector3(.32f*(1-grow),-.055f,-.29f);
+        _shell.Pose(Rise(7.85f,9.7f),open,beat);
         if(_full && s>=10 && s<=21)
             _camera.Environment!.AmbientLightEnergy=.63f-.38f*Mathf.Sin((s-10)*Mathf.Pi/11);
     }

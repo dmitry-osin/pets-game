@@ -8,6 +8,20 @@ from fixtures import corrupt, read_world, orchard, overflow
 
 
 class RunnerTests(unittest.TestCase):
+    def test_release_includes_preloaded_geometry_helpers(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            release = Path(folder) / 'release'
+            stage = Path(folder) / 'stage'
+            (release / 'data_Pets_windows_x86_64').mkdir(parents=True)
+            for name in ('Pets.exe', 'Pets.pck', 'data_Pets_windows_x86_64/Pets.dll',
+                         'data_Pets_windows_x86_64/Pets.Rules.dll'):
+                (release / name).touch()
+            with patch('run.tempfile.mkdtemp', return_value=str(stage)):
+                self.assertEqual(prepare_release(release), stage)
+            for path in ('flight/Wings.gd', 'nest/Opening.gd'):
+                self.assertTrue((stage / 'tests' / path).is_file(), path)
+
     def test_previous_gifts_and_birth_belong_to_same_profile(self):
         import json
         from fixtures import load, reward_copy

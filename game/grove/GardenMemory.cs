@@ -55,7 +55,7 @@ public partial class GardenMemory : Control
         _tree=tree;
         _decor=decor;
         _initial=VisitorsBook.For(Life);
-        _friends=new(tree);
+        _friends=new(tree,world.Pet);
         _hasToys=Items.Owns(1) || Items.Owns(2) || Items.Owns(3);
         _hud=world.GetNode<WorldHud>("../WorldHud");
         world.AddChild(_close);
@@ -176,9 +176,12 @@ public partial class GardenMemory : Control
         };
     }
 
+    private Vector2 VisitorPosition() =>
+        _view.UnprojectPosition(_friends.PositionOf(Book.Focus,_destination));
+
     private Vector2 CloudPosition()
     {
-        var p=_view.UnprojectPosition(_destination);
+        var p=VisitorPosition();
         if (Branch==0) return p+Vector2.Up*168*U;
         return p+new Vector2(p.X<Size.X*.5f ? 228 : -228,-27)*U;
     }
@@ -466,7 +469,7 @@ public partial class GardenMemory : Control
                 var a=Vector2.Right.Rotated(.6f*_age+i*Mathf.Tau/10);
                 FinishDrawing.Star(this,p+a*84*U,7*U);
             }
-            DrawCircle(p+p.DirectionTo(_view.UnprojectPosition(_destination))*65*U,14*U,Colors.White);
+            DrawCircle(p+p.DirectionTo(VisitorPosition())*65*U,14*U,Colors.White);
             Portrait(p,Book.Focus,57);
         }
     }

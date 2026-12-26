@@ -15,6 +15,13 @@ var split := false
 var stop_at := 6
 var clock_day: float
 var cut := false
+var geometry: RefCounted
+
+func record_pose(phase: int) -> void:
+    if split or DisplayServer.get_name()=="headless" or OS.get_environment("PETS_CHECK_WINGS")!="1": return
+    if !geometry: geometry=preload("flight/Wings.gd").new()
+    await RenderingServer.frame_post_draw
+    geometry.sample(scene.get_node("Metamorphosis"),phase,scene.Seconds,folder)
 
 func exercise(previous: Dictionary) -> void:
     scene = nest.get_node("Change")
@@ -175,12 +182,22 @@ func check_leaf() -> void:
     print("R04 t=",scene.Seconds," front=",front," rear=",rear," belly=",belly)
     check(count==8 and front<.042 and rear<.042 and belly>=0 and belly<.12,"support during curl")
 
+func wing_roots() -> void:
+    var actor := scene.get_node("Metamorphosis/FirstButterfly")
+    var chest := actor.get_node("Body/ButterflyThoraxR") as MeshInstance3D
+    if !chest.is_visible_in_tree(): return
+    var bounds := chest.get_aabb().grow(.001)
+    for pair in ["LeftWings","RightWings"]:
+        var wing := actor.get_node(pair) as Node3D
+        check(bounds.has_point(chest.to_local(wing.global_position)),"wing anchored during growth "+pair)
+
 func sequence(phase: int) -> void:
     var duration := 7 if phase==11 else 10
     var paused_once := false
     var voiced := false
     for i in 800:
         if nest.Phase!=phase: break
+        if phase==7 and i%15==0: wing_roots()
         if phase in [6,9] and !voiced and nest.CurrentCue==("N14" if phase==6 else "N16"):
             voiced=true
             var line:=load("res://audio/narration/"+nest.CurrentCue+".wav") as AudioStream
@@ -189,6 +206,9 @@ func sequence(phase: int) -> void:
             if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
             check_leaf()
             if i in [296,320,375,435]: await shot("cradle-"+str(i))
+        if (phase==6 and i in [460,490,520,550,580]) or (phase==7 and i%25==0) or \
+                (phase==9 and i%16==0) or (phase==11 and i%12==0):
+            await record_pose(phase)
         if i==12: click(Vector2(170,340))
         if i in [90,290,540]: await shot("phase-"+str(phase)+"-"+str(i))
         if scene.Seconds>=3 and !paused_once:
@@ -222,6 +242,7 @@ func wait_touch(phase: int) -> void:
     click(Vector2(140,310))
     await frames(3610 if DisplayServer.get_name()=="headless" else 210)
     check(nest.Phase==phase and !nest.Music,"wait without timeout")
+    await record_pose(phase)
     await shot("wait-"+str(phase))
     if split and phase==stop_at:
         cut=true
@@ -267,6 +288,16 @@ func flying(resumed: bool) -> void:
     move_cursor(scene.Point(10))
     await frames(96)
     check(scene.Landed,"flower landing")
+    var butterfly := scene.get_node("Metamorphosis/FirstButterfly") as Node3D
+    var flower := flower_tree.get_node("../LandingLeft") as Node3D
+    var feet := butterfly.find_children("ButterflyFoot*","MeshInstance3D",true,false)
+    check(feet.size()==2,"both landing feet")
+    for foot in feet:
+        var box: AABB = foot.global_transform*foot.get_aabb()
+        var gap := box.position.y-flower.global_position.y-.223
+        print("R06 landing ",gap)
+        check(gap>=-.038 and gap<=.077,"feet on daisy")
+    if !resumed: await record_pose(12)
     await shot("landing")
     click(scene.Point(8))
     await frames(4)

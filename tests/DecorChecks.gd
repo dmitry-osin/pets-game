@@ -19,7 +19,9 @@ func move_to(src: int,dest: int) -> void:
 
 func exercise(previous: Dictionary) -> void:
     change=nest.get_node("Change")
-    var full:=folder.contains("-limit03-")
+    var fewer:=folder.contains("-fewhearts03-") or folder.contains("-emptyhearts03-")
+    var full:=folder.contains("-limit03-") or fewer
+    var hearts: Array=previous.Life.Visitors.Hearts if fewer else [1,2,3,4,5,6,7,8]
     if previous.Life.Phase==18:
         check(placed()==previous.Life.Rewards.Places,"saved placements")
         check(previous.Life.Rewards.get("Editing",false) and change.Hover==-1,"editor restored without capture")
@@ -39,6 +41,19 @@ func exercise(previous: Dictionary) -> void:
     await tap(24)
     await frames(20)
     var before:=placed()
+    if DisplayServer.get_name()!="headless":
+        await frames(36)
+        var times: Array[float] = []
+        var last := Time.get_ticks_usec()
+        for i in 60:
+            await process_frame
+            var now := Time.get_ticks_usec()
+            times.append((now-last)/1000.0)
+            last=now
+        times.sort()
+        print("R06 window=",root.size," median_ms=",times[29]," p95_ms=",times[56]," max_ms=",times[59],
+            " draws=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+            " primitives=",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
     await shot("edit")
     mouse(change.Point(38),true)
     drag(Vector2(5,2))
@@ -52,7 +67,10 @@ func exercise(previous: Dictionary) -> void:
     var lessons: Array=read_save().Life.Guidance.Lessons
     check(lessons.any(func(l): return l.Key==expected),"placement lesson "+expected)
     if full:
-        check(change.get_node("Metamorphosis").find_children("GardenGuest*","Node3D",true,false).size()==8,"eight guests and current butterfly")
+        var guests := change.get_node("Metamorphosis").find_children("GardenGuest*","Node3D",true,false)
+        check(guests.size()==hearts.size(),"only favourites alongside current butterfly")
+        for guest in guests:
+            check(guest.has_node("Leaf/Model") and guest.has_node("RightWings/ButterflyWingR"),"matching garden butterfly")
         check(placed().size()==24,"decor replaced in full row")
     else:
         await move_to(37,2)
@@ -100,7 +118,16 @@ func exercise(previous: Dictionary) -> void:
         await tap(71)
         await frames(70)
         check(change.Visitor==2,"previous flower calls its owner")
+        var stage := change.get_node("Metamorphosis")
+        for id in hearts+[2]:
+            var guest := stage.get_node_or_null("GardenGuest"+str(int(id)))
+            check(guest!=null and guest.is_visible_in_tree(),"visible visitor and favourites "+str(id))
+        if fewer:
+            await shot("invited")
         await tap(28)
+        if fewer:
+            await frames(255)
+            check(!stage.has_node("GardenGuest2") or !stage.get_node("GardenGuest2").visible,"guest left")
         await tap(70)
         await tap(41)
         await tap(26)

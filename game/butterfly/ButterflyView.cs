@@ -10,13 +10,15 @@ internal sealed class ButterflyView
     internal Node3D Actor { get; } = new() { Name="FirstButterfly" };
     private readonly LeafPalette _leaf = new() { Name="Leaf", ButterflyFace=true, Position=new(.52f,-.96f,-.53f) };
     private readonly Node3D _thorax=new() { Name="Body" };
+    private static readonly Vector3 Shoulder=new(0,-.41f,-.477f);
     private readonly Node3D[] _wings=[new(),new()];
     private readonly List<MeshInstance3D> _fleece=[];
     private readonly LeafFace.Shape _eyes=new("Blink"), _smile=new("Smile"), _mouth=new("Nibble");
     private readonly AnimationPlayer _clips;
-    private readonly string _paint, _edge, _light;
+    private readonly Node3D[] _hands = [new(),new()];
+    private readonly ShaderMaterial _pattern = new() { Shader=GD.Load<Shader>("res://butterfly/Wing.gdshader") };
 
-    internal ButterflyView(Node3D stage, ToySets toys, LeafColor color)
+    internal ButterflyView(Node3D stage, LeafColor color)
     {
         stage.AddChild(Actor);
         var model=GD.Load<PackedScene>("res://leaf/leaf.glb").Instantiate<Node3D>();
@@ -35,62 +37,50 @@ internal sealed class ButterflyView
             _smile.Bind(part);
             _mouth.Bind(part);
         }
-        (_paint,_edge,_light)=color switch
+        var (paint,edge,light)=color switch
         {
             LeafColor.Spring=>("addc43","487336","ffdf54"),
             LeafColor.Summer=>("52d9b2","22797a","85ecfa"),
             _=>("ffad3b","b45339","ffda65")
         };
+        _pattern.SetShaderParameter("base_tint",new Color(paint));
+        _pattern.SetShaderParameter("edge_tint",new Color(edge));
+        _pattern.SetShaderParameter("petals",new Color(light));
         Actor.AddChild(_thorax);
-        for (int j=0;j<4;j++)
-            toys.Orb(_thorax,j%2==0 ? _paint : "ffe598",new(0,-.34f-j*.16f,-.11f),Vector3.One*(.44f-j*.057f));
+        var parts=GD.Load<PackedScene>("res://butterfly/butterfly.glb").Instantiate<Node3D>();
+        var body=new ShaderMaterial { Shader=GD.Load<Shader>("res://butterfly/Velvet.gdshader") };
+        body.SetShaderParameter("coat",new Color(paint));
+        var honey=new StandardMaterial3D { AlbedoColor=new("ffcb69"), Roughness=.85f };
+        var chest=Part("Thorax",_thorax,body,1);
+        chest.Scale=new(1,1,1.88f);
+        chest.Position=Vector3.Forward*.026f;
         for (int i=0;i<2;i++)
         {
             int side=2*i-1;
             var pivot=_wings[i];
+            pivot.Name=i==0 ? "LeftWings" : "RightWings";
             Actor.AddChild(pivot);
-            pivot.Position=new(.12f*side,-.26f,-.27f);
-            Wing(toys,pivot,side);
-            for (int j=0;j<2;j++)
-            {
-                var paw=toys.Orb(_thorax,"ffbb52",new(side*.22f,-.41f-j*.23f,.008f),new(.105f,.25f,.12f));
-                paw.Rotation=new(0,0,side*(j==0 ? 1.15f : .52f));
-            }
+            Part("Wing",pivot,_pattern,side);
+            _thorax.AddChild(_hands[i]);
+            _hands[i].Position=new(.134f*side,-.35f,.012f);
+            Part("Hand",_hands[i],honey,side);
+            Part("Foot",_thorax,honey,side).Position=new(.092f*side,-.80f,-.063f);
         }
-    }
+        parts.Free();
 
-    private void Wing(ToySets toys,Node3D pivot,int side)
-    {
-        void Oval(string color,float x,float y,float z,float w,float h,float angle=0)
+        MeshInstance3D Part(string name,Node3D parent,Material material,int side)
         {
-            var oval=toys.Orb(pivot,color,new(side*x,y,z),new(w,h,.084f));
-            oval.Rotation=new(0,0,side*angle);
-        }
-        foreach (bool top in new[]{true,false})
-        {
-            float x=top ? .84f : .71f, y=top ? .54f : -.27f, a=top ? .72f : -.44f;
-            float w=top ? 1.94f : 1.48f, h=top ? 1.02f : .95f;
-            Oval(_edge,x,y,0,w,h,a);
-            Oval(_paint,x,y,.048f,w-.13f,h-.13f,a);
-            Oval(_light,x*.96f,y,.087f,w*.74f,h*.65f,a);
-            for (int j=-1;j<=1;j++)
-                Oval(_paint,x*.58f,y*.58f+j*.14f,.131f,w*.62f,.036f,a+j*.24f);
-            for (int j=0;j<3;j++)
-            {
-                float t=j*Mathf.Tau/3+.21f;
-                Oval("fff6cb",x+.15f+.125f*Mathf.Cos(t),y+.125f*Mathf.Sin(t),.163f,.24f,.15f,t);
-            }
-            Oval("ffa624",x+.15f,y,.20f,.149f,.149f);
-            for (int j=0;j<3;j++)
-            {
-                var tip=Vector2.Right.Rotated(a+(j-1)*.25f);
-                Oval("fff4b0",x+tip.X*w*.386f,y+tip.Y*w*.386f,.118f,.096f,.096f);
-            }
+            var mesh=parts.GetNode<MeshInstance3D>(name).Mesh;
+            var node=new MeshInstance3D { Name="Butterfly"+name+(side==-1 ? "L" : "R"), Mesh=mesh,
+                MaterialOverride=material,Scale=new(side,1,1) };
+            parent.AddChild(node);
+            return node;
         }
     }
 
     internal void Crawl(bool moving)
     {
+        _curling=false;
         if (moving) _clips.Play("Crawl");
         else _clips.Play("Idle",.35);
     }
@@ -119,14 +109,22 @@ internal sealed class ButterflyView
             mesh.Visible=growth<1;
             mesh.Transparency=growth;
         }
+        _pattern.SetShaderParameter("bloom",Mathf.SmoothStep(.35f,1,growth));
         _thorax.Visible=growth>0;
-        _thorax.Scale=Vector3.One*Mathf.Max(.001f,growth);
+        // Grow the chest and the two wing roots around the same fixed shoulder.
+        float size=Mathf.Max(.001f,growth);
+        _thorax.Scale=Vector3.One*size;
+        _thorax.Position=Shoulder*(1-size);
         for (int i=0;i<2;i++)
         {
             var wing=_wings[i];
             wing.Visible=growth>0;
-            wing.Scale=Vector3.One*Mathf.Max(.001f,growth*(.36f+.64f*spread));
-            wing.Rotation=new(0,(i*2-1)*(.57f*(1-spread)+flutter),0);
+            wing.Scale=Vector3.One*size*(.44f+.56f*spread);
+            int side=i*2-1;
+            wing.Position=Shoulder+Vector3.Right*(.068f*side*size);
+            // Keep the leading edge behind the cheeks throughout the stroke.
+            wing.Rotation=new(0,side*(.57f*(1-spread)+(.38f+.67f*flutter)*spread),0);
+            _hands[i].Rotation=new(0,0,side*(-.46f+.29f*flutter));
         }
     }
 }

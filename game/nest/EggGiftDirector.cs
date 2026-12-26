@@ -18,7 +18,7 @@ internal sealed class EggGiftDirector
         shell.Egg.Hide();
         shell.Egg.GetParent().AddChild(_flight);
         var toys = new ToySets(_flight);
-        _parent = new ButterflyView(_flight,toys,parent);
+        _parent = new ButterflyView(_flight,parent);
         var gold = new StandardMaterial3D { AlbedoColor=new("fff2a1"), EmissionEnabled=true,
             Emission=new("ffbc27"), EmissionEnergyMultiplier=1.6f };
         for (int i=0;i<_dust.Length;i++)

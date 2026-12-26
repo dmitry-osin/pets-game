@@ -70,6 +70,10 @@ def prepare_release(source):
     (stage / 'blank.tscn').write_text('[gd_scene format=3]\n\n[node name="Empty" type="Node"]\n')
     tests = stage / 'tests'
     (tests / 'stage49').mkdir(parents=True)
+    # Godot resolves these relative preloads even when capture is disabled.
+    for helper in ('flight/Wings.gd', 'nest/Opening.gd'):
+        (tests / helper).parent.mkdir(exist_ok=True)
+        shutil.copyfile(TESTS / helper, tests / helper)
     for path in [*TESTS.glob('*.gd'), *HERE.glob('*.gd')]:
         text = path.read_text(encoding='utf-8-sig')
         if path.parent == TESTS:

@@ -219,6 +219,8 @@ def reward_copy(root, source, name):
                 (pages / (key+ext)).write_bytes(raw)
             for ext in ('.ending', '.backup'):
                 (pages / (stem+ext)).write_bytes(encoded)
+    if name == 'visit03':
+        places.append(dict(Spot=24, Kind=dict(Item=0, Owner=3), Switched=False))
     if name in ('limit03', 'load03'):
         for spot in [*range(16), *range(20, 28)]:
             kind = dict(Item=7, Owner=0) if spot < 20 else dict(Item=0, Owner=spot-19)
@@ -321,6 +323,14 @@ def prepare(root, fixture, seed, rehearsal):
         for ext in ('.original', '.reserve'):
             filename = uuid.UUID(art).hex + ext
             shutil.copyfile(original / 'world/art' / filename, root / 'world/art' / filename)
+        path.write_text(json.dumps(state), encoding='utf-8')
+        return
+    if fixture in ('emptyhearts03', 'fewhearts03'):
+        reward_copy(root, seed('morning03'), 'limit03')
+        path = root / 'world/world.json'
+        state = load(path)
+        state['Life']['Visitors'] = dict(Hearts=[] if fixture == 'emptyhearts03' else [9, 3],
+                                        Guest=0, Reason=0, Garden=False, Branch=0, Focus=0, Reading=0)
         path.write_text(json.dumps(state), encoding='utf-8')
         return
     if fixture in ('reviewgifts03', 'load03', 'orbitload03', 'book03', 'visit03', 'crown03', 'buds8', 'buds9', 'buds16', 'buds17', 'rainbow03', 'floral03', 'stars03', 'boxes03', 'grant03', 'direct03', 'use03', 'portrait03', 'keep03', 'place03', 'limit03'):
