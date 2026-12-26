@@ -44,6 +44,20 @@ float sclera_patch(vec2 uv) {
     return 1.-smoothstep(1.65,3.55,dist);
 }
 
+// Neutralize the yellow cast baked into the spring face, including the
+// butterfly's copy. Retain the atlas shading and leave eye detail untouched.
+vec3 muzzle_tone(vec3 base, vec4 mask, float light) {
+    float skin = smoothstep(.28,.45,base.g) * (1.-smoothstep(.03,.20,mask.b));
+    // Keep warm brow, iris and tongue pigments, even outside the iris mask.
+    float gold = smoothstep(.56,.71,base.g/max(.01,base.r));
+    float yellow = smoothstep(.38,.56,1.-base.b/max(.01,base.g));
+    float blush = mask.a / (.19 + .81 * mask.a);
+    vec3 cream = vec3(1.27,.97,.56) * light;
+    vec3 cheek = vec3(1.29,.65,.49) * mix(light,.61,.6);
+    vec3 skin_color = mix(base,cream,gold*yellow);
+    return mix(base,mix(skin_color,cheek,blush),skin);
+}
+
 void fragment() {
     vec3 base = COLOR.rgb;
     vec4 mask = vec4(0.0);
@@ -74,12 +88,10 @@ void fragment() {
         // Face UVs hold hood, sprout, iris (including highlights), blush.
         float glint = smoothstep(0.65, 0.88, base.b) * mask.b;
         float stem = min(mask.r, mask.g);
-        // The original hood extends into the cream mask at the temples.
-        float olive = smoothstep(-.21,-.05,(base.g-base.r)/max(.08,base.r))
-            * smoothstep(.34,.55,1.-base.b/max(.01,base.g)) * smoothstep(.07,.17,base.g);
         float hood = (mask.r - stem) * smoothstep(.34,.55,mask.r - stem);
-        // Keep the muzzle cream where yellow-green fibres extend past the dye.
-        color += (vec3(1.38,1.,.58)*base.g-base) * olive * (1.-max(hood,mask.g)) * Body.a;
+        if (textured) {
+            color = mix(muzzle_tone(base,mask,light), base, max(hood,mask.g));
+        }
         color += tint_delta(base, Body, textured ? hood : 1.0, light * 1.45);
         color += tint_delta(base, Stem, stem, light * 2.4);
         color += tint_delta(base, Leaves, mask.g - stem, light * 2.0);

@@ -15,8 +15,71 @@ const EYES := {
     10: [Vector2(228,190), Vector2(299,206), 15],
 }
 
+# Crown, back and both antenna leaves on the same oblique view.
+const FLEECE := {
+    1: [Vector2(270,192), Vector2(350,253), Vector2(265,162), Vector2(307,173)],
+    4: [Vector2(267,172), Vector2(356,236), Vector2(245,123), Vector2(315,132)],
+    7: [Vector2(246,152), Vector2(413,204), Vector2(215,119), Vector2(305,124)],
+    10: [Vector2(269,138), Vector2(412,194), Vector2(225,89), Vector2(321,94)],
+}
+var palettes := {}
+
+# Bridge, forehead and both cheeks. The other three ages set the skin tone.
+const MUZZLE := {
+    1: [Vector2(270,240), Vector2(240,214), Vector2(309,288), Vector2(222,266)],
+    4: [Vector2(271,223), Vector2(236,191), Vector2(314,262), Vector2(215,246)],
+    7: [Vector2(242,208), Vector2(210,177), Vector2(280,246), Vector2(187,224)],
+    10: [Vector2(262,199), Vector2(223,162), Vector2(307,244), Vector2(200,215)],
+}
+var faces := {}
+
+func sample_regions(image: Image, locations: Array) -> Array[Color]:
+    var scale := image.get_width()/640.0
+    var radius := roundi(4*scale)
+    var samples: Array[Color] = []
+    for location in locations:
+        var centre := Vector2i(location * scale)
+        var total := Color(0,0,0,0)
+        for x in range(-radius,radius+1):
+            for y in range(-radius,radius+1):
+                total += image.get_pixelv(centre + Vector2i(x,y))
+        samples.append(total / float((2*radius+1)**2))
+    return samples
+
+func sample_palette(day: int, tint: int, image: Image) -> void:
+    palettes[Vector2i(day,tint)] = sample_regions(image,FLEECE[day])
+    faces[Vector2i(day,tint)] = sample_regions(image,MUZZLE[day])
+
+func check_muzzle(tint: int) -> void:
+    for i in MUZZLE[7].size():
+        var target := Color(0,0,0,0)
+        for day in [1,4,10]:
+            target += faces[Vector2i(day,tint)][i] / 3.
+        var actual: Color = faces[Vector2i(7,tint)][i]
+        var hue := absf(wrapf(actual.h-target.h,-.5,.5)) * 360.
+        if hue > 4.5 or absf(actual.s-target.s) > .08 or absf(actual.v-target.v) > .08:
+            print("FAIL muzzle tint=",tint," region=",i," expected=",target," actual=",actual)
+            failed = true
+
+func check_palettes() -> void:
+    for tint in 3:
+        check_muzzle(tint)
+        var reference: Array = palettes[Vector2i(7,tint)]
+        for day in [1,4,10]:
+            var samples: Array = palettes[Vector2i(day,tint)]
+            for i in samples.size():
+                var target: Color = reference[i]
+                var actual: Color = samples[i]
+                var hue := absf(wrapf(actual.h-target.h,-.5,.5)) * 360.
+                # The spring back alternates light and dark natural bands.
+                var tolerance := 15. if tint == 0 and i == 1 else 6.
+                if hue > tolerance or absf(target.v-actual.v) > .13 or absf(target.s-actual.s) > .16:
+                    print("FAIL palette day=",day," tint=",tint," region=",i," expected=",target," actual=",actual)
+                    failed = true
+
 func check_tints(actor: Node3D, day: int) -> void:
     var before := root.get_texture().get_image()
+    sample_palette(day,0,before)
     var scale := before.get_width()/640.0
     var radius := int(EYES[day][2] * scale)
     for tint in [1,2]:
@@ -24,6 +87,7 @@ func check_tints(actor: Node3D, day: int) -> void:
         for i in 4: await process_frame
         await RenderingServer.frame_post_draw
         var after := root.get_texture().get_image()
+        sample_palette(day,tint,after)
         var changed := 0
         for y in range(0,after.get_height(),12):
             for x in range(0,after.get_width(),12):
@@ -71,6 +135,12 @@ func check_tints(actor: Node3D, day: int) -> void:
             var lash := after.get_pixelv(Vector2i(outer * scale))
             print("sclera and lash ", white, " ", lash)
             if white.r < .75 or lash.r > .6: failed = true
+        if day == 10:
+            var pollen := Vector2i(Vector2(395.5,217.5)*scale)
+            var delta := after.get_pixelv(pollen) - before.get_pixelv(pollen)
+            if maxf(absf(delta.r),maxf(absf(delta.g),absf(delta.b))) > .012:
+                print("FAIL pollen highlight ",tint)
+                failed = true
         if after.save_png(output.path_join("eyes%d-%d.png" % [day,tint])) != OK: failed = true
     actor.SetVariant(0)
 
@@ -120,6 +190,8 @@ func run() -> void:
     light.light_energy = .49
     var actor := load("res://leaf/Leaf.tscn").instantiate() as Node3D
     root.add_child(actor)
+    # Pointer motion would move the face away from the fixed sample regions.
+    actor.get_node("Gaze").set_process_unhandled_input(false)
     actor.get_node("Motion").active = false
     var player := actor.get_node("Model/AnimationPlayer") as AnimationPlayer
     player.play("Idle")
@@ -141,12 +213,21 @@ func run() -> void:
             await capture("oblique%d" % day, Vector3(0,.24,1))
             await check_tints(actor,day)
             await capture("front%d" % day, Vector3(-.8, .10, .6))
+    check_palettes()
     for day in [1,4,10]:
         actor.SetAge(day, 1.0)
         var mesh := actor.find_child("Coat" + str(day), true, false) as MeshInstance3D
         if !mesh or mesh.get_blend_shape_count() != 13 or mesh.mesh.get_faces().size() != 150000:
             failed = true
             continue
+        var face := actor.find_child("SoftFaceL",true,false) as MeshInstance3D
+        var reference := face.get_surface_override_material(0) as ShaderMaterial
+        var coat := mesh.material_override as ShaderMaterial
+        for channel in ["albedo_map","normal_map","orm"]:
+            var source = reference.get_shader_parameter(channel)
+            if source == null or coat.get_shader_parameter("velvet_" + channel) != source:
+                print("FAIL velvet atlas ",day," ",channel)
+                failed = true
         for key in ["Blink", "Nibble", "Sip"]:
             var index := mesh.find_blend_shape_by_name(key)
             mesh.set_blend_shape_value(index, 1.)

@@ -41,10 +41,22 @@ internal sealed class LeafAges
         var shader = new ShaderMaterial { Shader = GD.Load<Shader>("res://leaf/Coat.gdshader") };
         shader.SetShaderParameter("base_map",mat.AlbedoTexture);
         shader.SetShaderParameter("normals",mat.NormalTexture);
-        shader.SetShaderParameter("paint",_leaf.Body);
+        ApplyPalette(shader);
+        // Projected root and leaf heights on the immutable Surface UVs of bind_study.py.
+        shader.SetShaderParameter("antenna", day switch
+        {
+            1 => new Vector2(1.076f, 1.105f),
+            4 => new Vector2(1.296f, 1.365f),
+            _ => new Vector2(1.625f, 1.707f)
+        });
         shader.SetShaderParameter("newborn", day == 1);
         var sample = (MeshInstance3D)_rig.FindChild("SoftFaceL",true,false);
-        shader.SetShaderParameter("spring",((StandardMaterial3D)sample.Mesh.SurfaceGetMaterial(0)).AlbedoTexture);
+        var velvet = (StandardMaterial3D)sample.Mesh.SurfaceGetMaterial(0);
+        shader.SetShaderParameter("velvet_albedo_map", velvet.AlbedoTexture);
+        shader.SetShaderParameter("velvet_normal_map", velvet.NormalTexture);
+        shader.SetShaderParameter("velvet_orm", velvet.RoughnessTexture);
+        // Match the source atlas density once per form, never slide the nap during growth.
+        shader.SetShaderParameter("velvet_scale", Rules.Growth.At(day).Body.Size * 1.09f);
         skin.MaterialOverride = shader;
         source.Free();
         _rig.AddChild(skin);
@@ -53,10 +65,18 @@ internal sealed class LeafAges
         return skin;
     }
 
-    internal void Tint(Color color)
+    private void ApplyPalette(ShaderMaterial shader)
+    {
+        shader.SetShaderParameter("paint", _leaf.Body);
+        shader.SetShaderParameter("leaves", _leaf.Leaves);
+        shader.SetShaderParameter("stem", _leaf.Stem);
+        shader.SetShaderParameter("spring_coat", _leaf.SpringCoat);
+    }
+
+    internal void Tint()
     {
         foreach (var mesh in _models.Values)
-            ((ShaderMaterial)mesh.MaterialOverride).SetShaderParameter("paint",color);
+            ApplyPalette((ShaderMaterial)mesh.MaterialOverride);
     }
 
     private void Light(int day, float value)

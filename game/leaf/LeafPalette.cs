@@ -7,6 +7,7 @@ public partial class LeafPalette : Node3D
 {
     private static readonly Color DefaultBody = new("bbe941");
     [Export] public Color Body { get; set; } = DefaultBody;
+    internal bool SpringCoat => Body.IsEqualApprox(DefaultBody);
     private static readonly Color DefaultBelly = new("ffe7ac");
     [Export] public Color Belly { get; set; } = DefaultBelly;
     private static readonly Color DefaultFeet = new("ffcb4e");
@@ -120,7 +121,7 @@ public partial class LeafPalette : Node3D
 
     public void Apply()
     {
-        _ages?.Tint(Body);
+        _ages?.Tint();
         SetTint(nameof(Body), Body, DefaultBody);
         SetTint(nameof(Belly), Belly, DefaultBelly);
         SetTint(nameof(Feet), Feet, DefaultFeet);

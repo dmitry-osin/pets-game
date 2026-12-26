@@ -2,19 +2,33 @@ shader_type spatial;
 
 uniform sampler2D base_map : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normals : hint_normal;
-uniform sampler2D spring : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D velvet_albedo_map : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D velvet_normal_map : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D velvet_orm : filter_linear_mipmap_anisotropic;
+uniform float velvet_scale;
 uniform vec4 paint : source_color;
+uniform vec4 leaves : source_color;
+uniform vec4 stem : source_color;
+uniform bool spring_coat;
+uniform vec2 antenna;
 uniform float blink;
 uniform bool newborn;
 
-// A clean patch between two embroidered flowers in the original spring atlas.
-// Mirrored repeats avoid a hard join. Only the local contrast is transferred.
-float nap(vec2 coords) {
-    vec2 tile = abs(fract(coords * vec2(2.6, 4.7)) - .5) * 2.;
-    vec2 patch = vec2(.361, .437) + tile * vec2(.086, .039);
-    float strand = texture(spring, patch).g;
-    float mean = textureLod(spring, patch, 3.).g;
-    return clamp((strand - mean) / max(.18, mean), -.23, .23);
+// Mirror a clean swatch from the original atlas, reversing the slope on each fold.
+// The primary UVs wrap around each segment, unlike the projected colour bands.
+float velvet(vec2 uv, out vec3 relief, out vec2 finish) {
+    vec2 span = vec2(86.,46.)/1024.;
+    vec2 cloth = uv * velvet_scale;
+    // Break up straight mirror boundaries without moving the pile in animation.
+    cloth += .004 * sin(cloth.yx * vec2(76.,58.) + cloth * vec2(31.,42.));
+    vec2 tile = fract(cloth / (2.*span)) * 2. - 1.;
+    vec2 patch = vec2(268.,198.)/1024. + abs(tile) * span;
+    relief = texture(velvet_normal_map,patch).rgb;
+    relief.xy = .5 + (relief.xy-.5) * sign(tile);
+    finish = texture(velvet_orm,patch).gb;
+    float strand = texture(velvet_albedo_map,patch).g;
+    float mean = textureLod(velvet_albedo_map,patch,3.).g;
+    return clamp((strand-mean)/max(.18,mean),-.24,.24);
 }
 
 instance uniform float age_light = 0.0;
@@ -35,6 +49,8 @@ void fragment() {
     vec2 eye = COLOR.rg - .5;
     float socket = smoothstep(.73, .98, COLOR.b) * (1.-smoothstep(.29,.375,length(eye * vec2(1.06,1.))));
     float foliage = smoothstep(-.168, -.052, base.g - base.r) * smoothstep(.02, .10, base.g - base.b);
+    // Pollen highlights also have nearly equal red and green channels.
+    foliage *= 1. - smoothstep(.85,.91,base.r);
     // Warm white and compressed highlights can pass the fleece colour test.
     float hue = (base.g-base.r)/max(.08,base.r);
     float saturation = smoothstep(.35,.55,1.-base.b/max(.01,base.g)) * smoothstep(.07,.17,base.g);
@@ -45,13 +61,24 @@ void fragment() {
     // Neutralise the original yellow-green undertone along the cream edge.
     float undertone = smoothstep(-.30,-.16,hue) * saturation;
     base = mix(base,vec3(1.39,1.,.60)*base.g,undertone*protect);
-    vec3 tone = paint.rgb * vec3(1.65, 1.28, 2.48);
-    if (paint.g > paint.r && paint.b < .12) {
-        tone = mix(vec3(.95, 1.09, .40), vec3(1.53, 1.45, .34), COLOR.a);
+    float height = 1. - UV2.y;
+    float sprout = smoothstep(antenna.x-.015,antenna.x+.015,height);
+    float leaf = smoothstep(antenna.y-.02,antenna.y+.02,height);
+    // Keep baked shading scalar so it cannot change the day-seven palette.
+    float crown = smoothstep(.60,.9,height/antenna.x) * (1.-sprout);
+    float detail = pow(luma,.74) * (1.+.09*crown);
+    vec3 dyed = mix(paint.rgb * 1.65,mix(stem.rgb * 2.4,leaves.rgb * 2.,leaf),sprout) * detail;
+    if (spring_coat) {
+        vec3 bands = mix(vec3(.88, 1.10, .40), vec3(1.53, 1.5, .34), COLOR.a);
+        dyed = mix(bands,vec3(1.42,1.45,.23),sprout) * luma * (1.+.11*crown);
     }
-    vec3 color = mix(base * 1.12, tone * luma, foliage);
-    float fiber = nap(UV2) + .47 * nap(vec2(-UV2.y, UV2.x) * .83);
-    color *= 1. + 2.3 * foliage * fiber;
+    vec3 color = mix(base * 1.12, dyed, foliage);
+    vec3 relief;
+    vec2 finish;
+    float fiber = velvet(UV,relief,finish);
+    float fleece = foliage * (1.-sprout);
+    // The reference has shorter, softer nap on the crown.
+    color *= 1. + mix(.92,.43,crown) * fleece * fiber;
     float glint = smoothstep(.59,.83,base.b) * socket;
     float iris = socket * (1.-smoothstep(.055,.175,luma));
     color = mix(color, vec3(.005,.014,.028) + base * .5, iris);
@@ -62,9 +89,11 @@ void fragment() {
     float access = min(1., COLOR.b / .72);
     ALBEDO = mix(color * access, closed, lid);
     EMISSION = vec3(1.,.94,.8) * glint * .55 * (1.-lid);
-    NORMAL_MAP = mix(normal, vec3(.5,.5,1.), lid);
-    ROUGHNESS = mix(.91,.50,iris * (1.-lid));
+    NORMAL_MAP = mix(mix(normal,relief,fleece), vec3(.5,.5,1.), lid);
+    ROUGHNESS = mix(mix(.91,.50,iris * (1.-lid)),finish.x,fleece);
+    METALLIC = finish.y * fleece;
     ALBEDO = mix(ALBEDO, vec3(1.,.94,.76), age_light);
     EMISSION += vec3(1.35,1.04,.62) * age_light;
     RIM = .12;
+    RIM_TINT = .45;
 }

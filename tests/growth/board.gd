@@ -51,26 +51,42 @@ func start():
         picture("oblique" + str(day), x, 425, Rect2(330, 0, 1900, 1440), 308.0/1900)
         label_at(["Три пары лапок", "Светлые точки", "Цветочки на спинке", "Крупные листики"][i], x, 671, 308, 17)
     label_at("Игровой скелет    •    фактура ворса из версии 0.2    •    весенняя окраска", 0, 742, 1280, 18, "#4a6582")
-    for i in 4: await process_frame
-    await RenderingServer.frame_post_draw
-    var img := root.get_texture().get_image().get_region(Rect2i(0, 0, 1280, 800))
-    if img.save_png(dest.path_join("fleece.png")) != OK:
+    if not await save_board("fleece"):
         quit(1)
         return
+    for view in ["eyes","palette","velvet"]:
+        await colours(back,view)
+        if not await save_board(view):
+            quit(1)
+            return
+    quit(0)
+
+func colours(back: ColorRect, view: String) -> void:
     for child in page.get_children():
         if child != back: child.queue_free()
     await process_frame
-    label_at("Глаза при смене окраски", 0, 7, 1280, 28)
+    var titles := {"eyes":"Глаза при смене окраски","palette":"Палитра Листочка","velvet":"Бархат на спинке · фрагменты в масштабе 1:1"}
+    label_at(titles[view], 0, 7, 1280, 28)
     for i in 4:
         var day: int = [1, 4, 7, 10][i]
         var x := 18 + 312 * i
         label_at("День " + str(day), x, 51, 308, 19)
         var centre: Vector2 = [Vector2(270,246),Vector2(272,225),Vector2(242,208),Vector2(263,198)][i]
         var area := Rect2(centre*4 - Vector2(335,255),Vector2(670,510))
+        if view == "velvet":
+            var back_centre: Vector2 = [Vector2(374,269),Vector2(375,251),Vector2(386,214),Vector2(389,211)][i]
+            area = Rect2(back_centre*4-Vector2(154,117),Vector2(308,235))
+        elif view == "palette":
+            var width: float = [1060.,1320.,1540.,1620.][i]
+            var middle: Vector2 = [Vector2(308,243),Vector2(317,220),Vector2(332,213),Vector2(332,200)][i]
+            var size := Vector2(width,width*235./308.)
+            area = Rect2(middle*4-size*.5,size)
         for tint in 3:
             var file := "oblique%d" % day if tint == 0 else "eyes%d-%d" % [day,tint]
-            picture(file,x,83+237*tint,area,308./670.)
+            picture(file,x,83+237*tint,area,308./area.size.x)
+
+func save_board(file: String) -> bool:
     for i in 4: await process_frame
     await RenderingServer.frame_post_draw
-    img = root.get_texture().get_image().get_region(Rect2i(0,0,1280,800))
-    quit(0 if img.save_png(dest.path_join("eyes.png")) == OK else 1)
+    var img := root.get_texture().get_image().get_region(Rect2i(0,0,1280,800))
+    return img.save_png(dest.path_join(file + ".png")) == OK
