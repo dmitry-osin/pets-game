@@ -37,6 +37,42 @@ func shot(label: String) -> void:
     await RenderingServer.frame_post_draw
     check(root.get_texture().get_image().save_png(folder.path_join(label+".png"))==OK,label)
 
+func observe_nest() -> void:
+    await frames(36)
+    var times: Array[float] = []
+    var last := Time.get_ticks_usec()
+    for i in 60:
+        await process_frame
+        var now := Time.get_ticks_usec()
+        times.append((now-last)/1000.0)
+        last = now
+    if DisplayServer.get_name()=="headless": return
+    times.sort()
+    print("R02 window=",root.size," median_ms=",times[29]," p95_ms=",times[56]," max_ms=",times[59],
+        " draws=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+        " primitives=",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+
+func inspect_shell(color: int) -> void:
+    var cradle := world.get_node("Layout/Grove/Scenery/WonderTree/Nest")
+    var egg := cradle.get_node("Egg")
+    var top := egg.find_child("EggTop",true,false) as MeshInstance3D
+    var bottom := egg.find_child("EggBottom",true,false) as MeshInstance3D
+    check(top!=null and bottom!=null and cradle.find_child("MossNest",true,false)!=null,"nest and caps")
+    if !top or !bottom: return
+    var ivory := top.get_surface_override_material(0) as ShaderMaterial
+    check(ivory!=null and ivory==bottom.get_surface_override_material(0),"matching shell")
+    if !ivory: return
+    var palette := [Color("99d344"),Color("35ba96"),Color("f29d39")]
+    var actual: Color = ivory.get_shader_parameter("accent")
+    check(actual.is_equal_approx(palette[color]),"saved color")
+    check(is_equal_approx(ivory.get_shader_parameter("cracked"),1.0 if nest.Steps==2 else 0.0),"saved crack")
+    if nest.Steps==0 and folder.contains("hatch03") and DisplayServer.get_name()!="headless":
+        for i in palette.size():
+            ivory.set_shader_parameter("accent",palette[i])
+            await frames(2)
+            await shot("palette-"+str(i))
+        ivory.set_shader_parameter("accent",actual)
+
 func run() -> void:
     var args := OS.get_cmdline_user_args()
     if args.size()!=1 or !args[0].begins_with("--pets-test-root="):
@@ -152,8 +188,9 @@ func exercise(previous: Dictionary) -> void:
             check(!pet.visible and nest.Steps==0 and state.ActiveSeconds==0,"no pet timers")
             return
     if nest.Phase==1:
-        await frames(96)
-        await shot("egg")
+        await observe_nest()
+        await shot("egg" if nest.Steps==0 else "resumed-egg")
+        await inspect_shell(state.Life.Color)
         var p: Vector2 = nest.EggPoint
         click(p)
         mouse(p,true)
@@ -175,15 +212,33 @@ func exercise(previous: Dictionary) -> void:
             mouse(p,false)
             await flush()
             check(nest.Steps==i+1 and read_save().Life.Egg.Steps==i+1,"distinct stroke "+str(i))
+            if i==0: await shot("warmth")
             if i==1:
                 await shot("cracks")
                 if folder.contains("hatch03"): return
         check(nest.Phase==2 and read_save().Life.Phase==2,"third stroke")
         if folder.contains("hatch03"): return
     if nest.Phase==2:
-        await frames(190)
+        var opening := preload("nest/Opening.gd").new()
+        var capture := (folder.contains("hatch03") and DisplayServer.get_name()!="headless"
+            and OS.get_environment("PETS_CHECK_SHELL")=="1")
+        if capture: opening.begin(world,pet,folder)
+        await frames(60)
+        await shot("lift")
+        await frames(20)
+        await shot("opening")
+        await frames(33)
+        await shot("first-look")
+        await frames(28)
+        await shot("peek")
+        await frames(28)
+        await shot("roll")
+        await frames(21)
         await shot("emerge")
-        await frames(205)
+        await frames(54)
+        await shot("jump")
+        if capture: opening.finish()
+        await frames(151)
         await shot("wave")
         await frames(215)
         await flush()

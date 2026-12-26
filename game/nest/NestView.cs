@@ -249,15 +249,19 @@ public partial class NestView : CanvasLayer
     {
         var egg = _shell!.Egg.GlobalPosition;
         var target = _world.Pet.GetParent<Node3D>().ToGlobal(_rest.Origin);
-        float step = Mathf.SmoothStep(2,7,seconds);
+        float step = Mathf.SmoothStep(2.4f,7,seconds);
         var center = egg.Lerp(target+Vector3.Up*.58f,step);
-        _lens.LookAtFromPosition(center+new Vector3(0,1.26f+step*.62f,4+step*1.1f),center);
+        float reveal = Mathf.SmoothStep(1.45f,2.4f,seconds)*(1-Mathf.SmoothStep(2.4f,3.8f,seconds));
+        center += Vector3.Up*(.11f*reveal);
+        _lens.LookAtFromPosition(center+new Vector3(0,1.26f+step*.62f,4+step*1.1f+.24f*reveal),center);
         _ui.Egg = _lens.UnprojectPosition(egg);
         _shell.Animate(_ui.Age,Steps,_wobble,seconds);
         if (seconds < 2) return;
         _world.Pet.Show();
-        _world.Pet.Scale = _rest.Basis.Scale*Mathf.Lerp(.16f,1,step);
-        _world.Pet.GlobalPosition = egg.Lerp(target,step)+Vector3.Up*(.34f*Mathf.Sin(step*Mathf.Pi));
+        _world.Pet.Scale = _rest.Basis.Scale*Mathf.Lerp(.24f,1,step);
+        float lift = Mathf.Lerp(-.16f,.14f,Mathf.SmoothStep(2,2.75f,seconds));
+        lift = lift*(1-step)+.415f*Mathf.Sin(step*Mathf.Pi);
+        _world.Pet.GlobalPosition = egg.Lerp(target,step)+Vector3.Up*lift;
     }
 
     private void AdvanceHatch(float dt)

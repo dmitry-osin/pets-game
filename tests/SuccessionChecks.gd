@@ -23,6 +23,37 @@ func stroke() -> void:
     mouse(p,false)
     await flush()
 
+func check_gift_flight() -> void:
+    var cradle := world.get_node("Layout/Grove/Scenery/WonderTree/Nest")
+    var shell := cradle.get_node("Egg") as Node3D
+    var parent := cradle.get_node("EggGift/FirstButterfly") as Node3D
+    var parts: Array[MeshInstance3D] = []
+    for part in parent.find_children("*","MeshInstance3D",true,false):
+        if part.mesh is SphereMesh: parts.append(part)
+    check(parts.size() >= 4,"wing and body samples")
+    var gap := INF
+    var count := 0
+    for i in 390:
+        await process_frame
+        if !is_instance_valid(parent) or !shell.visible: continue
+        count += 1
+        # A separating plane normal to the line from shell to each ellipsoid.
+        # Sample in nest coordinates so camera framing cannot hide penetration.
+        var inv: Transform3D = cradle.global_transform.affine_inverse()
+        var radius := shell.scale.x
+        gap = minf(gap,parent.position.distance_to(shell.position)-.26-.62*radius)
+        for part in parts:
+            var xf := inv * part.global_transform
+            var delta := xf.origin-shell.position
+            var axis := delta.normalized()
+            var extent := (xf.basis.transposed()*axis).length()*.5
+            var local := shell.basis.transposed()*axis
+            var support := (local*Vector3(.46,.62,.46)).length()
+            gap = minf(gap,delta.length()-extent-support)
+        if i in [125,165,205,245,285,325,355]: await shot("gift-"+str(i))
+    print("egg gift samples=",count," minimum clearance=",gap)
+    check(count>160 and gap>0,"egg gift clearance")
+
 func next_egg(old: Dictionary) -> void:
     var entry := int(old.Life.Phase)
     if entry == 12:
@@ -58,7 +89,7 @@ func next_egg(old: Dictionary) -> void:
     if entry == 19:
         check(!pet.visible and state.Cup.Portions == 1 and state.Can.Portions==2 and state.Garden.First.Kind==null
             and state.Orchard.Apples[0]==45 and state.Basket.Counts[0]=="7", "no early reset")
-        await frames(390)
+        await check_gift_flight()
         await flush()
         if !phase(1): return
         await stroke()

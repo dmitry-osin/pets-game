@@ -71,15 +71,14 @@ public partial class GroveView : LocationView
             toys.Orb(blossoms, "ffda57", center + Vector3.Back*.08f, Vector3.One*.2f);
         }
         var nest = Anchor(tree,"Nest",new(0,.27f,.84f));
-        toys.Orb(nest,"77b447",new(0,-.17f,0),new(2.06f,.34f,1.26f));
-        toys.Orb(nest,"cbe569",Vector3.Zero,new(1.18f,.31f,.8f));
-        for (int i=0; i<14; i++)
-        {
-            float a = Mathf.Tau*i/14;
-            var twig = toys.Orb(nest, i%2==0 ? "e6a054" : "c47b3d",
-                new(.58f*Mathf.Sin(a),.04f,.4f*Mathf.Cos(a)), new(.49f,.16f,.14f));
-            twig.Rotation = new(0,a,.13f);
-        }
+        var bed = GD.Load<PackedScene>("res://nest/nest.glb").Instantiate<Node3D>();
+        nest.AddChild(bed);
+        var moss = bed as MeshInstance3D ?? bed.GetNode<MeshInstance3D>("MossNest");
+        var baked = (StandardMaterial3D)moss.Mesh.SurfaceGetMaterial(0);
+        var cover = new ShaderMaterial { Shader = GD.Load<Shader>("res://nest/Moss.gdshader") };
+        cover.SetShaderParameter("albedo_map",baked.AlbedoTexture);
+        cover.SetShaderParameter("normal_map",baked.NormalTexture);
+        moss.MaterialOverride = cover;
         Anchor(tree,"Blossom",new(-2.16f,1.94f,1.49f));
         Anchor(tree,"Dew",new(.12f,2.27f,1.49f));
         Anchor(tree,"Star",new(2.16f,1.94f,1.49f));
